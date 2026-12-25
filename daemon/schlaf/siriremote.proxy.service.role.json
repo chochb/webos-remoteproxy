@@ -1,0 +1,1 @@
+{"appId":"siriremote.proxy.service","type":"regular","allowedNames":["siriremote.proxy.service"],"trustLevel":"","permissions":[{"service":"siriremote.proxy.service","inbound":[],"outbound":["com.webos.service.tvpower"]}]}

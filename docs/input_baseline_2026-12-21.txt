@@ -1,0 +1,17 @@
+Baseline LG OLED55CX9LA (webOS 5.6.0, Kernel 4.4.84 aarch64), 2026-12-21, vor Kopplung Siri Remote
+/dev/hidraw*: keine; /sys/class/hidraw: leer
+/dev/uhid (10,239) und /dev/uinput (10,223) vorhanden, root-only
+event0  input0  "CHECK INPUT"                 Bus 0006 virtual
+event1  input1  "LGE RCU"                      Bus 0003 virtual
+event2  input2  "Bluetooth-audio-source"       Bus 0003 virtual
+event3  input3  "LGE M-RCU - Builtin [0]"      mouse0
+event4  input4  "LGE M-RCU - Builtin [1]"      mouse1
+event5  input5  "LGE M-RCU - Builtin [2]"      mouse2
+event6  input6  "LGE TONE+ - Builtin [3]"      mouse3
+event7  input7  "LGE Simple Premium"           mouse4
+event8  input8  "IoT keypad"                   Bus 0006
+event9  input9  "Smart Remote RCU Input"       Bus 0006 9999:9999 mouse5
+event10 input10 "LGE Network Input"            Bus 0006 9999:9999 mouse6
+event11 input11 "LGE Smart Remote - TouchPad"  Bus 0006 9999:9999 mouse7
+event12..event31: Geraeteknoten existieren, aber keine zugehoerigen Eintraege in /proc/bus/input/devices
+Alle Input-Devices unter /devices/virtual/input -> von Userspace (uinput) angelegt, nicht vom Kernel-HID-Treiber.

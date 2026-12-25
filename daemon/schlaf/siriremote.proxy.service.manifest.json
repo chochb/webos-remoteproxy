@@ -1,0 +1,1 @@
+{"id":"siriremote.proxy.service","version":"0.1.0","serviceFiles":["/var/luna-service2-dev/services.d/siriremote.proxy.service.service"],"roleFiles":["/var/luna-service2-dev/roles.d/siriremote.proxy.service.json"],"clientPermissionFiles":["/var/luna-service2-dev/client-permissions.d/siriremote.proxy.service.json"]}

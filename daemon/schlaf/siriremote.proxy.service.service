@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=siriremote.proxy.service
+Exec=/bin/false
+Type=static

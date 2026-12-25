@@ -1,0 +1,37 @@
+'use strict';
+// node test_kopplung.js - pair_flow.sh hinterlaesst immer den Normalzustand (ohne HCIFILTER_NORPA), auch wenn etwas haengt
+var fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process'), assert = require('assert'), E = require('./einrichten');
+var A = '60:be:c4:00:00:01', C = 'dc:2b:2a:00:00:02', offen = 0;
+function fall(name, o, pruefe) {
+  offen++;
+  var T = fs.mkdtempSync(path.join(os.tmpdir(), 'kp-')), H = T + '/hcifilter', B = T + '/bin', env = {}; [H, B, T + '/pairing', T + '/daemon'].forEach(function (d) { fs.mkdirSync(d); });
+  ['pair_flow.sh', 'hcifilter_on.sh'].forEach(function (f) { fs.writeFileSync(H + '/' + f, fs.readFileSync(path.join(__dirname, '../hcifilter', f)), { mode: 493 }); });
+  if (o.an) fs.writeFileSync(H + '/hcifilter_on.sh', '#!/bin/sh\n' + o.an + '\n');
+  fs.writeFileSync(H + '/hcifilter_off.sh', '#!/bin/sh\n', { mode: 493 }); fs.writeFileSync(H + '/hcifilter.log', ''); fs.writeFileSync(H + '/peers', A + '\n'); fs.writeFileSync(T + '/env', 'FREMD=1\nLD_PRELOAD=x\n');
+  fs.writeFileSync(T + '/pairing/suchsignal.js', ''); fs.writeFileSync(T + '/pairing/pair_gatt.js', o.node || '');
+  fs.writeFileSync(B + '/sleep', '#!/bin/sh\nexec /bin/sleep 0.1\n', { mode: 493 }); fs.writeFileSync(B + '/systemctl', '#!/bin/sh\necho "norpa=$(grep -c NORPA $ENV)" >> ' + T + '/neustarts\n', { mode: 493 });
+  fs.writeFileSync(B + '/luna-send', '#!/bin/sh\necho \'{"returnValue":true,"adapters":[{"powered":true}]}\'\necho "$*" >> ' + T + '/luna\nexec /bin/sleep 9\n', { mode: 493 });
+  var u = Object.assign({}, process.env, { PATH: B + ':' + process.env.PATH, D: H, ENV: T + '/env', MARKE: T + '/marke', NEU: T + '/neu', KOPPELZEIT: '30', GESAMTZEIT: '60', T: T, STPBT: T + '/env' }, o.umgebung || {});
+  function lies(f) { try { return fs.readFileSync(T + '/' + f, 'utf8'); } catch (e) { return ''; } }
+  function neu(seen) { var s = new E.Setup({ log: function () {}, emit: function (x) { seen.push(x.phase + (x.stopp ? '+' : '')); }, dir: H, neu: T + '/neu', out: T + '/out', marke: T + '/marke', poll: 30 }); return s; }
+  function start(seen) { var alt = process.env; process.env = u; try { var s = neu(seen); s.pair(); return s; } finally { process.env = alt; } }
+  function warte(f, was, t0) { t0 = t0 || Date.now(); return new Promise(function (ok, nein) { (function w() { if (f()) return ok(); if (Date.now() - t0 > 12000) return nein(new Error(name + ': ' + was + '\n' + lies('out') + lies('neustarts'))); setTimeout(w, 40); })(); }); }
+  var h = { T: T, H: H, u: u, lies: lies, neu: neu, start: start, warte: warte, seen: [], lebt: function (f) { try { process.kill(parseInt(lies(f), 10), 0); return true; } catch (e) { return false; } },
+    normal: function () { return warte(function () { return !fs.existsSync(T + '/marke.waechter') && !fs.existsSync(T + '/marke'); }, 'kein Ende').then(function () {
+      assert(!/NORPA/.test(lies('env')), name + ': NORPA bleibt'); assert(/^FREMD=1$/m.test(lies('env'))); assert(/norpa=0\n$/.test(lies('neustarts')), name + ': Dienst nicht neu gestartet'); assert(!h.lebt('nodepid') && !h.lebt('kindpid'), name + ': Prozess uebrig'); }); } };
+  pruefe(h).then(function () { cp.execFileSync('rm', ['-r', T]); console.log('ok', name); if (!--offen) { console.log('test_kopplung OK'); process.exit(0); } }).catch(function (e) { console.log('FEHLER', name, e.stack, h.seen, lies('out')); process.exit(1); });
+}
+var GEFUNDEN = 'fs.writeFileSync(process.env.AUSGABE,"' + C + ' g1\\n");', VOR = 'var fs=require("fs"),T=process.env.T;fs.writeFileSync(T+"/nodepid",String(process.pid));';
+var HAENGT = VOR + '["SIGTERM","SIGINT"].forEach(function(s){process.on(s,function(){});});var k=require("child_process").spawn("/bin/sleep",["40"],{detached:true});fs.writeFileSync(T+"/kindpid",String(k.pid));' + GEFUNDEN + 'setInterval(function(){},1000);';
+function fertig(s) { return function () { return !s.p; }; }
+fall('Suche haengt', { node: HAENGT, umgebung: { KOPPELZEIT: '3' } }, function (h) { var s = h.start(h.seen); return h.warte(fertig(s), 'haengt').then(h.normal).then(function () { assert.strictEqual(s.phase, 'nichts'); assert.strictEqual(h.lies('hcifilter/peers'), A + '\n', 'halbe Kopplung nicht eintragen'); assert(h.seen.indexOf('suche+') > 0 && h.seen.indexOf('gefunden+') > 0, h.seen + ''); }); });
+fall('Abbrechen trotz Haenger', { node: HAENGT }, function (h) { var s = h.start(h.seen); return h.warte(function () { return s.phase === 'gefunden'; }, 'nicht gefunden').then(function () { s.stop(); assert(!s.state().stopp); return h.warte(fertig(s), 'Abbruch haengt'); }).then(h.normal).then(function () { assert.strictEqual(s.phase, 'abbruch'); assert.strictEqual(h.lies('hcifilter/peers'), A + '\n'); }); });
+fall('Skript hart beendet', { node: HAENGT }, function (h) { var s = h.start(h.seen); return h.warte(function () { return s.phase === 'gefunden'; }, 'nicht gefunden').then(function () { process.kill(s.p.pid, 'SIGKILL'); return h.normal(); }); });
+fall('Gesamtzeit', { node: VOR + GEFUNDEN, an: 'exec /bin/sleep 40', umgebung: { GESAMTZEIT: '4' } }, function (h) { var s = h.start(h.seen); return h.warte(fertig(s), 'haengt').then(h.normal); });
+fall('Daemon neu gestartet', { node: HAENGT }, function (h) { var s = h.start([]), z; return h.warte(function () { return s.phase === 'gefunden'; }, 'nicht gefunden').then(function () { clearInterval(s.timer); z = h.neu(h.seen); z.anlauf(); assert(z.state().laeuft && z.state().stopp); assert.throws(function () { z.pair(); }, /schon/); z.stop(); return h.warte(fertig(z), 'Abbruch haengt'); }).then(h.normal).then(function () { assert.strictEqual(z.phase, 'abbruch'); }); });
+fall('nach Stromausfall', {}, function (h) { fs.appendFileSync(h.T + '/env', 'HCIFILTER_NORPA=1\n'); cp.spawnSync('sh', [h.H + '/pair_flow.sh', 'aufraeumen'], { env: h.u }); return h.normal().then(function () { cp.spawnSync('sh', [h.H + '/pair_flow.sh', 'aufraeumen'], { env: h.u }); assert.strictEqual(h.lies('neustarts'), 'norpa=0\n', 'ohne Anlass kein Neustart'); }); });
+fall('schwarze, Warten auf Lauter abgebrochen', { node: VOR + GEFUNDEN }, function (h) { var s = h.start(h.seen); return h.warte(function () { return s.phase === 'lauter'; }, 'kein Lauter').then(function () { return h.warte(function () { return s.stoppbar(); }, 'nicht abbrechbar'); }).then(function () { s.stop(); return h.warte(fertig(s), 'haengt'); }).then(h.normal).then(function () { assert.strictEqual(s.phase, 'halb'); assert.strictEqual(h.lies('hcifilter/peers'), A + '\n' + C + '/1\n'); }); });
+// C5 ohne /dev/stpbt: auch die 2. Gen braucht hid/connect, mit der Adresse aus der Suche. Mit /dev/stpbt (CX) bleibt alles wie bisher
+var ZWEI = VOR + 'fs.writeFileSync(process.env.AUSGABE,"' + C + ' 20\\n");fs.writeFileSync(process.env.AUSGABE+".lg","4a:00:00:00:00:09\\n");';
+fall('2. Gen am C5', { node: ZWEI, umgebung: { STPBT: '/gibt/es/nicht', HIDWARTE: '3' } }, function (h) { var s = h.start(h.seen); return h.warte(fertig(s), 'haengt').then(h.normal).then(function () { assert.strictEqual(s.phase, 'halb'); assert(/hid\/connect .*4a:00:00:00:00:09/.test(h.lies('luna')), h.lies('luna')); assert(h.lies('luna').indexOf('hid/connect {"address":"' + C) < 0); assert.strictEqual(h.lies('hcifilter/peers'), A + '\n' + C + '\n'); }); });
+fall('2. Gen am CX', { node: ZWEI }, function (h) { var s = h.start(h.seen); return h.warte(fertig(s), 'haengt').then(h.normal).then(function () { assert.strictEqual(s.phase, 'ok'); assert(!/hid\/connect/.test(h.lies('luna'))); }); });

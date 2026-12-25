@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>RemoteProxy</title>
+<style>
+  body { margin:0; background:radial-gradient(47vw 65vh at 24% 88%, rgba(196,120,72,.55), transparent 100%), radial-gradient(52vw 74vh at 82% 18%, rgba(58,112,150,.6), transparent 100%), radial-gradient(47vw 65vh at 60% 100%, rgba(98,62,120,.5), transparent 100%), #1a2430; color:#fff; font:28px/1.5 "LG Smart UI", sans-serif; display:flex; align-items:center; justify-content:center; height:100vh; }
+  .box { text-align:center; max-width:72%; } .dim { color:rgba(255,255,255,.64); font-size:.8em; white-space:pre-wrap; }
+  #text { white-space:pre-line; margin:.6em 0; }
+  button { font:inherit; font-weight:600; color:#fff; background:rgba(255,255,255,.16); border:0; border-radius:1.2em; padding:.4em 1.5em; margin:.6em .4em 0; }
+  button:focus, button:hover { outline:none; background:#fff; color:#000; transform:scale(1.05); box-shadow:0 14px 32px rgba(0,0,0,.45); }
+</style>
+</head>
+<body>
+<div class="box">
+  <div id="msg" data-t>Verbinde mit dem Daemon …</div>
+  <div id="text"></div>
+  <div class="dim" id="detail"></div>
+  <div id="knoepfe"></div>
+</div>
+<script src="paket/version.js"></script>
+<script src="sprachen.js"></script>
+<script>
+// Huelle: laedt die Oberflaeche des Daemons (gleiche UI wie im Browser). Kommt die App aus dem Homebrew Channel, liegt in paket/ alles
+// zum Einrichten: Fehlt der Daemon, wird er hier nach Rueckfrage eingerichtet; ist er aelter als das Paket, wird Aktualisieren angeboten.
+var URL_UI = 'http://127.0.0.1:8765/', ORT = '/media/developer/apps/usr/palm/applications/siriremote.proxy/paket/einrichtung/', LOG = '/tmp/siriremote-einrichtung.log';
+T.seite();
+// Schritte aus einrichtung/*.sh, die waehrend der Einrichtung unten stehen
+var SCHRITTE = { Dateien: T('Dateien'), Schlafdienst: T('Schlafdienst'), Daemon: T('Daemon'), Menue: T('Men\u00fc'), Autostart: T('Autostart'), 'Bluetooth-Filter (alle Fernbedienungen sind kurz weg)': T('Bluetooth-Filter (alle Fernbedienungen sind kurz weg)') };
+var NEU = window.PAKET || '', tries = 0;
+function $(i) { return document.getElementById(i); }
+// knoepfe: [[Text, Funktion]], der erste bekommt den Fokus
+function zeige(msg, text, detail, knoepfe) {
+  $('msg').textContent = msg; $('text').textContent = text || ''; $('detail').textContent = detail || ''; $('knoepfe').textContent = '';
+  (knoepfe || []).forEach(function (k, i) { var b = document.createElement('button'); b.textContent = k[0]; b.onclick = k[1]; $('knoepfe').appendChild(b); if (!i) b.focus(); });
+}
+function aelter(a, b) { // Version a < b
+  a = String(a).split('.'); b = String(b).split('.');
+  for (var i = 0; i < 3; i++) if (+a[i] !== +b[i]) return +a[i] < +b[i]; return false;
+}
+function oeffnen() { location.replace(URL_UI); }
+function beenden() { window.close(); }
+
+// Befehl mit Root-Rechten ueber den Homebrew Channel. fertig(Fehlertext, Ausgabe)
+function root(befehl, fertig) {
+  var b, ende = false, uhr = setTimeout(function () { los(T('Der Homebrew Channel antwortet nicht')); }, 60000);
+  function los(e, t) { if (ende) return; ende = true; clearTimeout(uhr); fertig(e, t || ''); }
+  try { b = new PalmServiceBridge(); } catch (e) { return los(T('Diese Seite l\u00e4uft nur als App auf dem TV')); }
+  b.onservicecallback = function (m) {
+    var r = {}; try { r = JSON.parse(m); } catch (e) {}
+    if (r.returnValue === false && r.stdoutString === undefined) return los('Homebrew Channel: ' + (r.errorText || T('Fehler'))); los(null, r.stdoutString);
+  };
+  b.call('luna://org.webosbrew.hbchannel.service/exec', JSON.stringify({ command: befehl }));
+}
+
+function tryLoad() {
+  tries++;
+  var x = new XMLHttpRequest();
+  x.open('GET', URL_UI + 'api/status');
+  x.timeout = 2000;
+  x.onload = function () {
+    if (x.status !== 200) return fail('HTTP ' + x.status);
+    var v = ''; try { v = JSON.parse(x.responseText); if (v.sprache) sprache(v.sprache); v = v.version; } catch (e) {}
+    if (NEU && v && aelter(v, NEU)) return zeige(T('Neue Version {0}', NEU), T('Installiert ist {0}. Kopplungen und Einstellungen bleiben erhalten.\nDie Fernbedienungen k\u00f6nnen dabei kurz ausfallen.', v), '', [[T('Aktualisieren'), function () { lauf('aktualisieren.sh', T('Wird aktualisiert \u2026'), oeffnen); }], [T('Sp\u00e4ter'), oeffnen]]);
+    oeffnen();
+  };
+  x.onerror = x.ontimeout = function () { fail(T('keine Antwort')); };
+  x.send();
+}
+function fail(why) {
+  if (NEU && tries === 2) return root('[ -d /home/root/siriremote ] && echo da || echo leer', function (e, t) { if (!e && t.trim() === 'leer') anfang(); else warte(e || why); });
+  warte(why);
+}
+function warte(why) {
+  zeige(T('Daemon nicht erreichbar ({0})', why), '', T('Versuch {0}, neuer Versuch in 3 s. Zur\u00fcck beendet die App.', tries));
+  setTimeout(tryLoad, 3000);
+}
+
+function anfang() {
+  zeige(T('RemoteProxy einrichten'), T('Die Einrichtung ver\u00e4ndert den Bluetooth-Dienst des Fernsehers. Alle Fernbedienungen fallen dabei kurz aus.\nHalte die Magic Remote bereit und schalte vorher SSH im Homebrew Channel ein.'),
+    T('Zuerst wird nur gepr\u00fcft, ob dieser Fernseher passt.'), [[T('Pr\u00fcfen'), pruefen], [T('Beenden'), beenden]]);
+}
+function pruefen() {
+  zeige(T('Fernseher wird gepr\u00fcft \u2026'));
+  root('sh ' + ORT + 'pruefen.sh 2>&1', function (e, t) {
+    var erg = (/^ERGEBNIS: (.*)$/m.exec(t) || [])[1], auff = t.split('\n').filter(function (z) { return /^(ANDERS|FEHLT)/.test(z); }).join('\n');
+    if (erg === 'PASST') return zeige(T('Der Fernseher passt'), '', '', [[T('Einrichten'), function () { einrichten(''); }], [T('Beenden'), beenden]]);
+    if (erg === 'UNGEPRUEFT') return zeige(T('Dieses Modell ist nicht vollst\u00e4ndig erprobt'), T('Es spricht nichts dagegen, aber etwas ist anders als bei den getesteten Ger\u00e4ten. Geht die Einrichtung schief, wird der alte Zustand wiederhergestellt.'), auff,
+      [[T('Beenden'), beenden], [T('Trotzdem einrichten'), function () { einrichten(' --ungeprueft'); }]]);
+    zeige(erg === 'PASST NICHT' ? T('Dieser Fernseher passt nicht') : T('Die Pr\u00fcfung ist fehlgeschlagen'), T('Es wurde nichts ver\u00e4ndert.'), e || auff || t.slice(-400), [[T('Beenden'), beenden]]);
+  });
+}
+function einrichten(wahl) { lauf('installieren.sh --aus-app' + wahl, T('Wird eingerichtet \u2026'), oeffnen); }
+
+// Das Skript laeuft abgekoppelt weiter, auch wenn die App geschlossen wird; hier nur mitlesen
+function lauf(skript, titel, gut) {
+  var t0 = Date.now(); zeige(titel, T('Bitte den Fernseher nicht ausschalten.'));
+  root('rm -f ' + LOG + '; setsid sh ' + ORT + skript + ' </dev/null >' + LOG + ' 2>&1 &', function (e) { if (e) return aus(e); setTimeout(lies, 2000); });
+  function lies() {
+    root('cat ' + LOG, function (e, t) {
+      var m = /^ENDE (\d)/m.exec(t);
+      if (m && m[1] === '0') return zeige(T('Fertig'), T('Pr\u00fcfe jetzt, ob die Magic Remote noch geht.'), '', [[T('Weiter'), gut]]);
+      if (m) return aus(t);
+      if (Date.now() - t0 > 300000) return aus(T('Nach 5 Minuten nicht fertig.\n{0}', t));
+      if (t) { t = t.trim().split('\n').pop(); $('detail').textContent = SCHRITTE[t] || t; } setTimeout(lies, 2000);
+    });
+  }
+  function aus(t) { zeige(T('Das hat nicht geklappt'), '', String(t).trim().split('\n').slice(-8).join('\n'), [[T('Beenden'), beenden]]); }
+}
+
+document.addEventListener('keydown', function (e) {
+  if (e.keyCode === 461) return beenden();
+  var l = [].slice.call(document.querySelectorAll('button')), i = l.indexOf(document.activeElement);
+  if (l.length && (e.keyCode === 37 || e.keyCode === 39)) { l[Math.max(0, Math.min(l.length - 1, i + (e.keyCode === 39 ? 1 : -1)))].focus(); e.preventDefault(); }
+});
+tryLoad();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Ziel auf dem TV: /var/lib/webosbrew/init.d/siriremote (ohne Endung, ausfuehrbar)
+# Homebrew wartet auf dieses Skript: nur anstossen, sofort zurueck, immer Code 0.
+D=/home/root/siriremote/daemon
+[ -x $D/run.sh ] && [ ! -e $D/autostart-aus ] && $D/run.sh start </dev/null >/dev/null 2>&1 &
+exit 0

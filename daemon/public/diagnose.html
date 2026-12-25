@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<title>Diagnose</title>
+<style>
+  :root { --bg:#1a2430; --panel:rgba(255,255,255,.1); --line:rgba(255,255,255,.16); --fg:#fff; --dim:rgba(255,255,255,.64); --acc:#fff; --ok:#5fe07f; --warn:#ffc04d; --chg:#ffd34d; }
+  html { background:#1a2430; } body::before { content:""; position:fixed; left:0; top:0; right:0; bottom:0; z-index:-1; background:radial-gradient(47vw 65vh at 24% 88%, rgba(196,120,72,.55), transparent 100%), radial-gradient(52vw 74vh at 82% 18%, rgba(58,112,150,.6), transparent 100%), radial-gradient(47vw 65vh at 60% 100%, rgba(98,62,120,.5), transparent 100%), #1a2430; }
+  * { box-sizing:border-box; }
+  body { margin:0; color:var(--fg); font:16px/1.4 -apple-system, "LG Smart UI", "Segoe UI", Roboto, sans-serif; }
+  body.tv { font-size:22px; }
+  header { display:flex; align-items:baseline; gap:24px; padding:16px 24px; }
+  header h1 { margin:0; font-size:1.4em; font-weight:600; }
+  header .sub { color:var(--dim); }
+  .pill { display:inline-block; padding:2px 10px; border-radius:999px; background:var(--panel); border:1px solid var(--line); }
+  .pill.ok { border-color:var(--ok); color:var(--ok); } .pill.warn { border-color:var(--warn); color:var(--warn); }
+  main { display:grid; grid-template-columns: minmax(320px, 1fr) 2fr; gap:16px; padding:16px 24px; }
+  section { background:var(--panel); border-radius:1.4em; box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.12); padding:16px 22px; min-width:0; }
+  section h2 { margin:0 0 8px; font-size:1em; color:var(--dim); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+  table { width:100%; border-collapse:collapse; }
+  td, th { text-align:left; padding:4px 6px; border-bottom:1px solid var(--line); vertical-align:top; word-break:break-word; } #devs .mono { font-size:.82em; white-space:nowrap; } #devs td:last-child, #devs th:last-child { white-space:nowrap; text-align:right; }
+  th { color:var(--dim); font-weight:500; }
+  .mono { font-family: ui-monospace, Menlo, "DejaVu Sans Mono", monospace; }
+  .dim { color:var(--dim); }
+  .hid { cursor:pointer; } .hid.sel { background:rgba(255,255,255,.14); }
+  .hid:focus { outline:2px solid var(--acc); }
+  #grid { display:flex; flex-wrap:wrap; gap:4px; margin:8px 0 12px; }
+  #grid div { width:3.4em; text-align:center; padding:4px 0; background:rgba(0,0,0,.25); border:1px solid var(--line); border-radius:4px; }
+  #grid div small { display:block; color:var(--dim); font-size:.7em; }
+  #grid div.chg { border-color:var(--chg); color:var(--chg); }
+  #log { height:22em; overflow:auto; background:rgba(0,0,0,.3); border:1px solid var(--line); border-radius:.8em; padding:8px 12px; white-space:pre; }
+  #log .c { color:var(--chg); }
+  .tafel { display:none; } .tafel.an { display:block; }
+  #reiter { margin-bottom:14px; } #reiter button.an, #quelle button.an { background:rgba(255,255,255,.86); color:#000; }
+  #plog, #btext { height:60vh; overflow:auto; background:rgba(0,0,0,.3); border:1px solid var(--line); border-radius:.8em; padding:8px 12px; white-space:pre-wrap; word-break:break-word; font-size:.82em; margin:10px 0 0; }
+  #btext { width:100%; color:inherit; resize:vertical; display:none; }
+  #plog:focus, #btext:focus { outline:2px solid var(--acc); }
+  #plog .f { color:var(--warn); } #plog .z { color:var(--dim); }
+  input[type=text] { font:inherit; color:inherit; background:rgba(0,0,0,.25); border:1px solid var(--line); border-radius:.8em; padding:.25em .8em; min-width:9em; flex:1; }
+  input:focus { outline:2px solid var(--acc); }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  button { font:inherit; font-weight:600; color:inherit; background:rgba(255,255,255,.16); border:0; border-radius:1.1em; padding:.3em 1.1em; cursor:pointer; }
+  button:hover { background:rgba(255,255,255,.22); }
+  button:focus { outline:none; position:relative; z-index:1; background:#fff; color:#000; box-shadow:0 .5em 1.15em rgba(0,0,0,.45); }
+  .rc { display:grid; grid-template-columns: repeat(3, 1fr); gap:6px; max-width:22em; }
+  .rc div { text-align:center; padding:6px 0; background:rgba(0,0,0,.25); border:1px solid var(--line); border-radius:6px; }
+  .rc div.on { background:var(--acc); border-color:var(--acc); color:#000; font-weight:600; }
+  .rc.alt { grid-template-columns:repeat(2, 1fr); } .rc.alt div:first-child { grid-column:1 / 3; } #pad.alt { border-radius:1.4em; }
+  #pad { width:200px; height:200px; background:rgba(0,0,0,.3); border:1px solid var(--line); border-radius:50%; }
+  #keys { color:var(--dim); min-height:1.4em; }
+  @media (max-width: 900px) { header { flex-wrap:wrap; gap:8px 16px; } main { grid-template-columns: minmax(0, 1fr); } main > section { order:-1; } }
+</style>
+</head>
+<body>
+<header>
+  <h1><a href="/" style="color:inherit">RemoteProxy</a> &#8211; <span data-t>Diagnose</span></h1>
+  <span class="sub" id="ver"></span>
+  <span class="pill" id="conn" data-t>verbinde&#8230;</span>
+  <span class="pill" id="mode">?</span>
+</header>
+<main>
+  <div style="display:grid; grid-template-columns:minmax(0, 1fr); gap:16px; align-content:start;">
+    <section>
+      <h2 id="rname">Siri Remote</h2>
+      <div style="margin-bottom:8px"><span class="pill" id="rlink">?</span> <span class="pill" id="ctl">?</span></div>
+      <div class="row" style="align-items:flex-start">
+        <div class="rc" id="rc" style="flex:1; min-width:14em"></div>
+        <canvas id="pad" width="200" height="200"></canvas>
+      </div>
+      <p id="keys" class="mono"></p>
+      <p class="dim" style="margin:0"><span data-t>Zuletzt an den LG:</span> <span id="sent" class="mono">&#8211;</span></p>
+    </section>
+    <section>
+      <h2>Bluetooth</h2>
+      <div id="adapter" class="dim">&#8211;</div>
+      <table id="devs"><thead><tr><th data-t>Name</th><th data-t>Status</th></tr></thead><tbody></tbody></table>
+    </section>
+  </div>
+  <section>
+    <div class="row" id="reiter">
+      <button data-tafel="protokoll" data-t>Protokoll</button>
+      <button data-tafel="bericht" data-t>Fehlerbericht</button>
+      <button data-tafel="roh" data-t>Rohdaten</button>
+    </div>
+    <div class="tafel" id="t-protokoll">
+      <div class="row" id="quelle">
+        <button data-q="daemon" data-t>Dienst</button>
+        <button data-q="schlaf" data-t>Einschalten</button>
+        <button data-q="filter">Bluetooth</button>
+        <button id="ppause" data-t>Pause</button>
+      </div>
+      <p style="margin:10px 0 0"><label><input type="checkbox" id="ausf"> <span data-t>Ausf&#252;hrliches Protokoll</span></label> <span class="dim" id="ausfs"></span></p>
+      <div class="row" style="margin-top:10px">
+        <label><input type="checkbox" id="nurf"> <span data-t>nur Auff&#228;lliges</span></label>
+        <label><input type="checkbox" id="ohnet" checked> <span data-t>ohne Tasten</span></label>
+        <input type="text" id="suche" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <div id="plog" class="mono" tabindex="0"></div>
+    </div>
+    <div class="tafel" id="t-bericht">
+      <p style="margin-top:0" data-t>Der Bericht hilft bei der Fehlersuche. Er enth&#228;lt Ger&#228;tedaten, ge&#228;nderte Einstellungen und das Protokoll. Namen, Adressen und fremde Apps werden ersetzt.</p>
+      <p class="dim" data-t>Verschickt wird nichts. Lies ihn durch, bevor du ihn weitergibst: Man sieht darin, wann der Fernseher benutzt wurde.</p>
+      <p class="dim" data-t>L&#228;sst sich der Fehler wiederholen, schalte vorher unter Protokoll das ausf&#252;hrliche Protokoll ein.</p>
+      <p><label><input type="checkbox" id="mitt"> <span data-t>Tasten mit aufnehmen, nur bei Problemen mit Tasten</span></label></p>
+      <div class="row">
+        <button id="berzeugen" data-t>Bericht erstellen</button>
+        <button id="bladen" style="display:none" data-t>Speichern</button>
+        <button id="bkopie" style="display:none" data-t>Kopieren</button>
+        <span class="dim" id="bstand"></span>
+      </div>
+      <p class="dim" id="btv" style="display:none"></p>
+      <textarea id="btext" class="mono" readonly></textarea>
+    </div>
+    <div class="tafel" id="t-roh">
+      <table id="hids"><thead><tr><th data-t>Knoten</th><th data-t>Ger&#228;t</th><th>Reports</th></tr></thead><tbody></tbody></table>
+      <h2 style="margin-top:16px">Live-Reports <span id="selname" class="dim" style="text-transform:none"></span></h2>
+      <div class="row">
+        <button id="pause" data-t>Pause</button>
+        <button id="clear" data-t>Leeren</button>
+        <label><input type="checkbox" id="dedupe" checked> <span data-t>nur &#196;nderungen</span></label>
+        <span class="dim" id="rate"></span>
+      </div>
+      <div id="grid" class="mono"></div>
+      <div id="log" class="mono"></div>
+    </div>
+  </section>
+</main>
+<script src="/i18n.js"></script>
+<script>
+T.seite();
+(function () {
+  var isTV = /Web0S|webOS/i.test(navigator.userAgent);
+  if (isTV) document.body.className = 'tv';
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); };
+
+  var hids = [], sel = null, paused = false, prevHex = null, lines = [], rateCount = 0;
+  var MAXLINES = 400;
+
+  // Lesbarer Name der App im Vordergrund: Titel aus der Auswahl der Einstellungen, sonst feste Namen, sonst der technische Name
+  var SYSTEM = { 'com.webos.app.fullhome': T('Startseite'), 'com.webos.app.home': T('Startseite'), 'com.palm.app.settings': T('Einstellungen') };
+  var names = {}, front = null, adresse = '';
+  function setMode(appId) {
+    front = appId || '';
+    var m = /hdmi(\d)$/.exec(front), t = names['APP:' + front] || SYSTEM[front] || (m ? 'HDMI ' + m[1] : front);
+    $('mode').textContent = T('Vordergrund: {0}', t || T('nichts'));
+    $('mode').title = front;
+  }
+  function loadNames() {
+    return fetch('/api/settings').then(function (r) { return r.json(); }).then(function (j) {
+      if (j.ha && j.ha.ip) adresse = 'http://' + j.ha.ip + ':' + (location.port || 80) + '/diagnose.html#bericht'; remotes = j.akku || []; if (!wer) wer = j.aktiv || remotes.length && remotes[0].address || null; zeichne(); names = {}; j.catalog.forEach(function (c) { names[c.id] = c.label; }); if (front !== null) setMode(front);
+    }).catch(function () {});
+  }
+
+  function renderAdapter(a) {
+    if (!a) return;
+    $('adapter').innerHTML = esc(a.name) + ' <span class="mono dim">' + esc(a.adapterAddress) + '</span>' + (a.discovering ? ' <span class="pill warn">' + T('Suche l\u00e4uft') + '</span>' : '') + (a.pairing ? ' <span class="pill warn">' + T('Kopplung') + '</span>' : '');
+  }
+
+  function renderDevs(devs) {
+    var rows = (devs || []).filter(function (d) { return d.paired || d.connected || d.name; });
+    $('devs').tBodies[0].innerHTML = rows.map(function (d) {
+      var st = [d.paired ? T('gekoppelt') : T('gefunden')]; if (d.connected) st.push(T('verbunden')); if (d.pairing) st.push(T('koppelt\u2026'));
+      return '<tr><td>' + esc(d.name || T('(ohne Name)')) + '<br><span class="mono dim">' + esc(d.address) + '</span></td><td>' + st.map(esc).join('<br>') + '</td></tr>';
+    }).join('') || '<tr><td colspan="2" class="dim">' + T('keine') + '</td></tr>';
+  }
+
+  function renderHids() {
+    $('hids').tBodies[0].innerHTML = hids.map(function (h, i) {
+      return '<tr class="hid' + (h.node === sel ? ' sel' : '') + '" tabindex="0" data-node="' + esc(h.node) + '"><td class="mono">' + esc(h.node) + '</td><td>' +
+        esc(h.name) + '<br><span class="dim mono">' + esc(h.id) + ' ' + esc(h.phys) + '</span>' +
+        (h.error ? '<br><span class="pill warn">' + esc(h.error) + '</span>' : '') +
+        '</td><td class="mono">' + h.count + '</td></tr>';
+    }).join('') || '<tr><td colspan="3" class="dim">' + T('keine') + '</td></tr>';
+    var trs = document.querySelectorAll('tr.hid');
+    for (var i = 0; i < trs.length; i++) trs[i].onclick = function () { select(this.getAttribute('data-node')); };
+    var h = hids.filter(function (x) { return x.node === sel; })[0];
+    $('selname').textContent = h ? '\u2013 ' + h.node + ' \u00b7 ' + h.name : '';
+  }
+
+  function setHids(l) {
+    hids = l; if (!hids.some(function (h) { return h.node === sel; })) sel = null;
+    if (!sel && hids.length) select(hids[hids.length - 1].node); else renderHids();
+  }
+  function select(node) {
+    if (node === sel) return;
+    sel = node; prevHex = null; lines = []; $('log').innerHTML = ''; $('grid').innerHTML = '';
+    renderHids();
+    fetch('/api/reports/' + node).then(function (r) { return r.json(); }).then(function (hist) {
+      hist.forEach(function (rep) { addReport(rep, true); });
+      flushLog();
+    });
+  }
+
+  function bytes(hex) { var out = []; for (var i = 0; i < hex.length; i += 2) out.push(hex.substr(i, 2)); return out; }
+
+  function addReport(rep, batch) {
+    if (rep.node !== sel || paused) return;
+    if ($('dedupe').checked && rep.hex === prevHex) return;
+    var b = bytes(rep.hex), p = prevHex ? bytes(prevHex) : [];
+    var t = new Date(rep.t), ts = ('0' + t.getMinutes()).slice(-2) + ':' + ('0' + t.getSeconds()).slice(-2) + '.' + ('00' + t.getMilliseconds()).slice(-3);
+    var line = ts + '  ' + b.map(function (x, i) { return x !== p[i] ? '<span class="c">' + x + '</span>' : x; }).join(' ');
+    lines.push(line); if (lines.length > MAXLINES) lines.shift();
+    $('grid').innerHTML = b.map(function (x, i) {
+      return '<div class="' + (x !== p[i] ? 'chg' : '') + '"><small>' + i + '</small>' + x + '</div>';
+    }).join('');
+    prevHex = rep.hex;
+    if (!batch) flushLog();
+  }
+
+  var flushPending = false;
+  function flushLog() {
+    if (flushPending) return; flushPending = true;
+    requestAnimationFrame(function () {
+      flushPending = false;
+      var el = $('log'); el.innerHTML = lines.join('\n'); el.scrollTop = el.scrollHeight;
+    });
+  }
+
+  // Siri Remote
+  // Gezeigt wird die Remote, die zuletzt etwas gesendet hat. Die schwarzen (gen 1) haben weder Pfeile noch Ein/Aus noch Stumm, dafuer ein eckiges Touchpad
+  var ALU = [['Power',T('Ein/Aus')],['Up','\u25b2'],['TV','TV'],['Left','\u25c0'],['Select','OK'],['Right','\u25b6'],['Back',T('Zur\u00fcck')],['Down','\u25bc'],['Siri','Siri'],
+             ['PlayPause','\u23ef'],['Mute',T('Stumm')],['VolUp',T('Lauter')],['','' ],['',''],['VolDown',T('Leiser')]];
+  var ALT = [['Select','OK'],['Back','MENU'],['TV','TV'],['Siri','Siri'],['VolUp',T('Lauter')],['PlayPause','\u23ef'],['VolDown',T('Leiser')]];
+  var RC = [], remotes = [], wer = null, link = null, gedrueckt = [];
+  function von(a) { return remotes.filter(function (r) { return r.address === a; })[0]; }
+  function zeichne() {
+    var r = von(wer), alt = !!r && r.gen === 1; RC = alt ? ALT : ALU; $('rname').textContent = r ? r.name : 'Siri Remote';
+    $('rc').className = alt ? 'rc alt' : 'rc'; $('pad').className = alt ? 'alt' : '';
+    $('rc').innerHTML = RC.map(function (k) { return k[0] ? '<div id="k-' + k[0] + '">' + k[1] + '</div>' : '<span></span>'; }).join('');
+    setPressed(gedrueckt); setLink(link);
+  }
+  function zeige(a) { if (!a || a === wer) return; wer = a; recent = []; $('keys').textContent = ''; drawTouch(null); if (!von(a)) loadNames(); zeichne(); }
+  var recent = [];
+  function setLink(l) {
+    link = l; var r = l && (l.remotes || []).filter(function (x) { return x.address === wer; })[0]; if (r) l = { socket: l.socket, connected: r.connected, ready: r.ready };
+    var t = !l || !l.socket ? [T('Filter nicht erreichbar'), 'warn'] : l.ready ? [T('verbunden, Tasten aktiv'), 'ok'] : l.connected ? [T('verbindet\u2026'), 'warn'] : [T('schl\u00e4ft \u2013 Taste dr\u00fccken'), ''];
+    $('rlink').textContent = t[0]; $('rlink').className = 'pill ' + t[1];
+  }
+  function setCtl(c) {
+    var t = !c ? ['?', ''] : !c.enabled ? [T('LG-Steuerung aus'), 'warn'] : !c.ready ? [T('LG nicht bereit'), 'warn'] : [T('steuert LG'), 'ok'];
+    $('ctl').textContent = t[0]; $('ctl').className = 'pill ' + t[1]; if (c && c.last) setSent(c.last);
+  }
+  function setSent(s) { $('sent').textContent = s.key + (s.ok ? '' : ' ' + T('(nicht gesendet)')); }
+  function setPressed(list) { // TV gehalten kommt bei den schwarzen als Power an
+    gedrueckt = list; RC.forEach(function (k) { if (k[0]) $('k-' + k[0]).className = list.indexOf(k[0]) >= 0 || RC === ALT && k[0] === 'TV' && list.indexOf('Power') >= 0 ? 'on' : ''; });
+  }
+  function drawTouch(t) {
+    // Mitte und halbe Breite des Touchpads wie in tippen.js, Rand etwas weiter
+    var m = RC === ALT ? [-955, -265, 820] : [-340, -400, 640], c = $('pad').getContext('2d'); c.clearRect(0, 0, 200, 200);
+    (t && t.fingers || []).forEach(function (f) {
+      if (!f.pressure) return;
+      c.beginPath(); c.arc(100 + (f.x - m[0]) / m[2] * 100, 100 - (f.y - m[1]) / m[2] * 100, 6 + f.pressure / 12, 0, 7); c.fillStyle = '#4da3ff'; c.fill();
+    });
+  }
+
+  function loadStatus() {
+    return fetch('/api/status').then(function (r) { return r.json(); }).then(function (s) {
+      $('ver').textContent = 'v' + s.version;
+      setCtl(s.control);
+      if (s.remote) { setLink(s.remote.link); setPressed(s.remote.pressed); }
+      renderAdapter(s.adapter); renderDevs(s.devices); setMode(s.foreground);
+      setHids(s.hidraw);
+    });
+  }
+
+  // ---- Protokoll
+  var quelle = 'daemon', zeilen = [], phalt = false, fehler = /$^/, PMAX = 3000, tafel = '';
+  var TASTE = /^\S+ \[(remote\] \S+ \w+ (gedrueckt|losgelassen)|touch\] (?!an|aus|Mess)|(lg|atv)\] \w+ (gesendet|direkt)$)/;
+  function zeit(z) { // Zeiten stehen in UTC in der Datei
+    var m = /^(\d{4}-\d\d-\d\dT[\d:.]+Z)( .*)$/.exec(z), d = m && new Date(m[1]); if (!d) return ['', z];
+    function n(x, l) { return ('00' + x).slice(-l); }
+    return [n(d.getDate(), 2) + '.' + n(d.getMonth() + 1, 2) + '. ' + n(d.getHours(), 2) + ':' + n(d.getMinutes(), 2) + ':' + n(d.getSeconds(), 2) + '.' + n(d.getMilliseconds(), 3), m[2]];
+  }
+  function passt(z) { var s = $('suche').value.trim().toLowerCase(); return (!$('nurf').checked || fehler.test(z)) && (!$('ohnet').checked || !TASTE.test(z)) && (!s || z.toLowerCase().indexOf(s) >= 0); }
+  function pzeile(z) { var d = document.createElement('div'), t = zeit(z), u = document.createElement('span'); u.className = 'z'; u.textContent = t[0]; d.appendChild(u); d.appendChild(document.createTextNode(t[1])); if (fehler.test(z)) d.className = 'f'; return d; }
+  function pzeige() {
+    var p = $('plog'), f = document.createDocumentFragment(), l = zeilen.filter(passt); p.innerHTML = '';
+    if (l.length) l.slice(-1000).forEach(function (z) { f.appendChild(pzeile(z)); }); else { f = document.createElement('div'); f.className = 'z'; f.textContent = T('nichts'); }
+    p.appendChild(f); p.scrollTop = p.scrollHeight;
+  }
+  function pneu(z) {
+    if (quelle !== 'daemon') return; zeilen.push(z); if (zeilen.length > PMAX) zeilen.shift(); if (phalt || tafel !== 'protokoll' || !passt(z)) return;
+    var p = $('plog'), unten = p.scrollHeight - p.scrollTop - p.clientHeight < 40; p.appendChild(pzeile(z)); if (p.childNodes.length > 1000) p.removeChild(p.firstChild); if (unten) p.scrollTop = p.scrollHeight;
+  }
+  function ausf(s) {
+    var d = new Date(s.bis); $('ausf').checked = s.an;
+    $('ausfs').textContent = s.an ? T('Schreibt auch Tasten und Apps mit, bis {0}', d.toLocaleString(SPRACHE.code, { weekday: 'short', hour: '2-digit', minute: '2-digit' })) : T('Aus: nur Fehler, Starts und Verbindungen. An: alles, f\u00fcr 24 Stunden');
+  }
+  $('ausf').onchange = function () {
+    var k = this; fetch('/api/protokoll/ausfuehrlich', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ an: k.checked }) })
+      .then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(ausf).catch(function () { k.checked = !k.checked; });
+  };
+  function plade(q) {
+    quelle = q; Array.prototype.forEach.call(document.querySelectorAll('#quelle [data-q]'), function (b) { b.className = b.getAttribute('data-q') === q ? 'an' : ''; });
+    return fetch('/api/protokoll?was=' + q).then(function (r) { return r.json(); }).then(function (j) { if (q !== quelle || !j.zeilen) return; ausf(j.ausfuehrlich); fehler = new RegExp(j.fehler); zeilen = j.zeilen; pzeige(); }).catch(function () {});
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#quelle [data-q]'), function (b) { b.onclick = function () { plade(b.getAttribute('data-q')); }; });
+  $('ppause').onclick = function () { phalt = !phalt; this.textContent = phalt ? T('Fortsetzen') : T('Pause'); if (!phalt) pzeige(); };
+  $('nurf').onchange = $('ohnet').onchange = $('suche').oninput = pzeige; $('suche').placeholder = T('Suchen');
+
+  // ---- Fehlerbericht: entsteht am Fernseher, bleibt in dieser Seite, bis man ihn speichert oder kopiert
+  var bname = '';
+  $('berzeugen').onclick = function () {
+    var k = this; k.disabled = true; $('bstand').textContent = T('Einen Moment\u2026');
+    fetch('/api/bericht', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tasten: $('mitt').checked }) }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.text) throw new Error(j.error || ''); bname = j.name; $('btext').value = j.text; $('btext').style.display = 'block'; $('bstand').textContent = '';
+      if (isTV) { $('btv').textContent = T('Zum Speichern diese Seite am Handy oder Rechner \u00f6ffnen: {0}', adresse); $('btv').style.display = ''; } else $('bladen').style.display = $('bkopie').style.display = '';
+    }).catch(function () { $('bstand').textContent = T('Der Bericht konnte nicht erstellt werden'); }).then(function () { k.disabled = false; if (isTV) k.focus(); });
+  };
+  $('bladen').onclick = function () {
+    var a = document.createElement('a'), u = URL.createObjectURL(new Blob([$('btext').value], { type: 'text/plain;charset=utf-8' }));
+    a.href = u; a.download = bname; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
+  };
+  $('bkopie').onclick = function () { // navigator.clipboard gibt es ohne https nicht
+    var t = $('btext'), ok = false; t.focus(); t.setSelectionRange(0, t.value.length); try { ok = document.execCommand('copy'); } catch (e) {} $('bstand').textContent = ok ? T('Kopiert') : T('Kopieren geht hier nicht, nimm Speichern');
+  };
+
+  // ---- Reiter. Die Rohdaten liest der Fernseher nur, solange sie hier zu sehen sind
+  function zeigeTafel(t) {
+    var vorher = tafel; if (t === tafel) return; tafel = t;
+    Array.prototype.forEach.call(document.querySelectorAll('#reiter button'), function (b) { b.className = b.getAttribute('data-tafel') === t ? 'an' : ''; });
+    ['protokoll', 'bericht', 'roh'].forEach(function (x) { $('t-' + x).className = 'tafel' + (x === t ? ' an' : ''); });
+    if (t === 'protokoll' && vorher) pzeige(); if (!vorher || t === 'roh' || vorher === 'roh') connect();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#reiter button'), function (b) { b.onclick = function () { zeigeTafel(b.getAttribute('data-tafel')); }; });
+
+  var es = null;
+  function connect() {
+    if (es) es.close(); es = new EventSource('/api/events?log=1' + (tafel === 'roh' ? '&hid=1' : ''));
+    es.onopen = function () { $('conn').textContent = T('verbunden'); $('conn').className = 'pill ok'; loadStatus(); loadNames(); plade(quelle); };
+    es.onerror = function () { if (es.readyState === 2) fetch('/api/settings').then(function (r) { if (r.status === 403) location.reload(); }).catch(function () {}); $('conn').textContent = T('getrennt'); $('conn').className = 'pill warn'; };
+    es.addEventListener('log', function (e) { pneu(JSON.parse(e.data)); });
+    es.addEventListener('protokoll', function (e) { ausf(JSON.parse(e.data)); });
+    es.addEventListener('adapter', function (e) { renderAdapter(JSON.parse(e.data)); });
+    es.addEventListener('devices', function (e) { renderDevs(JSON.parse(e.data)); });
+    es.addEventListener('foreground', function (e) { setMode(JSON.parse(e.data).appId); });
+    es.addEventListener('hidraw', function (e) { setHids(JSON.parse(e.data)); });
+    es.addEventListener('sent', function (e) { setSent(JSON.parse(e.data)); });
+    es.addEventListener('control', function (e) { setCtl(JSON.parse(e.data)); });
+    es.addEventListener('remote-link', function (e) { setLink(JSON.parse(e.data)); });
+    es.addEventListener('remote-button', function (e) {
+      var b = JSON.parse(e.data); if (b.down) zeige(b.address); setPressed(b.pressed);
+      if (b.down) { recent.push(b.name); if (recent.length > 8) recent.shift(); $('keys').textContent = recent.join(' \u00b7 '); }
+    });
+    es.addEventListener('remote-touch', function (e) { var t = JSON.parse(e.data); zeige(t.address); drawTouch(t); });
+    es.addEventListener('report', function (e) {
+      var rep = JSON.parse(e.data); rateCount++;
+      for (var i = 0; i < hids.length; i++) if (hids[i].node === rep.node) hids[i].count++;
+      addReport(rep);
+    });
+  }
+
+  zeichne();
+  setInterval(function () { $('rate').textContent = T('{0} Reports/s', rateCount); rateCount = 0; if (tafel === 'roh') renderHids(); }, 1000);
+
+  $('pause').onclick = function () { paused = !paused; this.textContent = paused ? T('Fortsetzen') : T('Pause'); };
+  $('clear').onclick = function () { lines = []; prevHex = null; $('log').innerHTML = ''; };
+
+  // Am Fernseher mit den Pfeilen: Es gewinnt der naechste Knopf in Pfeilrichtung, im Protokoll und Bericht blaettern hoch und runter
+  document.addEventListener('keydown', function (e) {
+    if (!isTV) return; var k = e.keyCode, c = document.activeElement, best = null, bs = 1e9;
+    if (k === 461) { e.preventDefault(); location.href = '/'; return; } // Zurueck: zu den Einstellungen
+    if (k < 37 || k > 40 || c && c.id === 'suche' && k % 2) return;
+    e.preventDefault(); if (!c || c === document.body) { $('reiter').querySelector('.an').focus(); return; }
+    if ((c.id === 'plog' || c.id === 'btext') && k % 2) { $('reiter').querySelector('.an').focus(); return; } // heraus, ohne bis zum Rand zu blaettern
+    if (c.id === 'plog' || c.id === 'btext') { var vor = c.scrollTop; c.scrollTop += (k === 38 ? -0.7 : 0.7) * c.clientHeight; if (Math.abs(c.scrollTop - vor) > 1) return; }
+    var q = c.getBoundingClientRect();
+    Array.prototype.forEach.call(document.querySelectorAll('header a, button, input, textarea, #plog, tr.hid'), function (b) {
+      var r = b.getBoundingClientRect(); if (b === c || !r.width) return;
+      var dx = (r.left + r.right - q.left - q.right) / 2, dy = (r.top + r.bottom - q.top - q.bottom) / 2, weit = k === 37 ? -dx : k === 39 ? dx : k === 38 ? q.top - r.bottom + 8 : r.top - q.bottom + 8, quer = k % 2 ? Math.abs(dy) : Math.max(0, r.left - q.right, q.left - r.right);
+      if (weit < 4 || k % 2 && quer > Math.max(r.height, q.height) / 2) return; if (weit + quer * 3 < bs) { bs = weit + quer * 3; best = b; }
+    });
+    if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); }
+  });
+
+  zeigeTafel(location.hash === '#bericht' ? 'bericht' : 'protokoll');
+})();
+</script>
+</body>
+</html>

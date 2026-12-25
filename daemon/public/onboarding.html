@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<title>Siri Remote einrichten</title>
+<style>
+  :root { --bg:#1a2430; --panel:rgba(255,255,255,.12); --line:rgba(255,255,255,.18); --fg:#fff; --dim:rgba(255,255,255,.64); --acc:#5ab2ff; --ok:#5fe07f; --warn:#ffc04d; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  html { background:#1a2430; } body::before { content:""; position:fixed; left:0; top:0; right:0; bottom:0; z-index:-1; background:radial-gradient(47vw 65vh at 24% 88%, rgba(196,120,72,.55), transparent 100%), radial-gradient(52vw 74vh at 82% 18%, rgba(58,112,150,.6), transparent 100%), radial-gradient(47vw 65vh at 60% 100%, rgba(98,62,120,.5), transparent 100%), #1a2430; }
+  body { margin:0; color:var(--fg); font:17px/1.4 -apple-system, "LG Smart UI", "Segoe UI", Roboto, sans-serif; display:flex; flex-direction:column; }
+  body.tv { font-size:30px; }
+  header { position:relative; min-height:3em; padding:1.1em 2em .2em; color:var(--dim); font-size:.85em; display:flex; justify-content:center; }
+  #step span { display:inline-block; margin:0 1em; font-weight:600; } #step i { display:inline-block; width:.62em; height:.62em; margin-right:.5em; border-radius:.31em; background:rgba(255,255,255,.28); } #step .da i { background:var(--ok); } #step .jetzt { color:#fff; } #step .jetzt i { width:1.6em; background:#fff; }
+  #link { position:absolute; right:2em; top:1.1em; }
+  /* Kacheln: Symbol, ein Wort, darunter der Stand */
+  .unter { margin:-.5em 0 0; color:var(--dim); } .wahl { display:flex; justify-content:center; margin-top:2em; } .wahl button { width:13em; margin:0 .7em; padding:1.25em .8em 1.1em; border-radius:1.7em; text-align:center; background:var(--panel); box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.14); } .wahl button:focus { background:#fff; box-shadow:0 .5em 1.15em rgba(0,0,0,.45); }
+  .wahl b { display:block; font-size:1.2em; margin-top:.65em; } .wahl small { display:block; margin-top:.25em; font-size:.84em; font-weight:400; color:var(--dim); } .wahl button:focus small { color:rgba(0,0,0,.62); } .wahl small.gut { color:var(--ok); } .wahl button:focus small.gut { color:#177a35; } .wahl small.low { color:var(--warn); } .wahl button:focus small.low { color:#8a4b00; }
+  .wahl i { display:flex; align-items:center; justify-content:center; width:5.6em; height:5.6em; margin:0 auto; border-radius:1.3em; background:#4a505e; color:#fff; } .wahl i svg { width:3.1em; height:3.1em; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; } .wahl.bild button { padding-top:.8em; } .wahl button > svg { height:13em; display:block; margin:0 auto; }
+  #link.ok { color:var(--ok); } #link.warn { color:var(--warn); }
+  main { flex:1; min-height:0; display:flex; align-items:center; padding:0 2em; overflow:auto; }
+  #pic { flex:0 0 46%; height:100%; max-height:30em; display:flex; align-items:center; justify-content:center; margin-right:2em; outline:none; }
+  #pic svg { width:100%; height:100%; }
+  #txt { flex:1; min-width:0; }
+  h1 { margin:0 0 .5em; font-size:1.7em; line-height:1.2; font-weight:600; }
+  ul, ol { margin:0; padding-left:1.2em; } li { margin:.35em 0; }
+  .note { margin:1em 0 0; padding:.6em 1.1em; border-radius:1.1em; box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.14); background:var(--panel); font-size:.85em; }
+  .note.warn { box-shadow:inset 0 0 0 2px var(--warn); } .note.ok { box-shadow:inset 0 0 0 2px var(--ok); }
+  .rows { margin-top:1em; }
+  #pad { display:flex; flex-wrap:wrap; width:15em; margin-top:.6em; } #pad button { width:4.4em; margin:0 .5em .5em 0; }
+  .pin { font-size:1.6em; letter-spacing:.2em; min-height:1.4em; margin:.4em 0 0; }
+  button { font:inherit; font-weight:600; color:inherit; background:rgba(255,255,255,.16); border:0; border-radius:1.2em; padding:.5em 1.3em; cursor:pointer; }
+  button:hover { background:rgba(255,255,255,.22); }
+  button:focus { outline:none; position:relative; z-index:1; background:#fff; color:#000; box-shadow:0 .5em 1.15em rgba(0,0,0,.45); }
+  button.haupt { font-size:1.25em; padding:.7em 1.6em; border-radius:1.4em; background:rgba(255,255,255,.26); } button.haupt:focus { background:#fff; }
+  .rows button { display:flex; width:100%; justify-content:space-between; margin-bottom:.35em; text-align:left; }
+  /* Schalter fuer An und Aus */
+  .schalter { flex:none; align-self:center; position:relative; width:2.75em; height:1.6em; border-radius:.8em; background:rgba(255,255,255,.24); } .schalter::after { content:""; position:absolute; left:.12em; top:.12em; width:1.36em; height:1.36em; border-radius:50%; background:#fff; box-shadow:0 .1em .3em rgba(0,0,0,.35); }
+  .schalter.an { background:#34c759; } .schalter.an::after { left:1.27em; } button:focus .schalter:not(.an) { background:rgba(0,0,0,.24); }
+  .rows .zeile { display:flex; justify-content:space-between; padding:.5em 1.3em; margin-bottom:.35em; } .rows small { display:block; font-size:.72em; color:var(--dim); } .rows button:focus small { color:rgba(0,0,0,.65); } .rows span + span { margin-left:1em; white-space:nowrap; }
+  footer { display:flex; justify-content:space-between; padding:.6em 2em 1.2em; }
+  .wide main { flex-direction:column; justify-content:center; } .wide #pic { display:none; } .wide #txt { flex:none; width:100%; text-align:center; }
+  .wide .note { max-width:44em; margin:2.2em auto 0; }
+  svg text { font-family:inherit; }
+  .hi { animation:puls 1.2s ease-in-out infinite alternate; } @keyframes puls { from { opacity:.35; } to { opacity:1; } }
+  .hold { animation:hold 6s linear infinite; } @keyframes hold { 0% { width:0; } 83%, 100% { width:110px; } }
+  .out { animation:out 3s ease-in-out infinite; } @keyframes out { 0%, 25% { transform:translateX(0); } 60%, 100% { transform:translateX(-70px); } }
+  .in { animation:in 3s ease-in-out infinite; } @keyframes in { 0%, 25% { transform:translateX(-70px); } 60%, 100% { transform:translateX(0); } }
+  @media (max-width:700px) { main { display:block; } #pic { height:15em; margin:0 0 1em; } header { flex-wrap:wrap; } #link { position:static; width:100%; text-align:center; } #step span { margin:0 .5em; } .wahl { flex-wrap:wrap; } .wahl button { width:calc(50% - .8em); margin:.4em; } .wahl button > svg { height:9em; } }
+</style>
+</head>
+<body>
+<header><span id="step"></span><span id="link"></span></header>
+<main id="main"><div id="pic" tabindex="-1"></div><div id="txt"></div></main>
+<footer><button id="prev" data-t>Zur&#252;ck</button><button id="next" data-t>Weiter</button></footer>
+<script src="/i18n.js"></script>
+<script>
+T.seite();
+// Gefuehrte Einrichtung. ES5 und einfaches CSS fuer den Browser des TV (Chromium 68), Datei muss ASCII bleiben.
+// Jeder Schritt ist ein Hash (#strom ...): So fuehrt Zurueck am TV (webOS geht im Verlauf zurueck) einen Schritt zurueck.
+// Alle Grafiken sind selbst gezeichnet, keine Bilder von Apple oder LG.
+(function () {
+  var isTV = /Web0S|webOS/i.test(navigator.userAgent); if (isTV) document.body.className = 'tv';
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+  var ACC = '#4da3ff', model = null, link = null, online = null, D = null, seen = {}, cur = null, S = null, LG = null, A = null, pin = '', weg = null, wegRemote = null, taste = null, versucht = false, err = '', auto = null; // auto: von selbst gesetzter Fokus, darf beim Neuzeichnen wandern
+  var war = null, gang = null; try { war = sessionStorage.getItem('war'); model = sessionStorage.getItem('modell'); gang = sessionStorage.getItem('gang'); } catch (e) {}
+
+  // Tastenkombination laut Apple: Zurueck (1. Gen: MENU) + Lauter, 5 s (support.apple.com/102569, Nov. 2026)
+  // Zwei zur Auswahl, das genaue Modell erkennt der LG beim Koppeln
+  var MODELS = { g2: { name: T('Silber'), look: T('Lightning oder USB-C'), back: T('\u201eZur\u00fcck\u201c (Pfeil)') }, g1r: { name: T('Schwarz'), look: T('mit oder ohne wei\u00dfen Ring'), back: T('\u201eMENU\u201c') } };
+
+  // ---- Zeichnungen
+  function svg(w, h, s) { return '<svg viewBox="0 0 ' + w + ' ' + h + '" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + s + '</svg>'; }
+  function text(x, y, s, o) { o = o || {}; return '<text x="' + x + '" y="' + y + '" font-size="' + (o.size || 16) + '" fill="' + (o.fill || '#e6e9ee') + '" text-anchor="' + (o.anchor || 'middle') + '">' + esc(s) + '</text>'; }
+  function icon(n, x, y) {
+    var p = { Back: 'M4 -8 L-5 0 L4 8', TV: 'M-9 -7 H9 V5 H-9 Z M-4 9 H4', PlayPause: 'M-9 -6 L0 0 L-9 6 Z M4 -6 V6 M9 -6 V6', Mute: 'M-8 -3 H-4 L2 -8 V8 L-4 3 H-8 Z M-9 -9 L9 9',
+      VolUp: 'M-7 0 H7 M0 -7 V7', VolDown: 'M-7 0 H7', Siri: 'M-3 -8 H3 V2 H-3 Z M-6 0 Q0 9 6 0 M0 5 V9', Power: 'M-4 -5 A7 7 0 1 0 4 -5 M0 -8 V0' }[n];
+    return '<path d="' + p + '" transform="translate(' + x + ' ' + y + ')" fill="none" stroke="#e6e9ee" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
+  }
+  // Mittelpunkte der Tasten im Feld 160 x 460
+  var POS = {
+    neu: { Power: [128, 26], Up: [80, 52], Down: [80, 148], Left: [32, 100], Right: [128, 100], Select: [80, 100], Back: [46, 196], TV: [114, 196], PlayPause: [46, 258], VolUp: [114, 258], Mute: [46, 320], VolDown: [114, 320] },
+    alt: { Back: [46, 170], TV: [114, 170], Siri: [46, 232], VolUp: [114, 232], PlayPause: [46, 294], VolDown: [114, 294] }
+  };
+  function alt(m) { return /^g1/.test(m || ''); } // 1. Gen: g1 ohne, g1r mit weissem Ring um MENU
+  function remote(m, hi, x, y, k) {
+    var old = alt(m), ring = m === 'g1r', P = old ? POS.alt : POS.neu, B = old ? '#0b0d10' : '#17191d', s, r = 27; hi = hi || [];
+    s = '<g transform="translate(' + (x || 0) + ' ' + (y || 0) + ') scale(' + (k || 1) + ')">';
+    s += '<rect x="2" y="2" width="156" height="456" rx="26" fill="' + (old ? '#2b2e33' : '#c9cdd3') + '" stroke="' + (old ? '#565c66' : '#eef0f3') + '" stroke-width="2"/>';
+    if (old) s += '<path d="M3 205 H157 V432 A25 25 0 0 1 132 457 H28 A25 25 0 0 1 3 432 Z" fill="#14161a"/>';
+    else {
+      s += '<rect x="157" y="80" width="4" height="46" rx="2" fill="#9ca2ab"/><circle cx="128" cy="26" r="13" fill="none" stroke="#4a4f57" stroke-width="1.5"/>';
+      s += '<g transform="translate(128 26) scale(.7)"><path d="M-4 -5 A7 7 0 1 0 4 -5 M0 -8 V0" fill="none" stroke="#30343a" stroke-width="2.4" stroke-linecap="round"/></g>';
+      s += '<circle cx="80" cy="100" r="66" fill="' + B + '"/><circle cx="80" cy="100" r="37" fill="#1f2227" stroke="#3a3f47"/>';
+      ['Up', 'Down', 'Left', 'Right'].forEach(function (n) { s += '<circle cx="' + P[n][0] + '" cy="' + P[n][1] + '" r="2.4" fill="#e6e9ee"/>'; });
+    }
+    var top = P.VolUp[1] - r, bot = P.VolDown[1] + r;
+    s += '<rect x="87" y="' + top + '" width="54" height="' + (bot - top) + '" rx="27" fill="' + B + '" stroke="#3a3f47"/>';
+    Object.keys(P).forEach(function (n) {
+      if (/^(Up|Down|Left|Right|Select|Power)$/.test(n)) return;
+      var c = P[n]; if (!/^Vol/.test(n)) s += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="' + r + '" fill="' + B + '" stroke="#3a3f47"/>';
+      s += old && n === 'Back' ? text(c[0], c[1] + 4, 'MENU', { size: 12 }) : icon(n, c[0], c[1]);
+    });
+    if (ring) s += '<circle cx="' + P.Back[0] + '" cy="' + P.Back[1] + '" r="26" fill="none" stroke="#f2f4f7" stroke-width="4"/>';
+    hi.forEach(function (h) {
+      var n = h.key || h, c = P[n]; if (n === 'Siri' && !old) s += '<rect class="hi" x="150" y="74" width="18" height="58" rx="9" fill="' + ACC + '" fill-opacity=".35" stroke="' + ACC + '" stroke-width="4"/>'; // seitliche Taste
+      if (!c) return;
+      var rr = n === 'Select' ? 35 : /^(Up|Down|Left|Right)$/.test(n) ? 13 : n === 'Power' ? 18 : r + 3;
+      s += '<circle class="' + (h.solid ? '' : 'hi') + '" cx="' + c[0] + '" cy="' + c[1] + '" r="' + rr + '" fill="' + (h.solid ? '#3fbf7f' : ACC) + '" fill-opacity=".35" stroke="' + (h.solid ? '#3fbf7f' : ACC) + '" stroke-width="4"/>';
+    });
+    return s + '</g>';
+  }
+  function tv(x, y, w, h, inner) {
+    return '<g transform="translate(' + x + ' ' + y + ')"><rect width="' + w + '" height="' + h + '" rx="8" fill="#05070a" stroke="#4a525e" stroke-width="4"/>' + (inner || '') +
+      '<path d="M' + (w / 2 - 50) + ' ' + (h + 18) + ' H' + (w / 2 + 50) + ' M' + w / 2 + ' ' + (h + 2) + ' V' + (h + 18) + '" stroke="#4a525e" stroke-width="6" stroke-linecap="round"/></g>';
+  }
+  function atv(x, y) { return '<g transform="translate(' + x + ' ' + y + ')"><rect width="130" height="46" rx="12" fill="#0b0d10" stroke="#565c66" stroke-width="2"/><circle cx="65" cy="34" r="2.5" fill="#e6e9ee"/></g>' + text(x + 65, y + 72, 'Apple TV'); }
+  // Steckdose rechts, Stecker faehrt heraus (out) oder hinein (in)
+  function power(cls) {
+    // Apple TV, Kabel und Stecker bewegen sich zusammen
+    return svg(520, 400, '<rect x="400" y="130" width="90" height="120" rx="12" fill="#e6e9ee"/><circle cx="445" cy="190" r="33" fill="#c3c9d1"/><circle cx="433" cy="190" r="5" fill="#30343a"/><circle cx="457" cy="190" r="5" fill="#30343a"/>' +
+      '<g class="' + cls + '">' + atv(90, 167) + '<path d="M220 190 C255 190 250 280 285 280 C320 280 305 190 347 190" fill="none" stroke="#59616d" stroke-width="6"/><path d="M345 172 H375 A18 18 0 0 1 375 208 H345 Z" fill="#59616d"/><path d="M393 182 H412 M393 198 H412" stroke="#c3c9d1" stroke-width="5"/></g>' +
+      '<path d="' + (cls === 'out' ? 'M390 100 H300 M318 86 L300 100 L318 114' : 'M300 100 H390 M372 86 L390 100 L372 114') + '" fill="none" stroke="' + ACC + '" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>');
+  }
+  function menu(title, rows) { // nachgezeichnetes Menue auf einem Fernseher; lange Zeilen (je nach Sprache) mit kleinerer Schrift
+    var s = text(24, 40, title, { size: 20, anchor: 'start' });
+    var h = rows.length > 3 ? 50 : 56; // vier Zeilen passen nur enger ins Bild
+    rows.forEach(function (r, i) {
+      var y = 62 + i * h, z = Math.min(16, 740 / (String(r[0]).length + String(r[1]).length + 2)); s += '<rect x="20" y="' + y + '" width="420" height="' + (h - 10) + '" rx="8" fill="' + (r[2] ? ACC : '#1b2027') + '"/>' + text(36, y + h / 2 + 1, r[0], { size: z, anchor: 'start', fill: r[2] ? '#08111c' : '#e6e9ee' }) + text(424, y + h / 2 + 1, r[1], { size: z, anchor: 'end', fill: r[2] ? '#08111c' : '#9aa4b3' });
+    });
+    return svg(520, 340, tv(30, 20, 460, 270, s));
+  }
+  function wert(x) { return x.value === 'on' ? T('Ein') : x.value === 'off' ? T('Aus') : esc(x.value); }
+  function uhr(m) { return Math.floor(m / 60) + ':' + (m % 60 < 10 ? '0' : '') + m % 60; }
+  function ports(sel) {
+    var s = text(230, 60, T('R\u00fcckseite des LG'), { fill: '#9aa4b3' });
+    [1, 2, 3, 4].forEach(function (n) { var x = 30 + (n - 1) * 104, on = [].concat(sel).indexOf(n) >= 0; s += '<path d="M' + x + ' 110 H' + (x + 88) + ' V136 L' + (x + 74) + ' 150 H' + (x + 14) + ' L' + x + ' 136 Z" fill="' + (on ? ACC : '#1b2027') + '" stroke="#59616d" stroke-width="2"/>' + text(x + 44, 184, 'HDMI ' + n, { fill: on ? ACC : '#e6e9ee' }); });
+    return svg(520, 340, tv(30, 20, 460, 270, s));
+  }
+
+  // ---- Schritte
+  function list(a, tag) { tag = tag || 'ol'; return '<' + tag + '><li>' + a.join('</li><li>') + '</li></' + tag + '>'; }
+  function note(t, c) { return '<p class="note ' + (c || '') + '">' + t + '</p>'; }
+  // Nur ein Versuch, den diese Seite gesehen hat, zaehlt: Der Dienst behaelt seinen letzten Stand
+  function laeuft() { return !!(S && S.laeuft && /^(start|suche|gefunden|lauter)$/.test(S.phase)); }
+  function kopp() { return !!(versucht && S && /^(ok|halb)$/.test(S.phase)); }
+  function M() { return alt(model) ? MODELS.g1r : MODELS.g2; }
+  function connected() { return !!(link && link.socket && link.connected); }
+  var TEST = [['Up', T('Hoch')], ['Down', T('Runter')], ['Left', T('Links')], ['Right', T('Rechts')], ['Select', 'OK'], ['VolUp', T('Lauter')], ['VolDown', T('Leiser')]];
+  // Schwarze Remote: Pfeile gibt es nur als Wischen, darum andere Tasten
+  var TEST1 = [['Select', T('Klick aufs Touchpad')], ['Back', 'MENU'], ['PlayPause', T('Play/Pause')], ['VolUp', T('Lauter')], ['VolDown', T('Leiser')]];
+  function tests() { return alt(model) ? TEST1 : TEST; }
+
+  // ---- Kacheln: l = [[id, Symbol oder fertiges Bild, Name, Stand, 'gut' | 'low']]
+  var SYM = { remote: 'M9 2h6a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M12 14h.01M12 17.5h.01', bild: 'M3 5h18v12H3zM8 21h8', box: 'M3 9h18v7H3zM6 16v2M18 16v2M15 12.5h.01M18 12.5h.01', mikrofon: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6', haus: 'M3 11l9-8 9 8M5 9.5V20h5v-6h4v6h5V9.5', nichts: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M5.7 5.7l12.6 12.6', eingang: 'M13 4h7v16h-7M3 12h11M10 8l4 4-4 4' };
+  function wahl(l, c) { return '<div class="wahl ' + (c || '') + '">' + l.map(function (x) { return '<button id="' + x[0] + '">' + (SYM[x[1]] ? '<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + SYM[x[1]] + '"/></svg></i>' : x[1]) + '<b>' + x[2] + '</b><small class="' + (x[4] || '') + '">' + x[3] + '</small></button>'; }).join('') + '</div>'; }
+  function unter(t) { return '<p class="unter">' + t + '</p>'; }
+  function gut(t) { return t + ' \u2713'; }
+
+  // ---- Was ist schon da? Danach richten sich Uebersicht, Punkte oben und welche Schritte kommen
+  function lgOffen() { return LG ? LG.filter(function (x) { return x.value !== x.soll; }).length : 0; }
+  function port() { return D ? D.settings.atvPort : 0; }
+  function fund() { return D && D.atvFund || []; } // Anschluesse, an denen sich ein Apple TV meldet
+  function atvDa() { return !!(D && port() && D.atvGekoppelt); }
+  function sprich() { var l = []; if (port() && (D.siri || {}).gekoppelt) l.push('Siri'); if (D && (D.ha || {}).ha) l.push('Home Assistant'); return l; }
+  var TEILE = [['remote', 'Remote'], ['tv', T('Fernseher')], ['atv', 'Apple TV'], ['sprache', T('Sprache')]];
+  function teilDa(t) { return t === 'remote' ? remotes().length > 0 : t === 'tv' ? !!LG && !lgOffen() : t === 'atv' ? atvDa() || !!(D && D.settings.ohneAtv) : sprich().length > 0; }
+  function stand(t) {
+    if (!D) return ['', '']; var n;
+    if (t === 'remote') return (n = remotes().length) ? [gut(T('{0} gekoppelt', n)), 'gut'] : [T('Jetzt koppeln')];
+    if (t === 'tv') return !LG ? ['\u2026'] : (n = lgOffen()) ? [T('Zu pr\u00fcfen: {0}', n), 'low'] : [gut(T('Alles passt')), 'gut'];
+    if (t === 'atv') return atvDa() ? [gut(T('Verbunden')), 'gut'] : port() ? ['HDMI ' + port()] : fund().length === 1 ? [T('HDMI {0} erkannt', fund()[0])] : D.settings.ohneAtv ? [gut(T('Keiner')), 'gut'] : [T('Einrichten')];
+    return (n = sprich()).length ? [gut(n.join(', ')), 'gut'] : [T('Freiwillig')];
+  }
+  // gang: womit in der Uebersicht begonnen wurde. 'alles' beim ersten Mal, sonst nur dieser Teil
+  function istGang(t) { return !gang || gang === 'alles' || gang === t; }
+
+  // teil: Punkt oben. wann: nur dann kommt der Schritt (fehlt: immer). War die Remote an einem Apple TV gekoppelt (bei), sind Zuruecksetzen, Trennen,
+  // Einstecken und Entfernen Pflicht, jeweils mit "Erledigt" bestaetigt. Ohne sie holt sich der Apple TV die Remote zurueck
+  var ERLEDIGT = '<p><button id="erledigt" class="haupt">' + T('Erledigt') + '</button></p>';
+  function kein() { return null; }
+  function hatRemote() { return remoteTeil() && remotes().length > 0; }
+  function remoteTeil() { return istGang('remote'); }
+  function bei() { return remoteTeil() && war !== 'nein'; }
+  // Meldet sich der Apple TV nicht am HDMI, muss er dafuer erst eingestellt werden
+  var CEC_ATV = { id: 'appletv', teil: 'atv', wann: function () { return vor() ? port() > 0 : istGang('atv') && port() > 0 && !atvDa() && fund().indexOf(port()) < 0; }, title: T('CEC am Apple TV'), pic: function () { return menu(T('Heimkinosteuerung'), [[T('TV mit Fernbedienung einschalten'), T('Ein'), true], [T('TV-Ger\u00e4te und Empf\u00e4nger steuern'), T('Ein'), true], [T('Lautst\u00e4rkeregelung'), T('Automatisch')]]); },
+      body: function () { return list([T('Am Apple TV <b>Einstellungen</b> \u00f6ffnen'), T('<b>Fernbedienungen und Ger\u00e4te</b> w\u00e4hlen'), T('Nach unten zu <b>Heimkinosteuerung</b>'), T('Ohne Verst\u00e4rker: <b>TV mit Fernbedienung einschalten</b> auf Ein'), T('Mit Verst\u00e4rker: <b>TV-Ger\u00e4te und Empf\u00e4nger steuern</b> auf Ein')]) +
+        note(T('Je nach tvOS hei\u00dft der Punkt etwas anders, zum Beispiel \u201eCEC-Steuerung\u201c.')) + note(T('Reagiert der Apple TV nicht auf die Siri Remote, nimm die Fernbedienung im Kontrollzentrum des iPhones.')); } };
+  var STEPS = [
+    { id: 'start', title: T('Einrichtung'), wide: true, next: kein,
+      body: function () { return unter(T('Schon Erledigtes musst du nicht noch einmal machen')) + wahl(TEILE.map(function (t, i) { var x = stand(t[0]); return ['teil-' + t[0], ['remote', 'bild', 'box', 'mikrofon'][i], t[1], x[0], x[1]]; })) + (D && !remotes().length ? note(T('Halte die Magic Remote bereit, damit bedienst du diese Anleitung. Lade die Siri Remote vorher auf.')) : ''); },
+      fokus: function () { var t = TEILE.filter(function (t) { return !teilDa(t[0]); })[0]; return '#teil-' + (t ? t[0] : 'remote'); } },
+    { id: 'modell', teil: 'remote', wann: remoteTeil, title: T('Welche Siri Remote hast du?'), wide: true, next: kein, fokus: function () { return '#m-' + (alt(model) ? 'g1r' : 'g2'); },
+      body: function () { return unter(T('Das genaue Modell erkennt der Fernseher beim Koppeln')) + wahl(Object.keys(MODELS).map(function (k) { return ['m-' + k, svg(164, 462, remote(k)), MODELS[k].name, MODELS[k].look]; }), 'bild'); } },
+    { id: 'am-atv', teil: 'remote', wann: remoteTeil, title: T('War sie schon an einem Apple TV?'), wide: true, next: kein, fokus: function () { return war === 'nein' ? '#atv-nein' : '#atv-ja'; },
+      body: function () { return unter(T('Dann l\u00f6sen wir sie dort zuerst')) + wahl([['atv-ja', 'box', T('Ja'), T('oder ich wei\u00df es nicht')], ['atv-nein', 'remote', T('Nein'), T('noch nie gekoppelt')]]); } },
+    // Zuruecksetzen laut Apple bei allen Modellen gleich: TV + Leiser, 5 s (support.apple.com/102569, Dez. 2026). Erst danach den Strom
+    // trennen, sonst fragt der Apple TV spaeter staendig nach der Remote (am C5 beobachtet)
+    { id: 'reset', teil: 'remote', wann: bei, title: T('Remote zur\u00fccksetzen'), next: kein,
+      pic: function () { var k = .85, P = alt(model) ? POS.alt : POS.neu, ty = 5 + P.TV[1] * k, ly = 5 + P.VolDown[1] * k;
+        return svg(520, 400, remote(model || 'g2', ['TV', 'VolDown'], 192, 5, k) + '<path d="M370 ' + ty + ' H316 M370 ' + ly + ' H316" stroke="' + ACC + '" stroke-width="3"/>' + text(378, ty + 6, 'TV', { size: 20, anchor: 'start' }) + text(378, ly + 6, T('Leiser'), { size: 20, anchor: 'start' }) + '<g transform="translate(378 ' + (ly + 28) + ')"><rect width="110" height="10" rx="5" fill="#05070a"/><rect class="hold" width="110" height="10" rx="5" fill="' + ACC + '"/>' + text(0, 34, T('5 s halten'), { anchor: 'start' }) + '</g>'); },
+      body: function () { return list([T('Am Apple TV <b>Einstellungen</b> > <b>Fernbedienungen und Ger\u00e4te</b> \u00f6ffnen'), T('<b>TV</b> und <b>Leiser</b> 5 Sekunden halten'), T('Warten, bis <b>\u201eFernbedienung getrennt\u201c</b> erscheint'), T('Danach keine Taste mehr dr\u00fccken')]) + ERLEDIGT + note(T('Merke dir die Schritte und wechsle mit der Magic Remote auf den Apple TV. Kommt keine Meldung, halte noch einmal. Bleibt sie aus, geh trotzdem weiter.')); } },
+    { id: 'strom', teil: 'remote', wann: bei, title: T('Apple TV vom Strom trennen'), next: kein, pic: function () { return power('out'); },
+      body: function () { return list([T('Stecker des Apple TV ziehen, Ruhezustand reicht nicht'), T('Mehrere Apple TV: jeden trennen, mit dem die Remote schon gekoppelt war'), T('Getrennt lassen, bis die Anleitung es sagt')], 'ul') + ERLEDIGT; } },
+    // Vorher eine Hauptaktion (#pair), waehrenddessen kein Weiter, nach dem Erfolg nur noch Weiter
+    { id: 'koppeln', teil: 'remote', wann: remoteTeil, title: function () { return kopp() ? T('Remote gekoppelt') : T('Remote koppeln'); },
+      next: function () { return laeuft() ? null : kopp() ? T('Weiter') : remotes().length ? T('Ohne Koppeln weiter') : null; // Pflicht, solange noch keine gekoppelt ist
+      },
+      pic: function () {
+        var ph = laeuft() ? S.phase : '', k = .85, P = alt(model) ? POS.alt : POS.neu, by = 5 + P.Back[1] * k, vy = 5 + P.VolUp[1] * k;
+        if (ph === 'lauter') return svg(520, 400, remote(alt(model) ? model : 'g1', ['VolUp'], 192, 5, k) + '<path d="M370 ' + (5 + POS.alt.VolUp[1] * k) + ' H316" stroke="' + ACC + '" stroke-width="3"/>' + text(378, 11 + POS.alt.VolUp[1] * k, T('mehrmals'), { size: 20, anchor: 'start' }));
+        if (ph !== 'suche') return svg(520, 400, tv(20, 90, 220, 140, kopp() ? '<path d="M80 72 L103 95 L146 46" fill="none" stroke="#3fbf7f" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>' : '') + '<path d="M255 160 H315" stroke="' + (kopp() ? '#3fbf7f' : '#59616d') + '" stroke-width="5"' + (kopp() ? '' : ' stroke-dasharray="9 9"') + '/>' + remote(model || 'g2', [], 330, 30, .75));
+        return svg(520, 400, remote(model || 'g2', ['Back', 'VolUp'], 192, 5, k) + '<path d="M150 ' + by + ' H204 M370 ' + vy + ' H316" stroke="' + ACC + '" stroke-width="3"/>' + text(142, by + 6, alt(model) ? 'MENU' : T('Zur\u00fcck'), { size: 20, anchor: 'end' }) + text(378, vy + 6, T('Lauter'), { size: 20, anchor: 'start' }) + '<g transform="translate(378 ' + (vy + 28) + ')"><rect width="110" height="10" rx="5" fill="#05070a"/><rect class="hold" width="110" height="10" rx="5" fill="' + ACC + '"/>' + text(0, 34, T('5 s halten'), { anchor: 'start' }) + '</g>');
+      },
+      body: function () {
+        var ph = S ? S.phase : 'bereit', da = remotes().map(name);
+        if (!S) return note(T('Koppeln ist gerade nicht m\u00f6glich. Schlie\u00dfe die App und \u00f6ffne sie neu.'), 'warn');
+        if (laeuft()) return (function () {
+          if (ph !== 'lauter' && ph !== 'start' && !S.stopp) return '<p>' + T('Bluetooth startet noch einmal neu, etwa 20 Sekunden.') + '</p>' + note(T('Danach verbinden sich alle Fernbedienungen von selbst wieder.'));
+          if (ph === 'suche') return '<p><b>' + T('Jetzt:') + '</b></p>' + list([T('Remote nah an den Fernseher halten'), T('<b>{0}</b> und <b>Lauter</b> gleichzeitig dr\u00fccken', M().back), T('5 Sekunden halten, dann loslassen')]) + note(T('Klappt es nicht: <b>TV</b> und <b>Leiser</b> 5 Sekunden halten, loslassen, 10 Sekunden warten, noch einmal. Die Suche l\u00e4uft etwa eine Minute.'));
+          if (ph === 'gefunden') return '<p>' + T('Remote gefunden, sie wird jetzt angemeldet. Das dauert h\u00f6chstens eine halbe Minute.') + '</p>';
+          if (ph === 'lauter') return '<p>' + T('<b>Jetzt auf der Remote mehrmals Lauter dr\u00fccken</b>, bis es hier weitergeht.') + '</p>' + note(T('Danach startet Bluetooth noch einmal neu. Das dauert zusammen bis zu 90 Sekunden.'));
+          return '<p>' + T('Bluetooth startet neu, etwa 10 Sekunden. <b>Noch nichts dr\u00fccken.</b>') + '</p>' + note(T('Auch die Magic Remote ist kurz weg.'));
+        })() + (S.stopp ? '<div class="rows"><button id="stop">' + (ph === 'lauter' ? T('Ohne diesen Schritt weiter') : T('Abbrechen')) + '</button></div>' : '');
+        if (kopp()) return (ph === 'halb' ? note(T('Der letzte Schritt fehlt: Nach einem Neustart meldet sich die Remote vielleicht nicht von selbst zur\u00fcck. Passiert das, entkopple sie in den Einstellungen und kopple sie neu. Dr\u00fccke dabei \u00f6fter auf Lauter.'), 'warn') : '<p>' + T('Die Remote ist am LG angemeldet. Weiter geht es mit dem Tastentest.') + '</p>') + (err ? note(esc(err), 'warn') : '');
+        var why = { unfertig: T('Die Remote wurde gefunden, das Koppeln aber nicht fertig. Versuch es noch einmal, alles andere ist wie vorher.'), nichts: T('Keine neue Remote gefunden, alles ist wie vorher.'), voll: T('Mehr Siri Remotes gehen nicht. Entkopple erst eine, in den Einstellungen unter \u201eSiri Remote entkoppeln\u201c.'), abbruch: T('Abgebrochen, alles ist wie vorher.'), fehler: T('Das Koppeln ist fehlgeschlagen.') }[versucht ? ph : ''];
+        return (why ? note(why, 'warn') : '') + (da.length ? '<p>' + T('Schon gekoppelt: <b>{0}</b>. Hier meldest du eine weitere an.', da.join(', ')) + '</p>' : '') + '<p><button id="pair" class="haupt">' + (why ? T('Noch einmal versuchen') : T('Siri Remote koppeln')) + '</button></p>' + (/^(nichts|unfertig|fehler)$/.test(versucht ? ph : '') && war === 'nein' ? '<div class="rows"><button id="doch">' + T('War sie doch an einem Apple TV gekoppelt?') + '</button></div>' : /^(nichts|unfertig|fehler)$/.test(versucht ? ph : '') ? note(T('Ist der Apple TV wirklich vom Strom getrennt? Sonst verbindet sich die Remote mit ihm.')) : '') + (err ? note(esc(err), 'warn') : '') + note(T('Der Fernseher zeigt dir, wann du welche Tasten dr\u00fcckst. Alle Fernbedienungen, auch die Magic Remote, sind dabei kurz weg.'));
+      } },
+    { id: 'test', teil: 'remote', wann: hatRemote, title: T('Tasten testen'),
+      pic: function () { return svg(520, 400, remote(model || 'g2', tests().map(function (t) { return t[0]; }).filter(function (n) { return seen[n]; }).map(function (n) { return { key: n, solid: true }; }), 192, 5, .85)); },
+      body: function () { var left = tests().filter(function (t) { return !seen[t[0]]; }).map(function (t) { return t[1]; });
+        if (left.length && !probeAn) return '<p>' + T('Noch nicht erkannt: <b>{0}</b>', left.join(', ')) + '</p>' + note(T('Der Test ist angehalten, die Tasten wirken wieder normal.')) + '<div class="rows"><button id="probe">' + T('Weiter testen') + '</button></div>';
+        return left.length ? '<p>' + T('Dr\u00fccke auf der Siri Remote nacheinander:') + '</p><p><b>' + left.join(', ') + '</b></p>' + note(T('Die Tasten l\u00f6sen dabei nichts aus. Der Test h\u00e4lt an, wenn 30 Sekunden keine neue Taste kommt.')) + note(T('Erkannte Tasten werden gr\u00fcn. Reagiert nichts: eine Taste dr\u00fccken und 5 Sekunden warten, die Remote schl\u00e4ft dann noch.')) : note(T('Alle Tasten kommen am LG an.'), 'ok'); } },
+    { id: 'name', teil: 'remote', wann: hatRemote, title: T('Name der Remote'), pic: function () { var r = hand(); return svg(520, 400, remote(r ? bild(r) : model || 'g2', [], 192, 5, .85)); },
+      body: function () {
+        var r = hand(), l = D && D.namen ? D.namen.vorschlag : []; if (!r) return note(T('Noch keine Siri Remote gekoppelt.'));
+        return '<p>' + T('Sie hei\u00dft jetzt <b>{0}</b>. Freiwillig: Unter diesem Namen steht sie in den Einstellungen und im Akkuhinweis.', name(r)) + '</p>' + (remotes().length > 1 ? '<p>' + T('Eine andere benennen: auf ihr <b>Lauter</b> dr\u00fccken.') + '</p>' : '') + '<div class="rows">' + l.map(function (n, i) { return '<button id="n' + i + '" data-name="' + esc(n) + '"><span>' + esc(n) + '</span><span>' + (esc(n) === name(r) ? '\u2713' : '') + '</span></button>'; }).join('') + '</div>' + note(err ? esc(err) : T('Einen eigenen Namen schreibst du sp\u00e4ter in den Einstellungen unter \u201eSiri Remotes\u201c.'), err ? 'warn' : '');
+      } },
+    { id: 'lg', teil: 'tv', wann: function () { return istGang('tv') && (gang === 'tv' || !LG || lgOffen() > 0); }, title: T('Einstellungen am LG'), pic: function () { return menu('LG', LG ? LG.map(function (x) { return [x.label, wert(x)]; }) : [['SIMPLINK (HDMI-CEC)', '?'], [T('Automatisch ein/aus per SIMPLINK'), '?'], [T('Automatische Updates'), '?']]); },
+      body: function () {
+        if (!LG) return note(err ? esc(err) : T('Werte werden gelesen.'), err ? 'warn' : '');
+        var f = LG.filter(function (x) { return x.value !== x.soll; }), N = D && D.nacht;
+        return '<p>' + T('So steht der LG gerade:') + '</p><div class="rows">' + LG.map(function (x) {
+          var t = '<span>' + esc(x.label) + '<small>' + esc(x.text) + '</small></span><span>' + wert(x) + (x.value === x.soll ? ' \u2713' : ', ' + (x.soll === 'on' ? T('einschalten') : T('ausschalten'))) + '</span>';
+          return x.value === x.soll ? '<div class="zeile">' + t + '</div>' : '<button id="lg-' + x.key + '" data-lg="' + x.key + '">' + t + '</button>';
+        }).join('') + (N ? '<button id="nacht" role="switch" aria-checked="' + !!D.settings.nacht + '"><span>' + T('Nachts einschaltbar ({0} bis {1} Uhr)', uhr(N.von), uhr(N.bis)) + '<small>' + T('Freiwillig. Sonst schaltet der LG dann ganz ab. Braucht nachts mehr Strom.') + '</small></span><span class="schalter' + (D.settings.nacht ? ' an' : '') + '"></span></button>' : '') + (f.length > 1 ? '<button id="lgon">' + T('Alle {0} passend einstellen', f.length) + '</button>' : '') + '</div>' + (err ? note(esc(err), 'warn') : f.length ? '' : note(T('Alles passt.'), 'ok')); } },
+    { id: 'strom-an', teil: 'atv', wann: bei, title: T('Apple TV wieder einstecken'), next: kein, pic: function () { return power('in'); },
+      body: function () { return list([T('Stecker des Apple TV einstecken'), T('Etwa eine Minute warten, bis er gestartet ist')]) + ERLEDIGT; } },
+    { id: 'ignorieren', teil: 'atv', wann: bei, title: T('Ist die Remote am Apple TV noch gelistet?'), next: kein,
+      pic: function () { return menu(T('Fernbedienungen und Ger\u00e4te'), [[T('Fernbedienung'), '\u203a'], [T('Diese Fernbedienung ignorieren'), '', true]]); },
+      body: function () { return '<p>' + T('Steht sie dort noch, holt sich der Apple TV sie zur\u00fcck. Schritte merken, auf den Eingang des Apple TV wechseln, danach hierher zur\u00fcck.') + '</p>' + list([T('<b>Einstellungen</b> \u00f6ffnen'), T('<b>Fernbedienungen und Ger\u00e4te</b> w\u00e4hlen'), T('Steht die Siri Remote dort nicht mehr: fertig'), T('Sonst <b>Fernbedienung</b> und dann <b>Diese Fernbedienung ignorieren</b> w\u00e4hlen')]) + ERLEDIGT + note(T('Reagiert der Apple TV nicht auf die Siri Remote, nimm die Fernbedienung im Kontrollzentrum des iPhones.')); } },
+    // Apple TV: Die Suche startet von selbst, der Anschluss kommt vom Geraet, gefragt wird nur, was offen bleibt
+    { id: 'atv', teil: 'atv', wann: function () { return istGang('atv') && (gang === 'atv' || !teilDa('atv')); },
+      title: function () { return atvFrage() ? T('Hast du einen Apple TV?') : T('Apple TV verbinden'); }, wide: atvFrage,
+      next: function () { return atvLaeuft() ? null : atvFrage() ? T('Noch einmal suchen') : A && A.phase === 'bereit' && A.geraete.length ? T('Sp\u00e4ter') : T('Weiter'); },
+      fokus: function () { return $('atv-aus') ? '#atv-aus' : $('atv-kein') ? '#atv-kein' : $('g0') ? '#g0' : A && A.phase === 'pin' ? '#z1' : atvDa() ? '#next' : $('atv-suche') ? '#atv-suche' : null; },
+      pic: function () { return svg(520, 340, tv(30, 20, 460, 270, text(230, 90, 'Apple TV', { fill: '#9aa4b3' }) + text(230, 165, A && A.phase === 'pin' ? '\u2022 \u2022 \u2022 \u2022' : 'PIN', { size: 46 }) + '<rect x="150" y="112" width="160" height="74" rx="10" fill="none" stroke="' + ACC + '" stroke-width="3" stroke-dasharray="10 7"/>' + text(230, 222, T('Der LG liest die PIN selbst'), { fill: '#9aa4b3' }))); },
+      body: function () {
+        var ph = A ? A.phase : 'bereit', btn = function (id, t) { return '<div class="rows"><button id="' + id + '">' + t + '</button></div>'; }, bad = err ? note(esc(err), 'warn') : '', wo = port() || (fund().length === 1 ? fund()[0] : 0), am = '<p>' + (wo ? T('Anschluss: <b>HDMI {0}</b>.', wo) : '') + '</p>';
+        if (!D) return note(T('Keine Verbindung zum Fernseher.'), 'warn');
+        if (atvFrage()) return unter(T('An diesem Fernseher wurde keiner gefunden. Er muss am Strom sein.')) + wahl([['atv-kein', 'nichts', T('Nein'), T('Remote nur f\u00fcr den LG')], ['atv-doch', 'box', T('Ja'), T('Anschluss selbst w\u00e4hlen')]]) + bad;
+        if (ph === 'suche' || ph === 'bereit' && !gesucht && !(A && A.geraete.length) && !atvDa()) return '<p>' + T('Suche Apple TV im Netz \u2026') + '</p>' + btn('atv-aus', T('Abbrechen'));
+        if (ph === 'verbinde') return '<p>' + T('Verbinde mit {0} \u2026 Der LG schaltet gleich kurz auf den Apple TV.', esc(A.name)) + '</p>' + btn('atv-aus', T('Abbrechen'));
+        if (ph === 'pruefe') return '<p>' + T('PIN wird gepr\u00fcft \u2026') + '</p>';
+        if (ph === 'pin') return (A.text ? note(T('{0}. Der Apple TV bricht nach etwa 30 Sekunden ab.', esc(A.text)), 'warn') : '<p>' + T('Tippe die PIN ein, die der Apple TV zeigt. Er bricht nach etwa 30 Sekunden ab.') + '</p>') + '<p class="pin">' + esc(pin || '_ _ _ _') + '</p><div id="pad">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0].map(function (d) { return d === '' ? '<button id="pin-weg">\u2190</button>' : '<button id="z' + d + '" data-ziffer="' + d + '">' + d + '</button>'; }).join('') + '<button id="pin-ok">OK</button></div>' + bad;
+        if (atvDa() && (ph === 'ok' || ph === 'bereit' && !A.geraete.length)) return note(T('{0} ist gekoppelt.', esc(D.atvGekoppelt)), 'ok') + am;
+        if (ph === 'bereit' && A && A.geraete.length) return am + (A.geraete.length === 1 ? '<p><button id="g0" class="haupt" data-atv="' + esc(A.geraete[0].name) + '">' + T('{0} koppeln', esc(A.geraete[0].name)) + '</button></p>' : '<p>' + T('Welcher ist es?') + '</p><div class="rows">' + A.geraete.map(function (g, i) { return '<button id="g' + i + '" data-atv="' + esc(g.name) + '">' + esc(g.name) + '</button>'; }).join('') + '</div>') + note(T('Der LG schaltet kurz auf den Apple TV und liest die PIN vom Bild. Dort best\u00e4tigst du mit \u201ePIN \u00fcbernehmen\u201c. Damit reagiert er schneller, und fl\u00fcssiges Wischen und App-Starts gehen.')) + bad;
+        return (ph === 'fehler' && A.name ? note(T('Nicht gekoppelt: {0}', esc(A.text)), 'warn') : am + '<p>' + T('Im Netz ist er gerade nicht zu finden. Schalte ihn ein und suche noch einmal. Ohne das steuert ihn die Remote \u00fcber HDMI.') + '</p>') + bad + btn('atv-suche', T('Noch einmal suchen'));
+      } },
+    CEC_ATV,
+    { id: 'anschluss', teil: 'atv', wann: kein, title: T('Wo steckt der Apple TV?'), wide: true, next: kein, fokus: function () { return '#p-' + (port() || fund()[0] || 1); },
+      body: function () { return unter(T('Schau nach, an welchem Anschluss sein Kabel endet')) + wahl([1, 2, 3, 4].map(function (n) { var m = D && /\((.+)\)$/.exec(D.inputs[n - 1]); return ['p-' + n, 'eingang', 'HDMI ' + n, m ? esc(m[1]) : '&nbsp;']; })) + (err ? note(esc(err), 'warn') : ''); } },
+    { id: 'sprache', teil: 'sprache', wann: function () { return istGang('sprache') && (gang === 'sprache' || !teilDa('sprache')); }, title: T('Womit willst du sprechen?'), wide: true, next: function () { return sprich().length ? T('Weiter') : T('Sp\u00e4ter'); },
+      fokus: function () { return $('s-siri') ? '#s-siri' : '#s-homeassistant'; },
+      body: function () { // Der Apple TV nimmt Sprache nur von einer Fernbedienung aus Apple Home an
+        var l = [], s = D && D.siri || {}, h = D && D.ha || {}; if (port() || fund().length === 1) l.push(['s-siri', 'mikrofon', 'Siri', s.gekoppelt ? gut(T('Verbunden')) : T('braucht iPhone oder iPad'), s.gekoppelt && 'gut']);
+        l.push(['s-homeassistant', 'haus', 'Home Assistant', h.ha ? gut(T('Verbunden')) : T('Nicht verbunden'), h.ha && 'gut']);
+        return unter(l.length > 1 ? T('Siri-Taste halten und sprechen, beides zusammen geht auch') : T('Siri-Taste halten und sprechen')) + wahl(l); } },
+    { id: 'fertig', wann: function () { return !gang || gang === 'alles'; }, title: T('Alles eingerichtet'), pic: function () { return svg(520, 400, remote(model || 'g2', [alt(model) ? 'TV' : 'Power'], 192, 5, .85) + (alt(model) ? '' : '<path d="M370 27 H322" stroke="' + ACC + '" stroke-width="3"/>' + text(378, 33, T('Ein/Aus halten'), { size: 18, anchor: 'start' }))); },
+      fokus: function () { return '#tour'; },
+      body: function () { return '<p>' + T('Eine Minute zeigt dir die wichtigsten Einstellungen.') + '</p><p><button id="tour" class="haupt">' + T('Kurz zeigen') + '</button></p>' + note(T('{0} halten schaltet den LG aus und wieder an. Etwa zwei Minuten nach dem Ausschalten reagiert er rund 25 Sekunden lang nicht.', alt(model) ? T('TV-Taste') : T('Ein/Aus'))); } }
+  ];
+  function atvLaeuft() { return !!A && /^(suche|verbinde|pin|pruefe)$/.test(A.phase); }
+  // Weder im Netz noch am HDMI gefunden: Gibt es ueberhaupt einen?
+  function atvFrage() { return !!A && gesucht && (A.phase === 'fehler' && !A.name || A.phase === 'bereit' && !A.geraete.length && !atvDa()) && !port() && !fund().length; }
+  var gesucht = false;
+  function atvStart() { if (cur !== 'atv' || !D || !A || gesucht || atvLaeuft()) return; gesucht = true; if (atvDa() || A.phase === 'ok' || A.name || A.geraete.length) return; A.phase = 'suche'; atvRuf('suchen'); }
+  // Hilfe aus den Einstellungen unter HDMI-Geraete: CEC am Geraet einschalten
+  var HDMI = [
+    { id: 'cec', title: T('CEC an jedem Ger\u00e4t einschalten'), pic: function () { return ports((D && D.geraete || []).filter(function (x) { return x.cec.length; }).map(function (x) { return x.port; })); },
+      body: function () {
+        var g = D && D.geraete || [];
+        return '<p>' + T('SIMPLINK am LG reicht nicht: Jedes angeschlossene Ger\u00e4t hat einen eigenen Schalter.') + '</p><div class="rows">' + g.map(function (x) { return '<div class="zeile"><span>HDMI ' + x.port + '<small>' + (x.cec.length ? x.cec.map(esc).join(', ') : T('Ger\u00e4t einschalten und dort CEC pr\u00fcfen')) + '</small></span><span>' + (x.cec.length ? T('erkannt \u2713') : T('meldet sich nicht')) + '</span></div>'; }).join('') + '</div>' + list([T('<b>PlayStation 5</b>: Einstellungen > System > HDMI'), T('<b>Verst\u00e4rker</b>: im HDMI-Men\u00fc, meist \u201eHDMI-Steuerung\u201c')], 'ul') + note(T('Der LG merkt sich erkannte Ger\u00e4te. Reagiert eins nicht, pr\u00fcfe den Schalter trotzdem.')); } },
+    CEC_ATV
+  ];
+
+  // ---- Entkoppeln: eigener Ablauf, alle Schritte beginnen mit "weg"
+  function remotes() { return S && S.remotes || []; }
+  function von(a) { return remotes().filter(function (r) { return r.address === a; })[0] || (S && S.weg === a && wegRemote) || null; }
+  // Namen wie beim Akkustand; nach dem Entkoppeln kennt der Dienst die Remote nicht mehr, darum merken
+  function name(r) { var a = (D && D.akku || []).filter(function (x) { return x.address === r.address; })[0]; if (a && !(r === wegRemote && r.name)) r.name = a.name; return esc(r.name || (r.gen === 1 ? T('Siri Remote schwarz') : T('Siri Remote Alu'))); }
+  // Remote in der Hand: die zuletzt gedrueckte, sonst die zuletzt gekoppelte
+  function hand() { var l = remotes(); return l.filter(function (r) { return r.address === taste; })[0] || l[l.length - 1] || null; }
+  function bild(r) { return r.gen !== 1 ? 'g2' : r.ring ? 'g1r' : 'g1'; }
+  function da(r) { return !!(link && (link.remotes || []).some(function (x) { return x.address === r.address && x.connected; })); }
+  function wegModell() { return wegRemote ? bild(wegRemote) : 'g2'; }
+  function wegPhase() { return S && S.weg && S.weg === weg ? S.phase : 'bereit'; }
+  var WEG = [
+    { id: 'weg', title: T('Welche Remote entkoppeln?'), pic: function () { var l = remotes().slice(0, 3), n = l.length || 1; return svg(520, 400, l.map(function (r, i) { return remote(bild(r), r.address === taste ? ['VolUp'] : [], 260 - n * 75 + i * 150 + 10, 30, .72); }).join('')); },
+      body: function () {
+        if (!S || !S.remotes) return note(T('Entkoppeln ist gerade nicht m\u00f6glich. Schlie\u00dfe die App und \u00f6ffne sie neu.'), 'warn');
+        if (!remotes().length) return note(T('Am LG ist keine Siri Remote gekoppelt.'));
+        return (remotes().length > 1 ? '<p>' + T('Nicht sicher, welche? Dr\u00fccke auf der Remote <b>Lauter</b>, dann wird sie hier markiert.') + '</p>' : '') + '<div class="rows">' + remotes().map(function (r, i) { return '<button id="r' + i + '" data-weg="' + r.address + '"><span>' + name(r) + '</span><span>' + (r.address === taste ? T('\u2713 diese') : da(r) ? T('verbunden') : T('schl\u00e4ft')) + '</span></button>'; }).join('') + '</div>';
+      } },
+    { id: 'weg-frage', title: T('Remote entkoppeln'), pic: function () { return svg(520, 400, remote(wegModell(), [], 330, 30, .75) + tv(20, 90, 220, 140) + '<path d="M255 160 H315" stroke="#59616d" stroke-width="5" stroke-dasharray="9 9"/>' + (wegPhase() === 'geloest' || wegPhase() === 'filterfehler' ? '<path d="M268 143 L302 177 M302 143 L268 177" stroke="#e0a030" stroke-width="6" stroke-linecap="round"/>' : '')); },
+      body: function () {
+        var ph = wegPhase(), n = wegRemote ? name(wegRemote) : '', andere = remotes().filter(function (r) { return r.address !== weg; }).length;
+        if (ph === 'loesen') return '<p>' + T('{0} wird entkoppelt, das dauert etwa 40 Sekunden. <b>Bitte nichts dr\u00fccken.</b>', n) + '</p>' + note(T('Bluetooth startet zweimal neu, auch die Magic Remote ist kurz weg.'));
+        if (ph === 'geloest') return note(T('{0} ist entkoppelt.', n), 'ok') + (andere ? '<p>' + (andere === 1 ? T('Die andere Siri Remote bleibt gekoppelt.') : T('Die anderen Siri Remotes bleiben gekoppelt.')) + '</p>' : '<p>' + T('Den LG bedienst du jetzt mit der Magic Remote.') + '</p>') + '<p>' + T('Weiter: So kommt die Remote zur\u00fcck an den Apple TV.') + '</p>';
+        if (ph === 'filterfehler') return note(T('{0} ist entkoppelt, aber Bluetooth antwortet noch nicht.', n), 'warn') + '<p>' + T('Schalte den LG am Stecker aus und wieder ein. Bis dahin hilft die Magic Remote.') + '</p>';
+        return (ph === 'loesfehler' ? note(T('Das Entkoppeln hat nicht geklappt, die Remote bleibt am LG.'), 'warn') : '') + '<p><b>' + n + '</b></p>' + list([T('Der LG vergisst diese Remote'), T('Bluetooth startet zweimal neu: Etwa 40 Sekunden reagiert keine Fernbedienung'), T('Zum Wiederkoppeln gehst du durch die Einrichtung')], 'ul') + (andere ? note(andere === 1 ? T('Die andere Siri Remote bleibt gekoppelt.') : T('Die anderen Siri Remotes bleiben gekoppelt.'), 'ok') : note(T('Das ist die letzte Siri Remote. Danach bedient nur noch die <b>Magic Remote</b> den LG. Leg sie bereit.'), 'warn')) + (err ? note(esc(err), 'warn') : '') + '<div class="rows"><button id="weg-nein">' + T('Abbrechen') + '</button><button id="weg-ja">' + T('Jetzt entkoppeln') + '</button></div>';
+      } },
+    { id: 'weg-atv', title: T('Zur\u00fcck an den Apple TV'), pic: function () { return svg(520, 400, atv(50, 60) + '<path d="M115 160 V215 M100 176 L115 160 L130 176" fill="none" stroke="' + ACC + '" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>' + text(115, 246, T('etwa 8 cm'), { size: 18 }) + remote(wegModell(), ['Back', 'VolUp'], 280, 5, .85) + '<g transform="translate(60 290)"><rect width="110" height="10" rx="5" fill="#05070a"/><rect class="hold" width="110" height="10" rx="5" fill="' + ACC + '"/>' + text(55, 34, T('5 s halten')) + '</g>'); },
+      body: function () { return list([T('Apple TV einschalten, sein Bild am LG anzeigen'), T('Remote etwa 8 cm vor den Apple TV halten'), T('<b>{0}</b> und <b>Lauter</b> 5 Sekunden halten', MODELS[alt(wegModell()) ? 'g1r' : 'g2'].back), T('Fordert der Apple TV es an: Remote auf den Apple TV legen')]) +
+        note(T('Klappt es nicht: <b>TV</b> und <b>Leiser</b> 5 Sekunden halten, loslassen, 10 Sekunden warten, noch einmal.')) + note(T('Der Apple TV nutzt nur eine Siri Remote. Eine andere, die er schon hat, entkoppelt er dabei.')); } }
+  ];
+  // war: Remote an einem Apple TV gekoppelt? ja | nein
+  function merk(k, v) { try { sessionStorage.setItem(k, v); } catch (x) {} }
+  // Aus den Einstellungen geoeffnet, als eigener kurzer Ablauf mit Vorsilbe: #tv-lg (TV-Setup) und #hdmi-cec (Hilfe zu HDMI-Geraeten)
+  var TV = STEPS.filter(function (s) { return s.id === 'lg'; });
+  function vor() { return (/^#(tv-|hdmi-)/.exec(location.hash) || ['', ''])[1]; }
+  function flow() { var h = location.hash.slice(1 + vor().length); return /^#weg/.test(location.hash) ? WEG : vor() === 'tv-' ? TV : (vor() ? HDMI : STEPS).filter(function (s) { return !s.wann || s.id === h || s.wann(); }); }
+
+  function index() { var h = location.hash.slice(1 + vor().length); for (var i = 0, F = flow(); i < F.length; i++) if (F[i].id === h) return i; return 0; }
+  function kopf(s, F, i) {
+    if (!s.teil || vor()) return F.length > 1 && s.id !== 'start' && s.id !== 'fertig' ? T('Schritt {0} von {1}', i + 1, F.length) : '';
+    return TEILE.map(function (t) { return '<span class="' + (t[0] === s.teil ? 'jetzt' : teilDa(t[0]) ? 'da' : '') + '"><i></i>' + t[1] + '</span>'; }).join('');
+  }
+  function draw(keep) {
+    var F = flow(), i = index(), s = F[i], had = document.activeElement, k = keep && had && had !== auto && had.id;
+    if (laeuft()) versucht = true;
+    cur = s.id; document.body.className = (isTV ? 'tv ' : '') + ((typeof s.wide === 'function' ? s.wide() : s.wide) ? 'wide' : '');
+    $('step').innerHTML = kopf(s, F, i);
+    $('pic').innerHTML = s.pic ? s.pic() : ''; $('txt').innerHTML = '<h1>' + (typeof s.title === 'string' ? s.title : s.title()) + '</h1>' + s.body();
+    var nx = s.next ? s.next() : i === F.length - 1 ? T('Fertig') : T('Weiter'); $('next').textContent = nx || ''; $('next').style.visibility = !nx || s.id === 'weg' || (s.id === 'weg-frage' && !/^(geloest|filterfehler)$/.test(wegPhase())) ? 'hidden' : '';
+    $('prev').textContent = s.id === 'start' ? T('Schlie\u00dfen') : T('Zur\u00fcck');
+    var f = k && $(k), self = !f || f.style.visibility === 'hidden', q = s.fokus && s.fokus();
+    if (self) f = q && document.querySelector(q) || $('erledigt') || (s.id === 'test' && !done() && probeAn ? $('pic') : s.id === 'koppeln' && laeuft() ? (S.phase !== 'start' && $('stop')) || $('pic') : s.id === 'koppeln' && !kopp() && $('pair') || s.id === 'lg' && ($('lgon') || $('txt').querySelector('[data-lg]')) || F === WEG && $('txt').querySelector('button')) || ($('next').style.visibility ? $('prev') : $('next'));
+    f.focus(); auto = self ? f : null; state();
+  }
+  // Tiefe im Verlauf und ob er in der Uebersicht begann: Ist ein Teil fertig, geht es dorthin zurueck, ohne die Schritte im Verlauf zu lassen
+  // haus: Darunter liegt eine Seite der Einstellungen (setzt index.html beim Oeffnen). Am LG blaettert die Zurueck-Taste selbst im Verlauf,
+  // die Seite kann sie nicht abfangen. Darum bleibt beim Verlassen kein Schritt der Einrichtung im Verlauf unter den Einstellungen
+  var tiefe = history.state && history.state.t || 0, unten = history.state ? !!history.state.u : /^#?(start)?$/.test(location.hash), haus = !!(history.state && history.state.h), ziel = null;
+  function eintrag(u) { history.replaceState({ t: tiefe, u: unten, h: haus }, '', u); }
+  if (!history.state) { try { haus = sessionStorage.getItem('haus') === '1'; } catch (x) {} eintrag(); }
+  try { sessionStorage.removeItem('haus'); } catch (x) {}
+  function verlauf() { if (history.state && history.state.t !== undefined) { tiefe = history.state.t; unten = history.state.u; haus = !!history.state.h; } else { tiefe++; eintrag(); } }
+  // Erst an den Anfang der Einrichtung, dann dort ersetzen
+  function anfang(z) { ziel = z; if (tiefe) history.go(-tiefe); else dort(); }
+  function dort() { var z = ziel; ziel = null; if (z !== '#start') return location.replace(z); tiefe = 0; unten = true; eintrag('#start'); neu(); }
+  window.addEventListener('popstate', function () { if (ziel) dort(); });
+  function heim() { if (unten && tiefe) history.go(-tiefe); else anfang('#start'); }
+  // Zurueck in die Einstellungen, auf die Seite, von der man kam. ende: auf die Startseite, w = 'tour' mit dem Rundgang
+  function raus() { if (haus) history.go(-tiefe - 1); else anfang('/'); }
+  function ende(w) { merk('heim', w || 'start'); raus(); }
+  function merkGang(g) { gang = g; merk('gang', g); }
+  // Tastentest: Der Dienst haelt die Tasten der Siri Remote zurueck, solange sich diese Seite alle 2 s meldet. Nach 30 s ohne neue
+  // Taste hoert sie damit auf: Sonst kaeme man ohne Magic Remote nicht mehr aus dem Schritt, wenn eine Taste fehlt.
+  var probeT = Date.now(), probeAn = false;
+  function takt() {
+    var war = probeAn; probeAn = location.hash === '#test' && !done() && Date.now() - probeT < 30000;
+    var an = probeAn && !document.hidden; if (an || war) call('/api/setup/test', { an: an }).catch(function () {});
+    if (war && !probeAn && cur === 'test' && location.hash === '#test' && !done()) draw();
+  }
+  setInterval(takt, 2000);
+  function merkModell(m) { model = m; try { sessionStorage.setItem('modell', m); } catch (x) {} }
+  function done() { return tests().every(function (t) { return seen[t[0]]; }); }
+  // Laeuft eine Kopplung, zeigt die App beim Oeffnen und nach der Rueckkehr von einem HDMI-Eingang immer diesen Schritt
+  function zurKopplung() { if (laeuft() && location.hash !== '#koppeln') location.hash = 'koppeln'; }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) call('/api/setup').then(function (j) { S = j; zurKopplung(); if (cur === 'koppeln') draw(true); }, function () {}); });
+  var btWeg = 0; setInterval(state, 5000);
+  function state() {
+    // Beim Koppeln und Entkoppeln startet Bluetooth absichtlich neu: erst nach 45 s ohne Antwort warnen
+    var weg = !link || !link.socket; if (!weg) btWeg = 0; else if (!btWeg || (S && S.laeuft)) btWeg = Date.now(); var tot = weg && Date.now() - btWeg > 45000;
+    var l = $('link'); l.className = online && connected() ? 'ok' : online === false || (online && tot) ? 'warn' : '';
+    l.textContent = online === null ? '' : !online ? T('Keine Verbindung, neuer Versuch l\u00e4uft') : tot ? T('Bluetooth antwortet nicht. LG am Stecker aus- und wieder einschalten') : weg ? T('Bluetooth startet kurz neu \u2026') : link.connected ? T('Siri Remote verbunden') : T('Keine Siri Remote verbunden');
+  }
+  function next(ja) {
+    var F = flow(), i = index(), v = vor();
+    if (ja !== true && cur === 'atv' && atvFrage()) return atvRuf('suchen');
+    if (cur === 'atv' && !port() && fund().length === 1) savePort(fund()[0]); // uebers Netz spaeter, der Anschluss ist erkannt
+    if (i < F.length - 1) location.hash = v + F[i + 1].id; else if (v) raus(); else if (F === WEG || cur === 'fertig') ende(); else heim();
+  }
+  $('next').onclick = function () { next(); }; $('prev').onclick = function () { if (vor() && !tiefe) raus(); else if (cur === 'start' || flow() === WEG && !index()) raus(); else if (tiefe) history.back(); else heim(); };
+  // Die neue Remote schickt beim Verbinden noch ihr Zurueck aus der Tastenkombination: Waehrend der Kopplung bleibt dieser Schritt stehen
+  window.addEventListener('hashchange', function () { if (cur === 'koppeln' && laeuft() && history.state && history.state.t < tiefe && !ziel) return history.forward(); neu(); });
+  function neu() { verlauf(); if (location.hash === '#test') { seen = {}; probeT = Date.now(); } err = ''; gesucht = false; takt(); if (location.hash === '#weg') taste = null; draw(); if (cur === 'lg' || cur === 'start') lg('GET'); atvStart(); }
+
+  var ereignisse = 0; // Meldung ueber /api/events ist neuer als die Antwort auf den Aufruf davor
+  function call(url, body) { // body: true oder ein Objekt
+    return fetch(url, body ? { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body === true ? {} : body) } : { credentials: 'same-origin' })
+      .catch(function () { throw klar(T('Keine Verbindung, bitte noch einmal versuchen.')); }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw r.status === 403 ? klar(T('Das geht nur direkt am Fernseher.')) : new Error(j.error); return j; }); });
+  }
+  function klar(t) { var e = new Error(t); e.klar = true; return e; } // Text, der auch bei den LG-Einstellungen so erscheinen soll
+  function lg(m, key) { err = ''; call('/api/setup/lg', m === 'POST' && (key ? { key: key } : true)).then(function (j) { LG = j.lg; }).catch(function (e) { err = e.klar ? e.message : T('Der LG hat nicht geantwortet. Versuch es noch einmal oder stelle es im Men\u00fc des LG ein.'); }).then(function () { if (cur === 'lg' || cur === 'start') draw(true); }); }
+  function setup(url, o) { var n = ereignisse; err = ''; call(url, o || true).then(function (j) { if (n === ereignisse) S = j; }).catch(function (e) { err = e.message; }).then(function () { if (cur === 'koppeln' || cur === 'weg-frage') draw(true); }); }
+  // Der LG zeigt waehrend der Kopplung den Apple TV. Startet er die App danach neu, fuehrt index.html hierher zurueck
+  function merken(an) { try { if (an) localStorage.setItem('einrichtung', Date.now()); else localStorage.removeItem('einrichtung'); } catch (e) {} }
+  function fertig() { if (!document.hidden && A && !/^(verbinde|pin|pruefe)$/.test(A.phase)) merken(false); }
+  document.addEventListener('visibilitychange', function () { takt(); if (!document.hidden && online) load().catch(function () {}); });
+  function atvRuf(w, o) { var n = ereignisse; err = ''; call('/api/atv/' + w, o || true).then(function (j) { if (n === ereignisse) A = j; }).catch(function (e) { err = e.message; }).then(function () { if (cur === 'atv') draw(true); }); }
+  $('txt').onclick = function (e) {
+    var b = e.target; while (b && b !== this && b.tagName !== 'BUTTON') b = b.parentNode; if (!b || b === this) return;
+    var m = /^(teil|m|p|s)-(.+)$/.exec(b.id) || [];
+    if (m[1] === 'teil') { // neuer Durchgang. Ist schon eine Remote gekoppelt, kommt nur, was fuer eine weitere noetig ist
+      merkGang(m[2] !== 'remote' || remotes().length ? m[2] : 'alles'); if (m[2] === 'remote') war = null; location.hash = { remote: 'modell', tv: 'lg' }[m[2]] || m[2]; return;
+    }
+    if (m[1] === 'm') { if (!laeuft()) versucht = false; merkModell(m[2]); next(); } // Die vorige Kopplung zaehlt nicht
+    if (m[1] === 'p') savePort(+m[2], function () { history.back(); });
+    if (m[1] === 's') { var zu = function () { location.href = '/#' + m[2]; }; if (m[2] === 'siri' && !port()) savePort(fund()[0], zu); else zu(); } // Siri braucht den Anschluss des Apple TV
+    if (b.id === 'tour') ende('tour');
+    if (b.id === 'atv-kein') { var n = JSON.parse(JSON.stringify(D.settings)); n.atvPort = 0; n.ohneAtv = true; speichern(n, function () { next(true); }); }
+    if (b.id === 'atv-doch') location.hash = 'anschluss';
+    if (b.id === 'atv-ja' || b.id === 'atv-nein') { war = b.id.slice(4); merk('war', war); next(); }
+    if (b.id === 'doch') location.hash = 'am-atv'; if (b.id === 'erledigt') next();
+    if (b.id === 'probe') { probeT = Date.now(); takt(); draw(); }
+    if (b.id === 'pair') setup('/api/setup/pair'); if (b.id === 'stop') setup('/api/setup/stop'); if (b.id === 'lgon') lg('POST'); if (b.getAttribute('data-lg')) lg('POST', b.getAttribute('data-lg')); if (b.id === 'nacht') nachtUm();
+    var w = b.getAttribute('data-weg'); if (w) { weg = w; wegRemote = von(w); name(wegRemote); location.hash = 'weg-frage'; }
+    var nn = b.getAttribute('data-name'), nr = nn && hand(); if (nr) { err = ''; call('/api/remote/name', { address: nr.address, name: nn }).then(function (j) { D = j; }).catch(function (e) { err = e.message; }).then(function () { if (cur === 'name') draw(true); }); }
+    if (b.id === 'weg-nein') history.back(); if (b.id === 'weg-ja') setup('/api/setup/unpair', { address: weg });
+    var z = b.getAttribute('data-ziffer'), g = b.getAttribute('data-atv');
+    if (z !== null && pin.length < 8) { pin += z; draw(true); } if (b.id === 'pin-weg') { pin = pin.slice(0, -1); draw(true); } if (b.id === 'pin-ok') atvRuf('pin', { pin: pin });
+    if (g !== null) { // Der Anschluss steht fest oder ist erkannt, sonst erst fragen
+      pin = ''; var los = function () { merken(true); atvRuf('koppeln', { name: g }); };
+      if (port()) los(); else if (fund().length === 1) savePort(fund()[0], los); else location.hash = 'anschluss';
+    } if (b.id === 'atv-suche') atvRuf('suchen'); if (b.id === 'atv-aus') atvRuf('abbrechen');
+  };
+  function nachtUm() {
+    var n = JSON.parse(JSON.stringify(D.settings)); n.nacht = !n.nacht; err = '';
+    call('/api/settings', n).then(function (j) { D = j; }).catch(function (e) { err = e.message; }).then(function () { if (cur === 'lg') draw(true); });
+  }
+  function speichern(n, dann) { err = ''; return call('/api/settings', n).then(function (j) { D = j; if (dann) dann(); else draw(true); }).catch(function (e) { err = T('Nicht gespeichert: {0}', e.message); draw(true); }); }
+  function savePort(p, dann) { var n = JSON.parse(JSON.stringify(D.settings)); n.atvPort = p; n.cec[p - 1] = true; n.ohneAtv = false; speichern(n, dann); }
+
+  // ---- Bedienung: naechster Knopf in Pfeilrichtung, OK macht der Browser selbst
+  function move(k) {
+    var a = document.activeElement, r = a && a !== document.body ? a.getBoundingClientRect() : { left: 0, right: 0, top: 0, bottom: 0 }, best = null, bd = 1e9;
+    var x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
+    Array.prototype.forEach.call(document.querySelectorAll('button'), function (b) {
+      if (b === a || b.style.visibility === 'hidden') return;
+      var q = b.getBoundingClientRect(), dx = (q.left + q.right) / 2 - x, dy = (q.top + q.bottom) / 2 - y, main = k === 37 ? -dx : k === 39 ? dx : k === 38 ? -dy : dy, side = Math.abs(k === 37 || k === 39 ? dy : dx);
+      if (main < 4) return; var d = main + side * 2; if (k === 38 || k === 40) d = main * 3 + side; if (d < bd) { bd = d; best = b; }
+    });
+    if (k === 40 && best === $('prev') && !$('next').style.visibility) best = $('next'); // nach unten geht es weiter, nicht zurueck
+    if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); }
+  }
+  document.addEventListener('keydown', function (e) {
+    var k = e.keyCode;
+    if (k === 461 || k === 27) { e.preventDefault(); $('prev').click(); return; }
+    if (k < 37 || k > 40) return;
+    e.preventDefault(); move(k);
+  });
+
+  function load() {
+    return Promise.all(['/api/settings', '/api/status'].map(function (u) { return fetch(u, { credentials: 'same-origin' }).then(function (r) { return r.json(); }); }))
+      .then(function (a) { if (a[0].pin) return location.reload(); online = true; D = a[0]; if (D.sprache.code !== SPRACHE.code) return location.reload(); A = D.atv || null; if (A && A.phase === 'pin' && cur === 'start') location.hash = 'atv'; // App waehrend der PIN neu geoeffnet
+         link = a[1].remote && a[1].remote.link; if (!LG || cur === 'lg') lg('GET'); return call('/api/setup').then(function (j) { S = j; }, function () { S = null; }); }).then(function () { wegDa(); fertig(); zurKopplung(); draw(true); atvStart(); });
+  }
+  // Seite neu geoeffnet: laufendes Entkoppeln wieder anzeigen, sonst zurueck zur Auswahl
+  function wegDa() {
+    if (weg || flow() !== WEG || cur === 'weg') return;
+    if (S && S.weg) { weg = S.weg; wegRemote = von(weg) || { address: weg, gen: 2 }; } else if (cur === 'weg-frage') { tiefe--; location.replace('#weg'); }
+  }
+  takt(); draw();
+  var es = new EventSource('/api/events');
+  es.onopen = function () { load().catch(function () { online = false; state(); }); };
+  es.onerror = function () { online = false; state(); if (es.readyState === 2) load().catch(function () {}); };
+  es.addEventListener('setup', function (e) { ereignisse++; S = JSON.parse(e.data); if (kopp()) { var nb = bild(remotes()[remotes().length - 1] || { gen: 2 }); if (alt(nb) || alt(model)) merkModell(nb); } // gekoppelt wurde eine andere als gewaehlt
+    if (cur === 'koppeln' || cur === 'start' || flow() === WEG) draw(true); });
+  es.addEventListener('atv', function (e) { ereignisse++; A = JSON.parse(e.data); if (A.phase === 'verbinde') pin = ''; fertig(); if (cur === 'atv') draw(true); });
+  ['ha', 'siri'].forEach(function (n) { es.addEventListener(n, function (e) { if (!D) return; D[n] = JSON.parse(e.data); if (cur === 'sprache' || cur === 'start') draw(true); }); });
+  es.addEventListener('settings', function (e) { D = JSON.parse(e.data); if (D.sprache.code !== SPRACHE.code) return location.reload(); if (!/^(test|koppeln)$/.test(cur)) draw(true); });
+  es.addEventListener('remote-link', function (e) { var c = connected(); link = JSON.parse(e.data); state(); if (c !== connected() && cur === 'koppeln') draw(true); if (cur === 'weg') draw(true); });
+  es.addEventListener('remote-button', function (e) {
+    var b = JSON.parse(e.data); if (b.down && b.address && taste !== b.address && (cur === 'weg' || cur === 'test' || cur === 'name')) { taste = b.address; if (cur !== 'test') draw(true); } if (!b.down || cur !== 'test' || !probeAn || seen[b.name]) return; // angehalten: Tasten bedienen die Seite
+    seen[b.name] = true; probeT = Date.now(); takt();
+    if (done()) setTimeout(function () { draw(); }, 300); else draw(true); // kurz warten, damit das letzte OK nicht gleich Weiter ausloest
+  });
+})();
+</script>
+</body>
+</html>

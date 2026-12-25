@@ -1,0 +1,67 @@
+#!/bin/sh
+# Bringt eine vorhandene Installation auf den Stand dieses Ordners. Kopplungen und Einstellungen bleiben.
+# Der Bluetooth-Filter wird nur getauscht, wenn er sich geaendert hat (Fernbedienungen dann kurz weg). Laeuft das Neue nicht, kommt das Alte zurueck.
+W=${W:-}; PATH=$PATH:/usr/sbin:/sbin; export PATH
+Q=$(cd "$(dirname "$0")/.." && pwd); Z=$W/home/root/siriremote; B=$W/home/root/siriremote-sicherung; V=$B/vorher
+ENV=$W/var/systemd/system/env/webos-bluetooth-service.env; N=siriremote.proxy.service
+S=$W/media/developer/apps/usr/palm/services; I=$W/var/lib/webosbrew/init.d
+URL=${URL:-http://127.0.0.1:8765/api/status}
+nichts() { echo "Abbruch: $*. Nichts veraendert"; echo "ENDE 1"; exit 1; }
+version() { sed -n "s/^var VERSION = '\(.*\)';/\1/p" "$1/daemon/server.js" 2>/dev/null; }
+[ -x "$Z/daemon/run.sh" ] && [ -d "$B" ] || nichts "Keine Installation gefunden"
+[ -s "$Q/daemon/server.js" ] && [ -s "$Q/hcifilter/hcifilter.so" ] || nichts "Das Paket ist unvollstaendig"
+m=$(LD_PRELOAD=$Q/hcifilter/hcifilter.so ${PROBE:-/bin/true} 2>&1) && [ -z "$m" ] || nichts "Der Filter laesst sich nicht laden: $m"
+rm -rf "${B:?}/vorher"; mkdir -p "$V" && cp -a "$Z/daemon" "$Z/hcifilter" "$Z/pairing" "$V/" || nichts "Sicherung nicht moeglich"
+if [ -d "$S/$N" ]; then cp -a "$S/$N" "$V/dienst" || nichts "Sicherung nicht moeglich"; fi
+echo "Von $(version "$Z") auf $(version "$Q")"
+
+antwortet() { # $1 = erwartete Version
+  i=0; until node -e 'require("http").get(process.argv[1],function(r){var t="";r.on("data",function(d){t+=d}).on("end",function(){var v;try{v=JSON.parse(t).version}catch(e){}process.exit(v===process.argv[2]?0:1)})}).on("error",function(){process.exit(1)})' "$URL" "$1"; do
+    i=$((i+1)); [ $i -ge "${WARTE:-20}" ] && return 1; sleep 1; done
+}
+filter_an() { # laedt den Filter, der jetzt in $Z liegt
+  ENV=$ENV D=$Z/hcifilter sh "$Z/hcifilter/hcifilter_on.sh" > "$B/filter.log" 2>&1; grep -q '^OK' "$B/filter.log" || return 1
+  p=$(pidof webos-bluetooth-service | cut -d' ' -f1); grep -q hcifilter "$W/proc/$p/maps" 2>/dev/null
+}
+# Umbenennen statt ueberschreiben: Der laufende Bluetooth-Dienst behaelt die alte Datei
+tausch() { cp "$1" "$2.neu" && mv "$2.neu" "$2"; }
+filter=
+zurueck() {
+  trap '' INT TERM HUP; echo "FEHLER: $*"; echo "Alter Stand wird wiederhergestellt"; r=0
+  "$Z/daemon/run.sh" stop; rm -rf "${Z:?}/daemon" "${Z:?}/pairing"; cp -a "$V/daemon" "$V/pairing" "$Z/" || r=1
+  for f in "$V"/hcifilter/*.sh; do cp -p "$f" "$Z/hcifilter/"; done
+  if [ -d "$V/dienst" ]; then cp -p "$V"/dienst/* "$S/$N/" || r=1; fi
+  if [ -n "$filter" ]; then tausch "$V/hcifilter/hcifilter.so" "$Z/hcifilter/hcifilter.so"; filter_an || { echo "REST: Der alte Filter laeuft nicht, TV neu starten"; r=1; }; fi
+  "$Z/daemon/run.sh" start; antwortet "$(version "$V")" || { echo "REST: Der alte Daemon antwortet nicht, TV neu starten"; r=1; }
+  [ $r = 0 ] && echo "Der alte Stand laeuft wieder"; echo "ENDE 1"; exit 1
+}
+trap 'zurueck abgebrochen' INT TERM; trap '' HUP
+
+echo "Daemon"
+"$Z/daemon/run.sh" stop || zurueck "Der Daemon laesst sich nicht beenden"
+rm -f "$Z/daemon/cechalten"   # laeuft es noch einen Moment, liesse es sich nicht ueberschreiben (Text file busy)
+cp -R "$Q/daemon" "$Q/pairing" "$Z/" || zurueck "Kopieren"
+for f in "$Q"/hcifilter/*.sh; do cp "$f" "$Z/hcifilter/" || zurueck "Kopieren"; done
+chmod 755 "$Z/daemon/run.sh" "$Z/daemon/cechalten" "$Z"/hcifilter/*.sh
+if ! cmp -s "$Q/hcifilter/hcifilter.so" "$Z/hcifilter/hcifilter.so"; then
+  echo "Bluetooth-Filter (alle Fernbedienungen sind kurz weg)"; filter=1
+  tausch "$Q/hcifilter/hcifilter.so" "$Z/hcifilter/hcifilter.so" || zurueck "Kopieren"
+  filter_an || zurueck "Bluetooth startet mit dem neuen Filter nicht"
+fi
+# Vor dem Start: Der Daemon startet den Schlafdienst neu, sonst liefe dessen alter Stand weiter
+if [ -d "$S/$N" ]; then cp "$Q/daemon/schlaf/service.js" "$Q/daemon/schlaf/package.json" "$Q/daemon/schlaf/services.json" "$S/$N/" || zurueck "Schlafdienst"; fi
+"$Z/daemon/run.sh" start; antwortet "$(version "$Q")" || zurueck "Der neue Daemon antwortet nicht"
+
+echo "Menue"   # ab hier laeuft das Neue; was jetzt misslingt, wird nur gemeldet
+M=$W/media/developer/apps/usr/palm/applications/siriremote.menu
+if [ -e "$M/appinfo.json" ]; then
+  : > "$B/app.log"; luna-send -i luna://com.webos.appInstallService/dev/install "{\"id\":\"siriremote.menu\",\"ipkUrl\":\"$Q/menue.ipk\",\"subscribe\":true}" > "$B/app.log" 2>&1 & P=$!
+  i=0; while [ $i -lt "${WARTE:-30}" ]; do sleep 1; i=$((i+1)); grep -qE '"installed"|failed|errorCode' "$B/app.log" && break; done; kill $P 2>/dev/null
+  grep -q '"installed"' "$B/app.log" || echo "Hinweis: Das Shortcuts-Menue ist noch auf dem alten Stand"
+  # Der Daemon hat die Seite schon vorgeladen, vielleicht noch die alte: schliessen, das naechste Oeffnen laedt die neue
+  luna-send -n 1 luna://com.webos.applicationManager/closeByAppId '{"id":"siriremote.menu"}' > /dev/null 2>&1
+fi
+cp "$Q/einrichtung/entfernen.sh" "$B/entfernen.sh"
+[ -e "$I/siriremote" ] && cp "$Q/init.d/siriremote" "$I/siriremote" && chmod 755 "$I/siriremote"
+echo "Fertig. Der vorige Stand liegt in siriremote-sicherung/vorher."
+echo "ENDE 0"

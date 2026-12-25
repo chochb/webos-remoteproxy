@@ -1,0 +1,19 @@
+{
+    "id": "siriremote.menu",
+    "vendor": "RemoteProxy",
+    "title": "RemoteProxy Shortcuts",
+    "type": "web",
+    "main": "index.html",
+    "icon": "icon80.png",
+    "largeIcon": "icon130.png",
+    "iconColor": "#1b2027",
+    "appDescription": "Shortcuts und Favoriten von RemoteProxy, öffnet sich über die Fernbedienung",
+    "visible": false,
+    "transparent": true,
+    "defaultWindowType": "overlay",
+    "noSplashOnLaunch": true,
+    "spinnerOnLaunch": false,
+    "disableBackHistoryAPI": true,
+    "supportQuickStart": false,
+    "resolution": "1920x1080"
+}

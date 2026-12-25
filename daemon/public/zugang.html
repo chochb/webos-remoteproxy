@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RemoteProxy: Zugang</title>
+<link rel="icon" href="/icon.png">
+<style>
+  html { background:#1a2430; } body::before { content:""; position:fixed; left:0; top:0; right:0; bottom:0; z-index:-1; background:radial-gradient(47vw 65vh at 24% 88%, rgba(196,120,72,.55), transparent 100%), radial-gradient(52vw 74vh at 82% 18%, rgba(58,112,150,.6), transparent 100%), radial-gradient(47vw 65vh at 60% 100%, rgba(98,62,120,.5), transparent 100%), #1a2430; }
+  body { margin:0; color:#fff; font:17px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif; display:flex; align-items:center; justify-content:center; min-height:100vh; }
+  main { max-width:24em; margin:1em; padding:1.8em; border-radius:2em; background:rgba(255,255,255,.12); box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.18), inset 0 2px 1px rgba(255,255,255,.2); } h1 { font-size:1.4em; line-height:1.25; font-weight:600; margin:0 0 .6em; } [hidden] { display:none !important; }
+  #code { font-size:3em; letter-spacing:.15em; margin:.1em 0; font-weight:600; }
+  form { margin-top:1.2em; } input { font:inherit; font-size:1.6em; letter-spacing:.15em; width:100%; box-sizing:border-box; padding:.3em .8em; background:rgba(0,0,0,.3); color:inherit; border:0; border-radius:1em; } input:focus { outline:none; box-shadow:0 0 0 3px #fff; }
+  button { font:inherit; font-weight:600; margin:.9em .5em 0 0; padding:.55em 1.3em; color:inherit; background:rgba(255,255,255,.18); border:0; border-radius:1.3em; cursor:pointer; } button:focus { outline:none; box-shadow:0 0 0 3px rgba(255,255,255,.6); }
+  button.haupt { background:#fff; color:#000; } button.link { background:none; padding:.5em 0; font-weight:400; color:rgba(255,255,255,.7); text-decoration:underline; }
+</style>
+</head>
+<body>
+<!-- Statt jeder Seite, solange der Browser nicht freigegeben ist. Enthaelt selbst nichts Vertrauliches.
+     Gefragt wird erst auf Knopfdruck: Sonst koennte jede fremde Seite, die hierher verweist, den Dialog am TV ausloesen -->
+<main>
+  <h1>RemoteProxy</h1>
+  <p data-t>funktioniert mit der Siri Remote</p>
+  <p id="t" role="status" data-t>Um Einstellungen zu sehen oder zu &#228;ndern, erlaube dieses Ger&#228;t am Fernseher.</p>
+  <p id="code" hidden></p>
+  <button id="a" class="haupt" data-t>Am Fernseher anfragen</button>
+  <form id="f" hidden>
+    <input id="p" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="PIN">
+    <button data-t>Freigeben</button><button type="button" id="z" data-t>PIN noch einmal anzeigen</button>
+  </form>
+  <div><button id="w" class="link" data-t>Stattdessen PIN verwenden</button></div>
+</main>
+<script src="/i18n.js"></script>
+<script>
+T.seite();
+(function () {
+  var takt = null, tippt = navigator.maxTouchPoints > 1;
+  var ENDE = { nein: T('Am Fernseher abgelehnt.'), frist: T('Keine Antwort am Fernseher.'), zu: T('Die Frage wurde am Fernseher geschlossen.'), fehler: T('Der Fernseher zeigt die Frage nicht. Nimm stattdessen die PIN') + '.', keine: T('Die Anfrage ist abgelaufen.') };
+  function $(i) { return document.getElementById(i); }
+  function sag(t) { $('t').textContent = t; }
+  function post(u, o) {
+    return fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error); return j; }); });
+  }
+  function fehler(e) { sag(e.message + '.'); }
+  function ruhe() { clearTimeout(takt); takt = null; $('code').hidden = true; $('a').hidden = false; }
+  function zeig(j) {
+    if (j.stand === 'frei') return location.reload();
+    if (j.stand !== 'offen') { ruhe(); return sag(ENDE[j.stand] || ENDE.keine); }
+    $('a').hidden = true; $('f').hidden = true; $('code').hidden = false; $('code').textContent = j.code;
+    sag(T('Der Fernseher fragt jetzt. Zeigt er denselben Code, w\u00e4hle dort \u201eEinmal erlauben\u201c oder \u201eDauerhaft erlauben\u201c. Noch {0} s.', j.rest));
+    clearTimeout(takt); takt = setTimeout(stand, 1000);
+  }
+  function stand() { post('/api/freigabe/stand', {}).then(zeig).catch(function () { takt = setTimeout(stand, 3000); }); }
+  function pinZeigen() {
+    post('/api/pin/zeigen', { tippt: tippt }).then(function (j) {
+      if (j.frei) return location.reload();
+      sag(T('Die PIN steht jetzt als Mitteilung auf dem Fernseher. Sie gilt 5 Minuten. Der Browser ist danach dauerhaft erlaubt.'));
+    }).catch(fehler);
+  }
+  $('a').onclick = function () { $('a').disabled = true; $('f').hidden = true; $('w').hidden = false; post('/api/freigabe/anfragen', { tippt: tippt }).then(zeig).catch(function (e) { ruhe(); fehler(e); }).then(function () { $('a').disabled = false; }); };
+  $('w').onclick = function () { ruhe(); $('f').hidden = false; $('w').hidden = true; $('p').focus(); pinZeigen(); };
+  $('z').onclick = function () { pinZeigen(); $('p').focus(); };
+  $('f').onsubmit = function (e) { e.preventDefault(); post('/api/pin/redeem', { pin: $('p').value.trim(), tippt: tippt }).then(function () { location.reload(); }).catch(function (x) { fehler(x); $('p').value = ''; $('p').focus(); }); };
+  post('/api/freigabe/stand', {}).then(function (j) { if (j.stand === 'offen' || j.stand === 'frei') zeig(j); }).catch(function () {}); // nach dem Neuladen weiter warten
+})();
+</script>
+</body>
+</html>

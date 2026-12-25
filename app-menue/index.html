@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Shortcuts</title>
+<style>
+  /* Glas nach Vorbild tvOS: halb deckende Flaeche mit hellem Rand. Weichzeichnen geht nicht, das HDMI-Bild liegt nicht in dieser Seite.
+     --t: Weiss, an das Bild angepasst (bildton.js), --g und --h: Glasfarben, ebenso (faerbe()). Eine deckende Farbe darueber zu multiplizieren machte das Glas undurchsichtig */
+  :root { --t:255,255,255; --g:92,98,112; --h:38,41,52; --b:24,188,242; --k:28,28,30; --o:255,179,64; --p:226,122,0; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:transparent; overflow:hidden; }
+  body { color:rgb(var(--t)); font:29px/1.25 "LG Smart UI", -apple-system, sans-serif; }
+  #dunkel { position:absolute; left:0; top:0; right:0; bottom:0; background:rgba(0,0,0,.35); visibility:hidden; }
+  .glas, #kl, .kz #punkte button { background:linear-gradient(155deg, rgba(var(--g),.74), rgba(var(--h),.78)); box-shadow:inset 0 0 0 1.5px rgba(var(--t),.2), inset 1.5px 2.5px 1px rgba(var(--t),.38), inset -1.5px -2px 1px rgba(var(--t),.16), 0 18px 50px rgba(0,0,0,.35); }
+  #m { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); visibility:hidden; opacity:0; will-change:opacity; }
+  /* Ohne Einblenden: Auf HDMI 3 zeichnet der LG nur rund alle 0,1 s ein Bild, das Einblenden kostete dort sichtbar Zeit */
+  #m.vor { visibility:visible; opacity:.002; } #m.an { visibility:visible; opacity:1; } #m.an + #dunkel { visibility:visible; z-index:-1; }
+  #kopf { display:flex; align-items:center; margin:0 14px 28px; white-space:nowrap; }
+  #kopf b { font-weight:600; font-size:38px; } #name { color:rgba(var(--t),.65); margin-left:18px; flex:1; overflow:hidden; text-overflow:ellipsis; }
+  #pct { margin:0 12px 0 30px; } #akku { flex:none; width:56px; height:27px; display:none; }
+  button { font:inherit; color:inherit; background:none; border:0; padding:0; margin:0; cursor:pointer; } button:focus { outline:none; }
+  .sym.voll { fill:currentColor; stroke:none; } .q .sym.voll { width:132px; height:132px; } #kurz .sym.voll { width:50px; height:50px; }
+  .sym { display:block; flex:none; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
+  /* Favoriten und CEC-Befehle: quadratische Kacheln, die gewaehlte wird groesser. Quadratisch, weil es alle Logos sind (LG und App Store), so fuellen sie die Kachel ohne Rand */
+  #m.fav { min-width:640px; padding:36px 44px 32px; border-radius:60px; }
+  .fav #punkte { display:grid; justify-content:center; grid-gap:24px 32px; }
+  .fav #punkte button { position:relative; width:200px; min-width:0; text-align:center; font-size:25px; line-height:30px; color:rgba(var(--t),.75); }
+  .fav #punkte span, .fav #punkte small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .fav #punkte span { margin-top:14px; } .fav #punkte small { font-size:21px; line-height:26px; min-height:26px; opacity:.8; }
+  .q { position:relative; display:flex; align-items:center; justify-content:center; width:200px; height:200px; border-radius:44px; overflow:hidden; isolation:isolate; background:rgba(var(--t),.16); box-shadow:inset 0 1.5px 1px rgba(var(--t),.35), 0 4px 10px rgba(0,0,0,.25); font-size:80px; line-height:1; font-weight:600; }
+  .q.bunt { color:#fff; background:#4a505e; } .q.bunt::after { content:""; position:absolute; left:0; top:0; right:0; bottom:0; background:rgb(var(--t)); mix-blend-mode:multiply; }
+  .q img { width:100%; height:100%; object-fit:cover; } .sym.marke { position:relative; overflow:hidden; isolation:isolate; border-radius:22%; background:#4a505e; } .marke img { display:block; width:100%; height:100%; object-fit:cover; } .marke::after { content:""; position:absolute; left:0; top:0; right:0; bottom:0; background:rgb(var(--t)); mix-blend-mode:multiply; } .q .sym { width:92px; height:92px; stroke-width:1.7; }
+  .fav #punkte button:focus { z-index:1; color:rgb(var(--t)); } .fav #punkte button:focus span { font-weight:600; } .fav #punkte button:focus span, .fav #punkte button:focus small { transform:translateY(12px); }
+  /* Jede Kachel ist eine eigene Ebene, Ring und Schatten liegen fertig dahinter und werden nur eingeblendet: So zeichnet der LG beim Weitergehen fast nichts neu.
+     Am C5 gemessen (24.12.2026): laengste Pause zwischen zwei Bildern 1083 ms mit Uebergaengen und Schatten auf der Kachel, so 50 ms. Hier keine Uebergaenge einbauen */
+  .fav #punkte button, #kurz button, .q { will-change:transform; }
+  .fav #punkte button::before { content:""; position:absolute; left:0; top:0; width:200px; height:200px; border-radius:44px; transform:scale(1.14); box-shadow:0 0 0 4px rgb(var(--t)), 0 16px 26px rgba(0,0,0,.5); opacity:0; will-change:opacity; } .fav #punkte button:focus::before { opacity:1; }
+  button:focus .q { transform:scale(1.14); } .matt { opacity:.45; }
+  /* Laeuft schon: nur das Zeichen und der Name werden blass, die Kachel bleibt eine eigene Ebene */
+  .aktiv .q, .aktiv > span, .aktiv > .sym { opacity:.35; } #kurz .aktiv:focus, .kz #punkte .aktiv:focus { opacity:.6; } #rund .blass { opacity:.45; } #mitte small { display:block; font-size:.7em; opacity:.7; }
+  /* Runde Knoepfe unten, der Name steht darunter, solange einer gewaehlt ist */
+  #fuss { display:none; margin-top:26px; text-align:center; } .fav #fuss.an { display:block; } #kurz { display:flex; justify-content:center; }
+  #kurz button { flex:none; display:flex; align-items:center; justify-content:center; width:84px; height:84px; margin:0 11px; border-radius:50%; background:rgba(var(--t),.14); box-shadow:inset 0 0 0 1.5px rgba(var(--t),.14), inset 0 2px 1px rgba(var(--t),.25); }
+  #kurz .sym { width:42px; height:42px; } #wort { margin:14px 0 0; height:32px; line-height:32px; font-size:25px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #kurz button:focus, .kz #punkte button:focus { background:rgb(var(--t)); color:#000; box-shadow:0 18px 40px rgba(0,0,0,.5); transform:scale(1.1); } .kz #punkte button:focus { z-index:1; transform:scale(1.07); }
+  /* Shortcuts ohne Rad, wie das Kontrollzentrum: Eintrag 1 gross, 2 bis 5 als Kapseln, ein sechster ueber die ganze Breite, ab 7 rund mit dem Namen darunter */
+  #m.kz { left:auto; right:80px; top:60px; width:600px; transform:none; } .kz #kopf { margin:0 10px 24px; } .kz #kopf b { font-size:31px; } .kz #kopf { font-size:25px; }
+  .kz #punkte { display:grid; grid-template-columns:repeat(6, 1fr); grid-gap:20px; } .kz #punkte button { position:relative; grid-column:span 3; display:flex; align-items:center; min-width:0; height:104px; padding:0 16px 0 24px; border-radius:52px; text-align:left; font-weight:600; font-size:25px; line-height:28px; }
+  .kz button .sym { width:46px; height:46px; margin-right:15px; } .kz button span { min-width:0; max-height:84px; overflow:hidden; overflow-wrap:break-word; hyphens:auto; }
+  .kz #punkte button.gross { grid-row:span 2; flex-direction:column; justify-content:center; height:228px; padding:0 20px; border-radius:56px; text-align:center; } .kz .gross .sym { width:110px; height:110px; margin:0 0 14px; stroke-width:1.5; } .kz .gross span { width:100%; }
+  .kz #punkte button.breit { grid-column:span 6; justify-content:center; } .kz.zwei #punkte button.rund { grid-column:span 3; }
+  .kz #punkte button.rund { grid-column:span 2; justify-self:center; justify-content:center; width:104px; padding:0; border-radius:50%; } .kz .rund .sym { margin:0; } .kz .rund span { display:none; } .kz.drei #fuss { display:block; margin-top:0; }
+  /* Rad: Eintrag 0 oben, weiter im Uhrzeigersinn; in der Mitte Name des gewaehlten, Remote und Akku */
+  #rund, #mitte { display:none; }
+  #m.rad { --s:.7; transform:translate(-50%,-50%) scale(var(--s)); width:720px; height:720px; border-radius:50%; }
+  /* Groesse: 1 klein (hier ohne Namen der Remote, dafuer groessere Schrift), 2 mittel, 3 gross, 4 sehr gross */
+  #m.g1 { --s:.55; } #m.g3 { --s:.85; } #m.g4 { --s:1; }
+  /* Platz: ohne Klasse mittig, sonst mit festem Abstand zum Rand, gleich bei jeder Groesse */
+  #m.pl { left:calc(80px + 360px * var(--s)); } #m.pr { left:calc(100% - 80px - 360px * var(--s)); } #m.po { top:calc(60px + 360px * var(--s)); } #m.pu { top:calc(100% - 60px - 360px * var(--s)); }
+  .rad #rund { display:block; position:absolute; left:0; top:0; width:100%; height:100%; }
+  #rund path { fill:transparent; stroke:transparent; stroke-width:34; stroke-linejoin:round; pointer-events:all; cursor:pointer; } #rund circle { fill:transparent; pointer-events:all; cursor:pointer; } #rund .an { fill:rgb(var(--t)); } #rund path.an { stroke:rgb(var(--t)); }
+  .rad #punkte button { position:absolute; width:96px; height:96px; margin:-48px 0 0 -48px; pointer-events:none; }
+  .rad .sym { width:74px; height:74px; margin:11px; } .rad button:focus { color:#000; } .rad button:focus .sym { transform:scale(1.18); }
+  .rad #mitte { display:flex; flex-direction:column; align-items:center; justify-content:center; position:absolute; left:206px; top:240px; width:308px; height:170px; text-align:center; font-size:40px; line-height:1.15; font-weight:600; overflow:hidden; overflow-wrap:break-word; hyphens:auto; }
+  .rad #kopf { position:absolute; left:230px; top:424px; width:260px; margin:0; flex-wrap:wrap; justify-content:center; font-size:28px; } .rad #titel { display:none; }
+  /* Mitte gewaehlt: schliesst das Rad */
+  .rad #mitte, .rad #kopf { pointer-events:none; } .rad #kopf { z-index:1; } .rad.zu #mitte, .rad.zu #kopf, .rad.zu #name { color:#000; }
+  .rad #name { flex:0 0 100%; margin:0 0 8px; text-align:center; } .rad #pct { margin:0 10px 0 0; } .rad #akku { width:50px; height:24px; }
+  .g1 #mitte { font-size:46px; } .g1 #name { display:none; } .g1 #kopf { font-size:36px; } .g1 #akku { width:62px; height:30px; }
+  /* Video-Klingel: unten rechts, das Bild gut ein Drittel breit. Der Film daneben bleibt hell */
+  #kl { display:none; position:absolute; right:80px; bottom:60px; width:600px; padding:30px 34px; border-radius:52px; } #kl.an { display:block; }
+  #kl.bild { width:752px; padding:20px 20px 24px; } #kbild { width:100%; display:block; } #krahmen { display:none; position:relative; border-radius:34px; overflow:hidden; isolation:isolate; } #kl.bild #krahmen { display:block; margin-bottom:18px; }
+  #kzeile { display:flex; align-items:center; } #kzeile svg { width:60px; height:60px; margin-right:24px; flex:none; } #kl.bild #kzeile { padding:0 16px; } #kl.bild #kzeile svg, #kl.bild #ktitel { display:none; }
+  #ktitel { display:block; font-size:36px; font-weight:600; } #ktext { display:block; } #kpunkt { display:none; width:20px; height:20px; border-radius:50%; background:#ff5b52; margin-right:14px; flex:none; } #kl.auf #kpunkt { display:block; }
+  #kfuss { margin-top:14px; font-size:25px; color:rgba(var(--t),.7); } #kl.bild #kfuss { padding:0 16px; }
+  #kknopf { display:block; width:100%; min-height:74px; margin:20px 0 0; padding:0 24px; border-radius:37px; font-weight:600; background:rgba(var(--t),.18); box-shadow:inset 0 0 0 1.5px rgba(var(--t),.16), inset 0 2px 1px rgba(var(--t),.28); } #kknopf:focus { background:rgb(var(--t)); color:#000; box-shadow:0 14px 30px rgba(0,0,0,.4); transform:scale(1.03); }
+  /* Sprachanzeige (sprechbild.js): Kugel und Text. Nur Verlaeufe, bewegt werden allein transform und opacity: Auf HDMI 3 zeichnet der LG langsam */
+  #sp { display:none; position:absolute; left:0; right:0; bottom:0; height:460px; padding:0 260px 60px; background:linear-gradient(0deg, rgba(0,0,0,.66), rgba(0,0,0,0)); flex-direction:column; align-items:center; justify-content:flex-end; text-align:center; } #sp.an { display:flex; }
+  #swer { font-size:31px; color:rgba(var(--t),.72); min-height:40px; } #stext { font-size:46px; line-height:1.25; font-weight:600; max-height:172px; overflow:hidden; overflow-wrap:break-word; text-shadow:0 2px 14px rgba(0,0,0,.6); margin:6px 0 30px; }
+  #skugel { flex:none; width:150px; height:150px; will-change:transform; transition:transform .12s linear; } #skugel i { display:block; position:relative; width:100%; height:100%; border-radius:50%; opacity:.96; background:radial-gradient(circle, #fff 0, #d9f4ff 9%, rgba(120,205,255,.95) 24%, rgba(70,110,245,.9) 46%, rgba(150,70,235,.88) 66%, rgba(245,75,150,.8) 84%, rgba(255,120,90,.55) 100%); box-shadow:0 0 34px 6px rgba(110,120,255,.65), 0 0 90px 22px rgba(215,80,200,.4); }
+  #skugel i::before, #skugel i::after { content:""; position:absolute; border-radius:50%; } #skugel i::before { left:14%; top:20%; width:72%; height:40%; background:radial-gradient(closest-side, rgba(130,255,240,.95), rgba(130,255,240,0)); transform:rotate(-24deg); } #skugel i::after { left:10%; top:48%; width:80%; height:34%; background:radial-gradient(closest-side, rgba(255,140,215,.95), rgba(255,140,215,0)); transform:rotate(18deg); }
+  #sp.denkt #skugel i { animation:denkt 1.4s ease-in-out infinite alternate; } @keyframes denkt { from { opacity:.5; } to { opacity:1; } }
+  /* Mitteilung (mitteilung.js): oben rechts. .siri = Glas wie die Menues, .ha = Karte wie in der Companion App. Ohne Uebergaenge, die ruckeln am LG */
+  #mt { display:none; position:absolute; right:80px; top:60px; } #mt.an { display:block; } #mt b, #mt span { display:block; overflow:hidden; } #mt button { display:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600; } #mt.offen button { display:block; }
+  #mt #mtitel, #mt #mtext { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; } #mt #mtext { -webkit-line-clamp:4; } #mt #mtext:empty { display:none; }
+  #mtitel { font-size:36px; line-height:44px; max-height:88px; font-weight:600; overflow-wrap:break-word; } #mtext { max-height:144px; line-height:36px; overflow-wrap:break-word; } #mzeichen { flex:none; display:flex; align-items:center; justify-content:center; } #mzeichen .sym { width:52px; height:52px; } #mha { display:none; }
+  #mkopf { display:flex; align-items:center; } #mkopf > div:last-child { flex:1; min-width:0; } #mvon, #mtipp { font-size:27px; line-height:34px; color:rgba(var(--t),.7); }
+  #mt.siri { width:640px; padding:24px; border-radius:52px; background:linear-gradient(155deg, rgba(var(--g),.86), rgba(var(--h),.9)); box-shadow:inset 0 0 0 1.5px rgba(var(--t),.2), inset 1.5px 2.5px 1px rgba(var(--t),.38), inset -1.5px -2px 1px rgba(var(--t),.16), 0 18px 50px rgba(0,0,0,.35); }
+  .siri #mzeichen { width:88px; height:88px; margin-right:24px; border-radius:24px; background:linear-gradient(rgb(var(--o)), rgb(var(--p))); } .siri #mtext { margin:18px 10px 4px; } .siri.offen #mtext { margin-bottom:22px; }
+  .siri button { width:100%; height:76px; line-height:76px; margin-top:12px; padding:0 30px; border-radius:38px; text-align:center; background:rgba(var(--t),.14); } .siri button:focus { background:rgb(var(--t)); color:#000; }
+  #mt.ha { width:640px; padding:30px 36px; border-radius:28px; background:rgb(var(--k)); box-shadow:0 14px 40px rgba(0,0,0,.4); } #mt.ha.breit { width:860px; } .ha #mha { display:flex; align-items:center; margin-bottom:16px; } .ha #mha svg { width:44px; height:44px; margin-right:16px; }
+  .ha #mhier { font-size:26px; color:rgba(var(--t),.65); } .ha #mvon { display:none; } .ha #mkopf { flex-direction:row-reverse; } .ha #mzeichen { width:92px; height:92px; margin-left:24px; border-radius:50%; color:rgb(var(--o)); background:rgba(var(--o),.18); } .ha #mtext { margin-top:8px; color:rgba(var(--t),.85); }
+  .ha #mknoepfe { display:flex; margin:0 -14px; } .ha.offen #mknoepfe { margin-top:24px; } .ha button { height:68px; line-height:68px; padding:0 24px; border-radius:34px; font-size:27px; color:rgb(var(--b)); } .ha button:focus { background:rgb(var(--b)); color:#00212c; } .ha.unter #mknoepfe { display:block; } .ha.unter button { width:100%; text-align:left; }
+  #kton { position:absolute; left:0; top:0; right:0; bottom:0; background:rgb(var(--t)); mix-blend-mode:multiply; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="m" role="dialog" aria-label="Shortcuts">
+  <div id="kopf"><b id="titel">Shortcuts</b><span id="name"></span><span id="pct"></span>
+    <svg id="akku" viewBox="0 0 62 30" aria-hidden="true"><rect x="1.5" y="1.5" width="53" height="27" rx="7" fill="none" stroke="currentColor" stroke-opacity=".5" stroke-width="3"/><rect x="57" y="10" width="5" height="10" rx="2" fill="currentColor" fill-opacity=".5"/><rect id="voll" x="6" y="6" width="44" height="18" rx="3"/><path id="blitz" d="M31 3 L18 17 H26 L24 27 L37 13 H29 Z" fill="#fff" stroke="rgba(0,0,0,.6)" stroke-width="1.6" stroke-linejoin="round" style="display:none"/></svg></div>
+  <svg id="rund" viewBox="-360 -360 720 720" aria-hidden="true"></svg><button id="mitte"></button>
+  <div id="punkte"></div>
+  <div id="fuss"><div id="kurz"></div><p id="wort"></p></div>
+</div><div id="dunkel"></div>
+<div id="kl" role="dialog" aria-labelledby="ktitel"><div id="krahmen"><canvas id="kbild" width="640" height="480"></canvas><div id="kton"></div></div>
+  <div id="kzeile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg><i id="kpunkt"></i><div><b id="ktitel"></b><span id="ktext" aria-live="polite"></span></div></div>
+  <button id="kknopf"></button><div id="kfuss"></div></div>
+<div id="mt" role="dialog" aria-labelledby="mtitel"><div id="mha"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="rgb(var(--b))" d="M12 2.2L1.9 12.3c-.5.5-.4 1.2.3 1.2H4V20c0 .8.6 1.4 1.4 1.4h13.2c.8 0 1.4-.6 1.4-1.4v-6.5h1.8c.7 0 .8-.7.3-1.2z"/><path fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round" d="M12 21V10.5M12 18.5l-3.6-3.4M12 16.2l3.6-3.4"/><g fill="#fff"><circle cx="12" cy="9.3" r="1.6"/><circle cx="8" cy="14.6" r="1.5"/><circle cx="16" cy="12.4" r="1.5"/></g></svg><span id="mhier"></span></div>
+  <div id="mkopf"><div id="mzeichen"></div><div><b id="mtitel"></b><span id="mvon"></span><span id="mtipp"></span></div></div><span id="mtext"></span><div id="mknoepfe"></div></div>
+<div id="sp" role="status" aria-live="polite"><div id="swer"></div><div id="stext"></div><div id="skugel"><i></i></div></div>
+<script>
+// Shortcuts, Favoriten und CEC-Befehle (mit art als Kacheln, dazu kacheln: [{ unter, farbe, bild, plus, pfad, matt }]) ueber dem laufenden Bild. Der Daemon startet die Seite mit { token, port, titel, punkte, name, pct, farbe, prozent, fuss: [{ label, pfad }] } und fuehrt die Wahl aus.
+// Mit symbole: [Pfad je Punkt] stehen sie wie im Kontrollzentrum, mit rad: [Pfad je Punkt] die Punkte im Kreis; wohin die Auswahl beim Wischen springt, meldet der Daemon ueber /api/menue/rad.
+var strom = null, d = null, uhr = null, spalten = 0, gebaut = '', logos = {}, S = window.webOSSystem || window.PalmSystem || {};
+function $(i) { return document.getElementById(i); }
+// ton: 'rgb(r,g,b)' aus bildton.js oder '' = unveraendert
+function faerbe(ton) {
+  var f = (/^rgb\((\d+),(\d+),(\d+)\)$/.exec(ton) || [0, 255, 255, 255]).slice(1), w = document.documentElement.style;
+  [['--t', [255, 255, 255]], ['--g', [92, 98, 112]], ['--h', [38, 41, 52]], ['--b', [24, 188, 242]], ['--k', [28, 28, 30]], ['--o', [255, 179, 64]], ['--p', [226, 122, 0]]].forEach(function (x) { w.setProperty(x[0], x[1].map(function (v, i) { return Math.round(v * f[i] / 255); }).join(',')); });
+  $('kton').style.display = ton ? 'block' : 'none';
+}
+function parameter() {
+  var p = (window.webOSSystem || window.PalmSystem || {}).launchParams; if (!p && location.hash) p = decodeURIComponent(location.hash.slice(1));
+  try { return typeof p === 'string' ? JSON.parse(p) : p; } catch (e) { return null; }
+}
+// text/plain: braucht keine Voranfrage, das Token weist die Seite aus
+function melde(was, i, fertig) {
+  var x = new XMLHttpRequest(); x.open('POST', 'http://127.0.0.1:' + d.port + '/api/menue/meldung'); x.timeout = 1500;
+  x.onloadend = function () { if (fertig) fertig(); }; x.send(JSON.stringify({ token: d.token, was: was, i: i }));
+}
+function stromAus() { if (strom) strom.close(); strom = null; }
+function aktiv(i) { return !!(d && d.aktiv && d.aktiv[i]); }
+// Was schon laeuft, laesst sich nicht starten, das Menue bleibt offen
+function ende(was, i) { if (!d || was === 'wahl' && aktiv(i)) return; clearTimeout(wu); stromAus(); $('m').classList.remove('an', 'vor'); clearTimeout(uhr); var bleibt = was === 'wahl' && d.bleibt && d.bleibt[i]; melde(was, i, function () { if (!bleibt && !d && !mt) weg(); }); d = null;
+  if (bleibt) spaeterWeg(); // die Favoriten kommen als webOSRelaunch
+}
+// Kommt das erwartete andere Menue doch nicht: verstecken. Jeder neue Aufruf hebt das auf, sonst traefe es ein Menue, das der LG gerade erst holt
+var wu = null;
+function spaeterWeg() { clearTimeout(wu); wu = setTimeout(function () { if (!d && !kl && !sp && !mt) weg(); }, 3000); }
+// Ohne Bedienung schliessen, nach d.ruhe Sekunden (Einstellung menueZeit)
+function wach() { clearTimeout(uhr); uhr = setTimeout(function () { ende('zu'); }, (d && d.ruhe || 60) * 1000); }
+// Logo einmal laden und behalten. cb nur bei Erfolg, warten zaehlt die noch laufenden
+function logo(id, port, cb) {
+  var l = logos[id]; if (l && l.da) return cb && cb(l.i);
+  if (!l) {
+    l = logos[id] = { i: document.createElement('img'), da: false, cb: [] }; l.i.alt = '';
+    l.i.onload = function () { l.da = true; l.cb.forEach(function (f) { f(l.i); }); l.cb = []; fertig(); };
+    l.i.onerror = function () { delete logos[id]; gebaut = ''; fertig(); };
+    l.i.src = 'http://127.0.0.1:' + port + '/api/bild?id=' + encodeURIComponent(id);
+  }
+  if (cb) l.cb.push(cb);
+}
+var nachLogos = null;
+function offen() { return Object.keys(logos).some(function (id) { return !logos[id].da; }); }
+function fertig() { if (nachLogos && !offen()) nachLogos(); }
+// Erst zeigen, wenn alles da ist (hoechstens 200 ms warten), sonst springen die Logos einzeln herein
+function wennFertig(f) {
+  var u = setTimeout(los, 200); function los() { if (nachLogos !== los) return; nachLogos = null; clearTimeout(u); f(); }
+  nachLogos = los; fertig();
+}
+// Verstecken statt schliessen: Die Seite bleibt geladen, das naechste Oeffnen ist ein webOSRelaunch und spart den Neustart
+function weg() { if (S.hide) S.hide(); else window.close(); }
+function sperre(b) { b.classList.add('aktiv'); b.setAttribute('aria-disabled', 'true'); }
+function kachel(b, t, k) {
+  var q = document.createElement('div'), n = document.createElement('span'), u = document.createElement('small'), i;
+  q.className = k.bild || k.farbe ? 'q bunt' : 'q'; if (k.farbe) q.style.background = k.farbe; q.textContent = k.plus ? '+' : t.charAt(0).toUpperCase();
+  // Der Buchstabe weicht erst, wenn das Logo da ist
+  if (k.bild) logo(k.bild, d.port, function (i) { q.textContent = ''; q.appendChild(document.contains(i) ? i.cloneNode() : i); });
+  if (k.pfad && !(k.bild && q.firstChild && q.firstChild.nodeType === 1)) { q.textContent = ''; q.appendChild(symbol(k.pfad)); } if (k.matt) b.className = 'matt'; if (k.aktiv) sperre(b);
+  n.textContent = t; u.textContent = k.unter; b.appendChild(q); b.appendChild(n); b.appendChild(u);
+}
+// Logo eines HDMI-Anschlusses an der Stelle eines Symbols
+function marke(id) { var s = document.createElement('span'); s.className = 'sym marke'; logo(id, d.port, function (i) { s.appendChild(i.cloneNode()); }); return s; }
+// Symbol aus icons.js: ein Pfad im Feld 24 x 24, oder ein Logo
+function symbol(d) {
+  if (d.slice(0, 5) === 'bild:') return marke(d.slice(5));
+  var NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+  s.setAttribute('viewBox', '0 0 24 24'); var v = d.slice(0, 2) === 'f:'; if (v) d = d.slice(2); s.setAttribute('class', v ? 'sym voll' : 'sym'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.appendChild(p); return s;
+}
+// Symbole unter den Kacheln, ihre Nummern folgen auf die der Kacheln
+function fusszeile(l, ab) {
+  var k = $('kurz'); k.textContent = ''; $('wort').textContent = ''; $('fuss').className = l.length ? 'an' : '';
+  l.forEach(function (x, i) {
+    var b = document.createElement('button'); b.appendChild(symbol(x.pfad)); b.setAttribute('aria-label', x.label); if (aktiv(ab + i)) sperre(b);
+    b.onclick = function () { ende('wahl', ab + i); }; b.onmouseenter = function () { b.focus(); wach(); };
+    b.onfocus = function () { $('wort').textContent = x.label + (aktiv(ab + i) ? ' \u00b7 ' + d.laeuft : ''); }; b.onblur = function () { $('wort').textContent = ''; }; k.appendChild(b);
+  });
+}
+// Von el aus in die andere Zeile: der Knopf, der am naechsten darueber oder darunter liegt
+function naechster(el, l) {
+  function mitte(b) { var r = b.getBoundingClientRect(); return r.left + r.width / 2; }
+  var x = mitte(el); return l.reduce(function (a, b) { return Math.abs(mitte(b) - x) < Math.abs(mitte(a) - x) ? b : a; });
+}
+// ---- Video-Klingel (klingel.js im Daemon). Eine Verbindung bringt Bloecke: Art (1 Zeichen), Laenge (4 Byte), Daten. Z = Stand, B = Bild (H.264), T = Ton (PCMA 8 kHz)
+var kl = null;
+function kMelde(was, text) { if (!kl) return; var x = new XMLHttpRequest(); x.open('POST', 'http://127.0.0.1:' + kl.port + '/api/menue/meldung'); x.send(JSON.stringify({ token: kl.token, was: was, text: text })); }
+function kZu(bleib) {
+  if (!kl) return; var k = kl; kl = null; $('kl').className = ''; if (k.arbeiter) k.arbeiter.terminate(); if (k.ac) k.ac.close(); if (k.ab) k.ab.abort(); if (!bleib && !d && !mt) weg();
+}
+function kAuf(x) {
+  stromAus(); clearTimeout(uhr); d = null; $('m').classList.remove('an', 'vor'); kZu(true);
+  var k = kl = { token: x.token, port: x.port, rest: [], voll: 0, bild: null, spaet: 0 }; $('ktitel').textContent = x.titel; $('ktext').textContent = ''; $('kknopf').textContent = x.knopf; $('kknopf').style.display = 'none'; $('kfuss').textContent = '';
+  faerbe(x.ton); $('kl').className = 'an'; if (document.activeElement) document.activeElement.blur();
+  k.ab = window.AbortController ? new AbortController() : null;
+  fetch('http://127.0.0.1:' + x.port + '/api/klingel/strom?token=' + x.token, k.ab ? { signal: k.ab.signal } : {}).then(function (r) {
+    if (!r.ok) throw new Error('Strom'); var l = r.body.getReader(), b = new Uint8Array(0);
+    return (function weiter() { return l.read().then(function (s) { if (kl !== k) return l.cancel(); if (s.done) return kZu(); b = kLies(k, b, s.value); return weiter(); }); })();
+  }).catch(function () { if (kl === k) kZu(); });
+}
+// Ganze Bloecke verarbeiten -> Rest
+function kLies(k, a, n) {
+  var b = n, i = 0; if (a.length) { b = new Uint8Array(a.length + n.length); b.set(a); b.set(n, a.length); }
+  while (kl === k && b.length - i >= 5) {
+    var l = (b[i + 1] << 24 | b[i + 2] << 16 | b[i + 3] << 8 | b[i + 4]) >>> 0; if (b.length - i < 5 + l) break;
+    var art = String.fromCharCode(b[i]), t = b.slice(i + 5, i + 5 + l); i += 5 + l;
+    if (art === 'Z') kStand(k, JSON.parse(new TextDecoder().decode(t))); else if (art === 'B') kBild(k, t); else if (art === 'T') kTon(k, t);
+  }
+  return b.slice(i);
+}
+function kStand(k, s) {
+  if (s.zu) return kZu(); $('ktext').textContent = s.text; $('kfuss').textContent = s.fuss; $('kknopf').style.display = s.knopf ? 'block' : 'none'; k.leise = s.leise; k.auf = s.aufnahme; kKlasse(k);
+  if (s.phase !== 'klingelt' && s.phase !== 'ton') kDecoder(k); else if (s.phase === 'ton' && !k.misst) { k.misst = true; kMessen(k); } // schon beim Verbinden laden
+}
+function kKlasse(k) { $('kl').className = 'an' + (k.da ? ' bild' : '') + (k.auf ? ' auf' : ''); }
+// Der Decoder rechnet in einem Worker: Ein <video> koennte dem HDMI-Bild den Bildweg des LG wegnehmen
+function kDecoder(k) {
+  if (k.laedt) return; k.laedt = true; k.warte = [];
+  var r = new XMLHttpRequest(); r.open('GET', 'http://127.0.0.1:' + k.port + '/api/klingel/decoder.js');
+  r.onload = function () {
+    if (kl !== k) return; if (r.status !== 200) return kMelde('fehler', 'HTTP ' + r.status);
+    var u = URL.createObjectURL(new Blob([r.responseText], { type: 'application/javascript' })), w = k.arbeiter = new Worker(u);
+    w.onerror = function (e) { kMelde('fehler', e.message); };
+    w.onmessage = function (e) { if (kl !== k) return; if (e.data.fehler) return kMelde('fehler', e.data.fehler); if (!e.data.bild) return; k.rest = e.data.rest; if (!k.bild) requestAnimationFrame(function () { kMale(k); }); k.bild = e.data; };
+    kMessen(k);
+    k.warte.forEach(function (t) { w.postMessage(t.buffer, [t.buffer]); }); k.warte = null;
+  }; r.onerror = function () { if (kl === k) kMelde('fehler', 'Decoder nicht geladen'); }; r.send();
+}
+// Alle 5 s ins Log: kommt der TV nach?
+function kMessen(k) {
+  var n = 0, b = 0, soll = Date.now() + 5000; setTimeout(function mal() {
+    if (kl !== k) return; var spaet = Date.now() - soll; soll = Date.now() + 5000; setTimeout(mal, 5000);
+    kMelde('info', 'in 5 s ' + ((k.da2 || 0) - n) + ' Bilder da, ' + ((k.bilder || 0) - b) + ' gezeigt, ' + (k.rest || 0) + ' warten, Seite ' + spaet + ' ms zu spaet' + (k.ac ? ', Ton ' + k.ac.state + ' ' + k.ac.currentTime.toFixed(1) + ' s' : '')); n = k.da2 || 0; b = k.bilder || 0;
+  }, 5000);
+}
+function kBild(k, t) { k.da2 = (k.da2 || 0) + 1; kDecoder(k); if (k.arbeiter) k.arbeiter.postMessage(t.buffer, [t.buffer]); else if (k.warte) k.warte.push(t); }
+function kMale(k) {
+  var f = k.bild, c = $('kbild'); k.bild = null; if (kl !== k || !f) return; if (c.width !== f.b || c.height !== f.h) { c.width = f.b; c.height = f.h; }
+  c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(f.bild), f.b, f.h), 0, 0); k.bilder = (k.bilder || 0) + 1; if (!k.da) { k.da = true; kKlasse(k); }
+}
+// G.711 A-law -> Ton, mit 150 ms Puffer. Beim Sprechen still, sonst hoert man sich selbst
+function kTon(k, t) {
+  if (k.leise) { k.spaet = 0; return; } var A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+  try {
+    if (!k.ac) k.ac = new A(); if (k.ac.state === 'suspended') k.ac.resume(); var p = k.ac.createBuffer(1, t.length, 8000), o = p.getChannelData(0), jetzt = k.ac.currentTime;
+    for (var i = 0; i < t.length; i++) { var a = t[i] ^ 85, e = a >> 4 & 7, m = (a & 15) << 4 | 8; if (e) m = (m | 256) << e - 1; o[i] = (a & 128 ? m : -m) / 32768; }
+    if (k.spaet < jetzt || k.spaet > jetzt + 0.6) k.spaet = jetzt + 0.15; var q = k.ac.createBufferSource(); q.buffer = p; q.connect(k.ac.destination); q.start(k.spaet); k.spaet += p.duration;
+  } catch (e) { if (!k.tonFehler) { k.tonFehler = true; kMelde('fehler', 'Ton: ' + e.message); } }
+}
+// ---- Sprachanzeige (sprechbild.js im Daemon): { art, text } = Stand, { p } = Lautstaerke, { ton } = Antwort abspielen, { zu }
+var sp = null;
+function sMelde(s, was) { var x = new XMLHttpRequest(); x.open('POST', 'http://127.0.0.1:' + s.port + '/api/menue/meldung'); x.send(JSON.stringify({ token: s.token, was: was })); }
+function sZu(bleib) { if (!sp) return; var s = sp; sp = null; s.strom.close(); if (s.ac) s.ac.close(); $('sp').className = ''; if (!bleib && !d && !kl && !mt) weg(); }
+function sAuf(x) {
+  stromAus(); clearTimeout(uhr); d = null; $('m').classList.remove('an', 'vor'); kZu(true); sZu(true); faerbe(x.ton);
+  var s = sp = { token: x.token, port: x.port, ac: null }; s.strom = new EventSource('http://127.0.0.1:' + x.port + '/api/sprache/bild?token=' + x.token); if (document.activeElement) document.activeElement.blur();
+  s.strom.onerror = function () { if (sp === s) sZu(); };
+  s.strom.onmessage = function (e) {
+    if (sp !== s) return; var n = JSON.parse(e.data); if (n.zu) return sZu(); if (n.ton) return sTon(s);
+    if (n.p !== undefined) { if (s.art === 'hoert') $('skugel').style.transform = 'scale(' + (0.8 + n.p * 0.4) + ')'; return; }
+    s.art = n.art; if (n.art !== 'denkt') { $('swer').textContent = n.wer || ''; $('stext').textContent = n.text; }
+    $('skugel').style.transform = 'scale(' + (n.art === 'hoert' ? 0.8 : 0.62) + ')'; $('sp').className = n.art === 'denkt' || n.art === 'du' ? 'an denkt' : 'an';
+  };
+}
+// Kein <audio>: Es koennte dem HDMI-Bild den Tonweg nehmen. Web Audio laeuft neben dem Film, wie bei der Klingel
+function sTon(s) {
+  var A = window.AudioContext || window.webkitAudioContext, r = new XMLHttpRequest(); function nein() { if (sp === s) sMelde(s, 'fehler'); } if (!A) return nein();
+  r.open('GET', 'http://127.0.0.1:' + s.port + '/api/sprache/ton?token=' + s.token); r.responseType = 'arraybuffer'; r.onerror = nein;
+  r.onload = function () {
+    if (sp !== s) return; if (r.status !== 200) return nein();
+    try { s.ac = new A(); if (s.ac.state === 'suspended') s.ac.resume(); s.ac.decodeAudioData(r.response, function (b) { if (sp !== s) return; var q = s.ac.createBufferSource(); q.buffer = b; q.connect(s.ac.destination); q.onended = function () { if (sp === s) sMelde(s, 'gespielt'); }; q.start(); }, nein); } catch (e) { nein(); }
+  }; r.send();
+}
+// ---- Mitteilung (mitteilung.js im Daemon). Als Hinweis ohne Tasten: Bekommt die Seite trotzdem eine (App des LG im Bild), geht sie aus dem Weg und der Daemon gibt die Taste weiter. { offen } = Aktionen zeigen, { zu }
+var mt = null;
+function mMelde(was, i) { var x = new XMLHttpRequest(); x.open('POST', 'http://127.0.0.1:' + mt.port + '/api/menue/meldung'); x.send(JSON.stringify({ token: mt.token, was: was, i: i })); }
+function mZu(bleib) { if (!mt) return; var x = mt; mt = null; if (x.strom) x.strom.close(); $('mt').className = ''; if (!bleib && !d && !kl && !sp) weg(); }
+function mOffen(x) {
+  if (x.auf) return; x.auf = true; x.t = Date.now(); mBild(x); var b = $('mknoepfe').firstChild; if (b) b.focus();
+}
+function mBild(x) {
+  var lang = x.aktionen.join('').length, unter = x.aktionen.length > 3 || lang > 42; $('mtipp').textContent = x.auf ? '' : x.tipp; $('mvon').textContent = x.auf ? x.von : ''; $('mtext').textContent = x.auf || !x.tipp ? x.text : '';
+  $('mt').className = 'an ' + (x.design === 'ha' ? 'ha' : 'siri') + (x.auf ? ' offen' : '') + (x.auf && !unter ? ' breit' : '') + (unter ? ' unter' : '');
+}
+function mAuf(x) {
+  stromAus(); clearTimeout(uhr); d = null; $('m').classList.remove('an', 'vor'); kZu(true); sZu(true); mZu(true); faerbe(x.ton); mt = x; if (document.activeElement) document.activeElement.blur();
+  $('mtitel').textContent = x.titel; $('mhier').textContent = x.von; $('mzeichen').textContent = ''; $('mzeichen').appendChild(symbol(x.symbol)); var p = $('mknoepfe'); p.textContent = '';
+  x.aktionen.forEach(function (t, i) { var b = document.createElement('button'); b.textContent = t; b.onclick = function () { if (mt !== x || !x.auf) return; mMelde('wahl', i); mZu(); }; b.onmouseenter = function () { b.focus(); }; p.appendChild(b); });
+  if (x.offen) mOffen(x); else mBild(x);
+  x.strom = new EventSource('http://127.0.0.1:' + x.port + '/api/mitteilung/strom?token=' + x.token); x.strom.onerror = function () { if (mt === x) mZu(); };
+  x.strom.onmessage = function (e) { if (mt !== x) return; var n = JSON.parse(e.data); if (n.zu) mZu(); else if (n.offen) mOffen(x); };
+}
+function mTaste(e) {
+  var k = e.keyCode, l = [].slice.call($('mknoepfe').children), i = l.indexOf(document.activeElement);
+  if (!mt.auf) { e.preventDefault(); mMelde('taste', k); return mZu(); }
+  if (k === 461 || k === 27) { e.preventDefault(); mMelde('zu'); return mZu(); }
+  if (k >= 37 && k <= 40) { e.preventDefault(); l[Math.max(0, Math.min(l.length - 1, i + (k > 38 ? 1 : -1)))].focus(); }
+  if (k === 13 && (e.repeat || i < 0)) e.preventDefault();
+}
+// Zeiger der Magic Remote: Klick neben den Hinweis raeumt ihn weg
+document.addEventListener('mousedown', function (e) { if (mt && !mt.auf && !$('mt').contains(e.target)) mZu(); });
+document.addEventListener('visibilitychange', function () { if (mt && document.hidden && mt.sichtbar) { mMelde('zu'); mZu(); } else if (mt && !document.hidden) mt.sichtbar = true; });
+document.addEventListener('visibilitychange', function () { if (sp && document.hidden && sp.sichtbar) { sMelde(sp, 'zu'); sZu(); } else if (sp && !document.hidden) sp.sichtbar = true; });
+$('kknopf').onclick = function () { kMelde('tuer'); this.blur(); };
+document.addEventListener('visibilitychange', function () { if (kl && document.hidden && kl.sichtbar) { kMelde('zu'); kZu(); } else if (kl && !document.hidden) kl.sichtbar = true; });
+// OK allein tut nichts: Erst eine Pfeiltaste waehlt "Tuer oeffnen" aus
+function kTaste(e) {
+  var k = e.keyCode, b = $('kknopf'); if (k === 461 || k === 27) { e.preventDefault(); kMelde('zu'); return kZu(); }
+  if (k >= 37 && k <= 40) { e.preventDefault(); if (document.activeElement === b) b.blur(); else if (b.style.display !== 'none') b.focus(); } else if (k === 13 && (e.repeat || document.activeElement !== b)) e.preventDefault();
+}
+function zeige() {
+  var x = parameter() || {}; if (!x.vorab) clearTimeout(wu); if (x.mitteilung) return mAuf(x); if (!x.vorab && mt) { if (x.zu) return mZu(); mZu(true); } if (x.klingel) { sZu(true); return kAuf(x); } if (x.sprache) return sAuf(x); if (!x.vorab && sp) { if (x.zu) return sZu(); sZu(true); } if (!x.vorab && kl) { if (x.zu) return kZu(); kZu(true); } nachLogos = null; if (!x.vorab) stromAus();
+  if (x.vorab) return x.vorab.forEach(function (id) { logo(id, x.port); }); // beim Start des Daemon, ohne Fenster
+  if (x.zu) { if (d) { d = null; clearTimeout(uhr); } $('m').classList.remove('an', 'vor'); return weg(); }
+  if (!x.token || !x.punkte) return weg();
+  $('m').classList.remove('an', 'vor'); d = x; faerbe(d.ton);
+  $('name').textContent = d.name && !d.rad ? '(' + d.name + ')' : d.name || '';
+  var da = typeof d.pct === 'number'; $('akku').style.display = da ? 'block' : 'none'; $('pct').textContent = da && d.prozent ? d.pct + ' %' : '';
+  if (da) { $('voll').setAttribute('width', Math.max(4, Math.round(44 * Math.min(100, d.pct) / 100))); $('voll').setAttribute('fill', d.farbe); $('blitz').style.display = d.laedt ? 'block' : 'none'; }
+  // Gleicher Inhalt wie beim letzten Mal: die fertigen Knoepfe bleiben stehen (C5: der Neubau der Favoriten kostet rund 0,1 s)
+  var neu = JSON.stringify([d.titel, d.art, d.punkte, d.kacheln, d.fuss, d.rad, d.groesse, d.platz, d.symbole, d.aktiv]), p = $('punkte');
+  if (neu !== gebaut) { baue(); gebaut = neu; }
+  wach(); if (d.rad) horche(x);
+  wennFertig(function () {
+    if (d !== x) return; if (!x.still) return an(x);
+    // Die Taste ist noch gedrueckt: alles fertig zeichnen, aber erst auf Zuruf zeigen
+    $('m').classList.add('vor');
+    var r = new XMLHttpRequest(); r.open('GET', 'http://127.0.0.1:' + x.port + '/api/menue/warte?token=' + x.token); r.timeout = 3000;
+    r.onloadend = function () {
+      if (d !== x) return; var ja = true, neu = false; try { ja = JSON.parse(r.responseText); neu = ja.neu; ja = ja.an; } catch (e) { ja = true; }
+      if (ja) return an(x); d = null; clearTimeout(uhr); stromAus(); $('m').classList.remove('vor');
+      if (neu) spaeterWeg(); else weg(); // neu: das andere Menue kommt gleich als webOSRelaunch
+    }; r.send();
+  });
+}
+// Auswahl vom Daemon; kommt sie, bevor das Rad zu sehen ist, beginnt es dort
+function horche(x) {
+  strom = new EventSource('http://127.0.0.1:' + x.port + '/api/menue/rad?token=' + x.token);
+  strom.onmessage = function (e) { var ok = /^ok /.test(e.data), i = +e.data.replace('ok ', ''), b = i < 0 ? $('mitte') : $('punkte').children[i]; if (d !== x || !b) return; if (ok) return i < 0 ? ende('zu') : ende('wahl', i); x.i = i; wach(); if ($('m').classList.contains('an')) b.focus(); };
+}
+function steht(i) { melde('steht', i); }
+// Rad zeichnen: je Eintrag ein Feld, so breit, wie es die Anzahl zulaesst. Die 34 breite Linie rundet die Ecken, das Feld ist deshalb ringsum 17 kleiner
+function rad() {
+  var NS = 'http://www.w3.org/2000/svg', r = $('rund'), n = d.punkte.length, A = 331, I = 193, M = 262, c = document.createElementNS(NS, 'circle'), z = $('mitte'); r.textContent = ''; c.setAttribute('r', 158); r.appendChild(c);
+  z.onfocus = function () { c.setAttribute('class', 'an'); z.textContent = d ? d.mitte : ''; $('m').classList.add('zu'); }; z.onblur = function () { c.setAttribute('class', ''); $('m').classList.remove('zu'); };
+  z.onclick = c.onclick = function () { ende('zu'); }; c.onmouseenter = function () { if (!d || d.still) return; z.focus(); wach(); steht(-1); };
+  function xy(w, l) { return (Math.sin(w) * l).toFixed(2) + ' ' + (-Math.cos(w) * l).toFixed(2); }
+  return d.punkte.map(function (t, i) {
+    var h = n === 1 ? Math.PI * .9999 : Math.PI / n - Math.asin(17 / A), k = n === 1 ? h : Math.PI / n - Math.asin(17 / I), m = 2 * Math.PI * i / n, g = n === 1 ? 1 : 0, f = document.createElementNS(NS, 'path'), b = document.createElement('button');
+    f.setAttribute('d', 'M' + xy(m - h, A) + 'A' + A + ' ' + A + ' 0 ' + g + ' 1 ' + xy(m + h, A) + 'L' + xy(m + k, I) + 'A' + I + ' ' + I + ' 0 ' + g + ' 0 ' + xy(m - k, I) + 'Z'); r.appendChild(f);
+    b.style.left = 360 + Math.sin(m) * M + 'px'; b.style.top = 360 - Math.cos(m) * M + 'px'; b.setAttribute('aria-label', t); b.appendChild(symbol(d.rad[i])); if (aktiv(i)) sperre(b);
+    b.onfocus = function () { f.setAttribute('class', aktiv(i) ? 'an blass' : 'an'); $('mitte').textContent = t; if (aktiv(i)) { var s = document.createElement('small'); s.textContent = d.laeuft; $('mitte').appendChild(s); } }; b.onblur = function () { f.setAttribute('class', ''); };
+    f.onclick = function () { ende('wahl', i); }; f.onmouseenter = function () { if (!d || d.still) return; b.focus(); wach(); steht(i); };
+    return b;
+  });
+}
+// Pfeiltaste im Rad: zum Nachbarn, der in dieser Richtung liegt. So ist jeder Eintrag erreichbar
+function nachbar(i, n, k) {
+  if (i < 0) return Math.round(n * { 38: 0, 39: 1, 40: 2, 37: 3 }[k] / 4) % n; // aus der Mitte
+  var r = { 37: [-1, 0], 38: [0, 1], 39: [1, 0], 40: [0, -1] }[k]; function weit(j) { var w = 2 * Math.PI * j / n; return Math.sin(w) * r[0] + Math.cos(w) * r[1]; }
+  var a = (i + 1) % n, b = (i + n - 1) % n, z = weit(b) > weit(a) + 0.001 ? b : a; return weit(z) > weit(i) + 0.001 ? z : i;
+}
+// Beim Oeffnen gewaehlt: der erste Eintrag, der nicht schon laeuft
+function erster() { for (var i = 0; i < d.punkte.length; i++) if (!aktiv(i)) return i; return 0; }
+function an(x) {
+  x.still = false; $('m').classList.remove('vor'); $('m').classList.add('an'); (d.rad && !(x.i >= 0) ? $('mitte') : $('punkte').children[x.i || erster()]).focus();
+  requestAnimationFrame(function () { requestAnimationFrame(function () { if (d === x) melde('da'); }); });
+}
+// Shortcut ohne Rad
+function knopf(b, t, i) {
+  var n = document.createElement('span'); n.textContent = t; var n6 = d.punkte.length === 6; b.className = i > 4 ? n6 ? 'breit' : 'rund' : i ? '' : 'gross'; b.appendChild(symbol(d.symbole[i])); b.appendChild(n); if (aktiv(i)) sperre(b); if (i < 5 || n6) return;
+  b.setAttribute('aria-label', t); b.onfocus = function () { $('wort').textContent = t; }; b.onblur = function () { $('wort').textContent = ''; };
+}
+// Pfeiltaste dort: der naechste Knopf in dieser Richtung
+function neben(l, i, k) {
+  var a = l[i].getBoundingClientRect(), best = i, bs = 1e9;
+  l.forEach(function (b, j) {
+    var r = b.getBoundingClientRect(), dx = (r.left + r.right - a.left - a.right) / 2, dy = (r.top + r.bottom - a.top - a.bottom) / 2;
+    var weit = k === 37 ? -dx : k === 39 ? dx : k === 38 ? -dy : dy, quer = k % 2 ? Math.abs(dy) : Math.abs(dx); if (j === i || weit < 20 || k % 2 && quer > a.height / 2 + r.height / 2) return;
+    if (weit + quer * 2 < bs) { bs = weit + quer * 2; best = j; }
+  }); return best;
+}
+// 1 oben links bis 9 unten rechts, zeilenweise
+function platz(p) { return ['', ' pl', '', ' pr'][(p - 1) % 3 + 1] + [' po', '', ' pu'][Math.floor((p - 1) / 3)]; }
+function baue() {
+  var p = $('punkte'), fav = !!d.art, n = d.punkte.length; p.textContent = '';
+  spalten = fav ? n <= 6 ? n : Math.ceil(n / 2) : 0; p.style.gridTemplateColumns = fav ? 'repeat(' + spalten + ', 200px)' : '';
+  $('titel').textContent = d.titel || (fav ? 'Favoriten' : 'Shortcuts'); $('m').setAttribute('aria-label', $('titel').textContent);
+  if (d.rad) rad().forEach(function (b, i) { b.onclick = function () { ende('wahl', i); }; p.appendChild(b); });
+  else d.punkte.forEach(function (t, i) {
+    var b = document.createElement('button'); if (fav) { d.kacheln[i].aktiv = aktiv(i); kachel(b, t, d.kacheln[i]); } else knopf(b, t, i); b.onclick = function () { ende('wahl', i); };
+    b.onmouseenter = function () { b.focus(); wach(); }; p.appendChild(b);
+  });
+  fusszeile(fav && d.fuss || [], n); if (!fav && !d.rad && n > 6) $('fuss').className = 'an';
+  $('m').className = fav ? 'fav glas' : d.rad ? 'rad glas g' + (d.groesse || 2) + platz(d.platz || 5) : n > 6 ? n === 7 ? 'kz drei zwei' : 'kz drei' : 'kz';
+}
+document.addEventListener('keydown', function (e) {
+  if (kl) return kTaste(e); if (mt) return mTaste(e); if (sp) { e.preventDefault(); if (sp.art !== 'hoert') { sMelde(sp, 'zu'); sZu(); } return; } // jede Taste schliesst die Antwort
+  if (!d) return; if (d.still) return e.preventDefault(); wach();
+  var kn = [].slice.call($('punkte').children), f = [].slice.call($('kurz').children), unten = f.indexOf(document.activeElement) >= 0, l = unten ? f : kn, i = l.indexOf(document.activeElement), k = e.keyCode;
+  if (k === 461 || k === 27) { e.preventDefault(); return ende('zu'); }
+  if (d.rad) { if (k >= 37 && k <= 40) { e.preventDefault(); i = nachbar(i, l.length, k); l[i].focus(); steht(i); } }
+  else if (d.symbole) { if (k >= 37 && k <= 40) { e.preventDefault(); l[i < 0 ? 0 : neben(l, i, k)].focus(); } }
+  else if (k === 37 || k === 39) { e.preventDefault(); l[Math.max(0, Math.min(l.length - 1, i < 0 ? 0 : i + (k === 39 ? 1 : -1)))].focus(); }
+  if (unten) { if (k === 38) { e.preventDefault(); naechster(f[i], kn.slice(kn.length > spalten ? spalten : 0)).focus(); } if (k === 40) e.preventDefault(); }
+  else if (spalten && k === 40 && f.length && (i >= spalten || kn.length <= spalten)) { e.preventDefault(); naechster(kn[Math.max(0, i)], f).focus(); }
+  else if (spalten && (k === 38 || k === 40)) { e.preventDefault(); i = Math.max(0, i); if (k === 38 && i >= spalten) l[i - spalten].focus(); if (k === 40 && i < spalten && l.length > spalten) l[Math.min(l.length - 1, i + spalten)].focus(); }
+  if (k === 13 && e.repeat) e.preventDefault(); // gehaltene Taste waehlt nicht mehrfach
+});
+document.addEventListener('webOSRelaunch', zeige);
+zeige();
+</script>
+</body>
+</html>

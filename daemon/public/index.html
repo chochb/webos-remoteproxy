@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<title>RemoteProxy</title>
+<style>
+  /* Nach Vorbild tvOS: weicher Farbverlauf, jede Zeile eine Kapsel, die gewaehlte weiss mit Schatten, gleich gross */
+  :root { --fg:#fff; --dim:rgba(255,255,255,.64); --glas:rgba(255,255,255,.12); --rand:rgba(255,255,255,.16); --ok:#5fe07f; --warn:#ffc04d; }
+  * { box-sizing:border-box; }
+  html { background:#1a2430; } body::before { content:""; position:fixed; left:0; top:0; right:0; bottom:0; z-index:-1; background:radial-gradient(47vw 65vh at 24% 88%, rgba(196,120,72,.55), transparent 100%), radial-gradient(52vw 74vh at 82% 18%, rgba(58,112,150,.6), transparent 100%), radial-gradient(47vw 65vh at 60% 100%, rgba(98,62,120,.5), transparent 100%), #1a2430; }
+  body { margin:0; color:var(--fg); font:17px/1.3 -apple-system, "LG Smart UI", "Segoe UI", Roboto, sans-serif; }
+  body.tv { font-size:28px; }
+  header, main { max-width:64em; margin:0 auto; padding:0 1em; }
+  header { padding-top:1.1em; text-align:center; }
+  h1 { margin:0; font-size:1.7em; line-height:1.17; font-weight:600; color:rgba(255,255,255,.75); }
+  #state { color:var(--dim); font-size:.86em; min-height:1.3em; } #state.warn { color:var(--warn); }
+  h2 { margin:1.1em 1.1em .45em; font-size:.82em; line-height:1.2; font-weight:600; text-transform:uppercase; letter-spacing:.02em; color:rgba(255,255,255,.6); }
+  .hint { margin:0 1em .7em; color:var(--dim); font-size:.86em; }
+  main { padding-top:.7em; padding-bottom:1.6em; } h2:first-child { margin-top:0; }
+  button { font:inherit; color:inherit; text-align:left; border:0; cursor:pointer; }
+  button, .rows div { display:flex; width:100%; justify-content:space-between; align-items:center; min-height:2.2em; margin:0 0 .32em; padding:.3em 1em; border-radius:1.1em; background:var(--glas); }
+  .rows div { background:rgba(255,255,255,.06); }
+  button > span:first-child { font-weight:600; min-width:0; }
+  .v { color:var(--dim); margin-left:1em; text-align:right; } .v.low { color:var(--warn); }
+  .weiter .v { margin-left:auto; } .weiter::after { content:""; flex:none; width:.42em; height:.42em; margin-left:.6em; border:solid rgba(255,255,255,.5); border-width:.11em .11em 0 0; transform:rotate(45deg); }
+  button:hover { background:rgba(255,255,255,.18); }
+  button:focus { outline:none; position:relative; z-index:1; background:#fff; color:#000; box-shadow:0 .5em 1.15em rgba(0,0,0,.45); }
+  button:focus .v, button:focus small { color:rgba(0,0,0,.62); } button:focus .v.low { color:#8a4b00; } .weiter:focus::after { border-color:rgba(0,0,0,.5); }
+  .rows + .rows, .rows + .hint { margin-top:1em; }
+  .rows small { display:block; color:var(--dim); font-size:.75em; font-weight:400; } .rows button:focus small { color:rgba(0,0,0,.62); } button .matt { opacity:.5; }
+  .sym { width:1.4em; height:1.4em; vertical-align:-.35em; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; } #list .sym { margin-right:.8em; }
+  .mit > * > span:first-child { position:relative; padding-left:2.1em; } .mit > * > span:first-child > .sym { position:absolute; left:0; top:50%; margin-top:-.7em; } .v .sym { margin-right:.45em; }
+  /* Unterseite: links Symbol und Erklaerung, rechts die Zeilen */
+  .paar { display:grid; grid-template-columns:19em minmax(0, 1fr); grid-column-gap:3em; align-items:start; }
+  .links { position:-webkit-sticky; position:sticky; top:1.5em; text-align:center; } .links .hint { margin:0; font-size:.92em; }
+  .gross { display:flex; align-items:center; justify-content:center; width:13em; height:13em; margin:1.2em auto 1.3em; border-radius:3.1em; background:linear-gradient(rgba(255,255,255,.24), rgba(255,255,255,.12)); box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.18), inset 0 3px 2px rgba(255,255,255,.25); }
+  .gross .sym { width:6.4em; height:6.4em; stroke-width:1.3; } .gross svg:not(.sym) { height:10em; }
+  /* Tour: vier dunkle Flaechen um den hellen Bereich, ein Kasten mit Text */
+  #tour { display:none; position:fixed; left:0; top:0; right:0; bottom:0; z-index:4; } #tour.on { display:block; } #tour > i { position:absolute; background:rgba(8,12,18,.78); } #tour > b { position:absolute; border:.14em solid #fff; border-radius:.5em; }
+  #tour-box { position:absolute; width:27em; max-width:94vw; padding:1em 1.4em 1.1em; border-radius:1.6em; background:linear-gradient(155deg, #565c6b, #2b2f3b); box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.2); } #tour-box h3 { margin:0; font-size:1.25em; line-height:1.2; } #tour-box p { margin:.45em 0 .9em; color:rgba(255,255,255,.85); }
+  #tour-box div { display:flex; align-items:center; justify-content:space-between; } #tour-nr { color:var(--dim); font-size:.86em; } #tour-weiter { width:auto; margin:0; padding:.35em 1.6em; font-weight:600; }
+  /* Auswahl */
+  #over { position:fixed; top:0; right:0; bottom:0; left:0; z-index:5; background:rgba(0,0,0,.5); display:none; align-items:center; justify-content:center; }
+  #over.on { display:flex; }
+  #box { background:linear-gradient(155deg, #565c6b, #2b2f3b); border-radius:2em; box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.2), inset 1.5px 2.5px 1px rgba(255,255,255,.3), 0 .7em 2em rgba(0,0,0,.45); width:27em; max-width:94vw; max-height:88vh; display:flex; flex-direction:column; overflow:hidden; }
+  #box h3 { margin:0; padding:1em 1.4em .5em; font-size:1.2em; line-height:1.2; font-weight:600; text-align:center; }
+  #list { overflow:auto; padding:.5em 1.1em 1em; }
+  #list p { margin:0; padding:.2em .6em .9em; } #list p.warn { color:var(--warn); } #list .pin { font-size:2.6em; letter-spacing:.15em; text-align:center; font-weight:600; }
+  #list input { font:inherit; font-size:1.6em; width:100%; margin-bottom:.5em; padding:.35em .8em; border:0; border-radius:1em; background:rgba(0,0,0,.3); color:var(--fg); letter-spacing:.15em; }
+  #list input.name { font-size:1.2em; letter-spacing:normal; }
+  #list input:focus { outline:none; box-shadow:0 0 0 3px #fff; }
+  #list .g { padding:.7em 1.2em .4em; color:rgba(255,255,255,.6); font-size:.82em; font-weight:600; text-transform:uppercase; letter-spacing:.02em; }
+  /* Bezeichnungen immer einzeilig, passt() verkleinert zu lange */
+  .kachel > span, .geste b, .geste small, .taste span, .taste small { white-space:nowrap; } .kachel > span, .geste b, .geste small { text-overflow:ellipsis; overflow:hidden; }
+  .geste { flex-wrap:wrap; align-content:center; } .geste .was { flex:1; } .geste .fuss { flex:1 0 100%; box-sizing:border-box; padding:.25em .2em 0; font-weight:400; }
+  /* Schalter fuer An und Aus */
+  .schalter { flex:none; position:relative; width:2.75em; height:1.6em; margin-left:1em; border-radius:.8em; background:rgba(255,255,255,.24); } .schalter::after { content:""; position:absolute; left:.12em; top:.12em; width:1.36em; height:1.36em; border-radius:50%; background:#fff; box-shadow:0 .1em .3em rgba(0,0,0,.35); }
+  .schalter.an { background:#34c759; } .schalter.an::after { left:1.27em; } button:focus .schalter:not(.an) { background:rgba(0,0,0,.24); }
+  /* Startseite: Kacheln mit Icon, Name und Stand */
+  .kacheln.haupt { grid-template-columns:repeat(5, minmax(0, 1fr)); margin:0; } .haupt .kachel { padding:.5em 0; } .haupt .kachel > span { max-height:3.75em; font-weight:600; color:#fff; } .haupt .kachel > .w { max-height:2.5em; margin-top:.15em; font-size:.85em; font-weight:400; color:var(--dim); } .haupt .kachel:focus > .w { font-weight:400; color:#fff; } .haupt .kachel > .w.low, .haupt .kachel:focus > .w.low { color:var(--warn); }
+  /* Eine Taste je Zeile, daneben ihre Gesten als Karten */
+  .reihe { display:flex; align-items:stretch; margin:0 0 .5em; } .taste { flex:none; width:8.6em; display:flex; align-items:center; padding:0 .3em 0 .7em; font-weight:600; } .taste .sym { flex:none; margin-right:.7em; } .taste span { min-width:0; overflow-wrap:break-word; } .taste small { display:block; color:var(--dim); font-size:.75em; font-weight:400; } .rows + .zwei, .rows + .kacheln { margin-top:.7em; } .kacheln + .rows, .reihe + .rows, .reihe + h2 { margin-top:1em; }
+  .gesten { flex:1; min-width:0; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); grid-column-gap:.5em; } .zwei .gesten { grid-template-columns:repeat(2, minmax(0, 1fr)); } .zwei .taste { width:13em; }
+  .geste { margin:0; min-height:3.6em; padding:.45em .45em .45em .55em; border-radius:1.2em; justify-content:flex-start; } .geste.g2 { grid-column:2; } .geste.g3 { grid-column:3; }
+  .geste .feld { flex:none; display:flex; align-items:center; justify-content:center; width:2.4em; height:2.4em; margin-right:.55em; border-radius:.75em; background:#4a505e; color:#fff; overflow:hidden; } .geste .feld i { font-style:normal; font-weight:600; font-size:1.2em; } .geste .feld img { width:70%; height:70%; } .geste .feld.voll img { width:100%; height:100%; } .geste .feld .sym { width:1.5em; height:1.5em; }
+  .geste .feld.leer { background:none; box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.28); } .geste:focus .feld.leer { box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.3); }
+  .geste .was { min-width:0; font-weight:400; } .geste small { display:block; color:var(--dim); font-size:.72em; line-height:1.25; } .geste b { display:block; font-weight:600; font-size:.9em; line-height:1.2; overflow-wrap:break-word; } .geste .ohne { font-weight:400; color:var(--dim); } .geste:focus .ohne { color:rgba(0,0,0,.62); } .geste .low { color:var(--warn); } .geste:focus .low { color:#8a4b00; }
+  /* Auswahl als Kacheln */
+  #box.breit { width:44em; } #list .kacheln { margin:0 0 .4em; grid-template-columns:repeat(auto-fill, minmax(7.6em, 1fr)); } #list .kachel { padding:.6em .3em; } #list .kachel > span:last-child { max-height:3.75em; }
+  .sym.voll { fill:currentColor; stroke:none; } .kachel .q .sym.voll, #list .kachel .q .sym.voll { width:3.1em; height:3.1em; }
+  .kachel .q .sym, #list .kachel .q .sym { width:2.4em; height:2.4em; margin:0; stroke-width:1.6; vertical-align:middle; } .kachel.matt { opacity:.5; }
+  /* Remotes */
+  #cards { display:flex; margin:0 -.5em; }
+  #cards button { flex:1; min-width:0; justify-content:flex-start; margin:0 .5em; padding:.45em 1.4em; border-radius:1.55em; box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.14), inset 0 2px 1px rgba(255,255,255,.2); }
+  #cards button.on { box-shadow:inset 0 0 0 2px rgba(95,224,127,.6); } #cards button:focus { box-shadow:0 .5em 1.15em rgba(0,0,0,.45); }
+  #cards svg { height:4.1em; width:1.45em; flex:none; margin-right:1.1em; } #cards div { min-width:0; }
+  #cards svg.bat { width:1.9em; height:.92em; margin:0 .5em 0 0; vertical-align:-.1em; }
+  #cards b { display:block; font-weight:600; font-size:1.15em; line-height:1.2; overflow-wrap:break-word; } #cards span { display:block; font-size:.82em; color:var(--dim); font-weight:400; margin-top:.1em; }
+  #cards .akt { color:var(--ok); } #cards .low { color:var(--warn); } #cards button:focus span { color:rgba(0,0,0,.65); }
+  .two { display:flex; margin:1em -1em 0; } .two section { flex:1; min-width:0; margin:0 1em; }
+  /* Kacheln: Nur das Logo wird groesser */
+  #list .kacheln.platz { grid-template-columns:repeat(3, 1fr); }
+  .kacheln { display:grid; grid-template-columns:repeat(auto-fill, minmax(6.6em, 1fr)); margin:0 -.3em; align-items:start; }
+  .kachel, div.kachel, .kachel:hover, .kachel:focus { display:block; width:auto; margin:0; padding:.5em .3em; text-align:center; font-size:.85em; line-height:1.25; background:none; color:inherit; box-shadow:none; transform:none; }
+  .kachel > span, .kachel > span:first-child { display:block; overflow:hidden; max-height:2.5em; overflow-wrap:break-word; margin-top:.6em; font-weight:400; color:rgba(255,255,255,.8); } .kachel:focus > span { color:#fff; font-weight:600; }
+  .kachel .q { position:relative; width:5em; height:5em; margin:0 auto; border-radius:1.15em; background:#4a505e; color:#fff; font-weight:600; } .kachel:focus .q { transform:scale(1.12); box-shadow:0 0 0 .15em #fff, 0 .7em 1.3em rgba(0,0,0,.5); }
+  .kachel.gewaehlt .q { background:#fff; color:#000; } .kachel.gewaehlt > span:last-child { font-weight:600; color:#fff; }
+  .kachel .q b { display:block; overflow:hidden; border-radius:1.15em; width:5em; height:5em; font-size:1em; line-height:5em; position:relative; } .kachel .q i { font-style:normal; font-size:2em; }
+  .kachel .q img { position:absolute; left:15%; top:15%; width:70%; height:70%; } .kachel .q.voll img { left:0; top:0; width:100%; height:100%; }
+  .marke { display:inline-block; width:1.4em; height:1.4em; border-radius:22%; vertical-align:-.35em; object-fit:cover; background:#4a505e; } .v .marke { margin-right:.45em; } .gross .marke { width:6.4em; height:6.4em; } .mit > * > span:first-child > .marke { position:absolute; left:0; top:50%; margin-top:-.7em; }
+  .kachel .n { position:absolute; right:-.45em; top:-.45em; min-width:1.7em; height:1.7em; line-height:1.7em; border-radius:.85em; background:var(--ok); color:#000; margin:0; }
+  .hk, .stufen { background:var(--glas); border-radius:1.55em; box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.14); }
+  .hk { display:flex; align-items:center; padding:1.2em; }
+  .hkcode { flex:none; width:12em; margin-right:1.5em; text-align:center; } .hkcode b { display:block; margin-top:.5em; font-size:1.5em; letter-spacing:.06em; white-space:nowrap; } .hkcode span { color:var(--dim); font-size:.85em; }
+  .qr { background:#fff; border-radius:1em; overflow:hidden; line-height:0; } .qr svg { width:100%; height:auto; fill:#000; }
+  .hk h2 { margin:0 0 .5em; } .hk p { margin:0; } .stufen + .hk { margin-top:1em; } .hk ol { margin:0; padding-left:1.4em; } .hk li { margin:.55em 0; padding-left:.3em; } .hk + .rows, .stufen + .rows { margin-top:1em; }
+  .stufen { padding:.5em 1.2em; } .stufen > div { display:flex; padding:.5em 0; } .stufen i { flex:none; width:1.8em; height:1.8em; line-height:1.7em; margin-right:.8em; border:1px solid var(--dim); border-radius:50%; text-align:center; font-style:normal; color:var(--dim); }
+  .stufen div div { padding-top:.2em; } .stufen small { display:block; color:var(--dim); font-size:.85em; } .stufen .fertig i { background:var(--ok); border-color:var(--ok); color:#000; }
+  @media (max-width:1000px) { .paar { display:block; } .links { position:static; margin-bottom:1em; } .gross { font-size:.5em; margin:.4em auto 1em; } }
+  @media (max-width:700px) { .geste { flex-wrap:nowrap; } .geste .was { flex:none; } .geste .fuss { flex:none; width:100%; white-space:normal; padding:0; } .kacheln.haupt { grid-template-columns:repeat(3, minmax(0, 1fr)); } .reihe, .zwei .reihe { display:block; margin-bottom:1em; } .taste, .zwei .taste { width:auto; padding:0 1em .4em; } .geste { flex-direction:column; justify-content:flex-start; text-align:center; padding:.7em .4em; -webkit-hyphens:auto; hyphens:auto; } .geste .feld { margin:0 0 .4em; } .geste > .was { width:100%; } #list .kacheln { grid-template-columns:repeat(3, 1fr); } #list .kachel { font-size:.75em; -webkit-hyphens:auto; hyphens:auto; } .hk { display:block; } .hkcode { margin:0 auto 1.2em; } #cards, .two { display:block; } #cards button { width:calc(100% - 1em); margin-bottom:.6em; } .two section + section { margin-top:1.4em; } }
+</style>
+</head>
+<body>
+<header><h1 id="kopf">RemoteProxy</h1><div id="state">&#8230;</div></header>
+<main id="main"></main>
+<div id="over" role="dialog" aria-modal="true" aria-labelledby="title"><div id="box"><h3 id="title"></h3><div id="list"></div></div></div>
+<div id="tour"><i></i><i></i><i></i><i></i><b></b><div id="tour-box" role="dialog" aria-labelledby="tour-titel"><h3 id="tour-titel"></h3><p id="tour-text"></p><div><span id="tour-nr"></span><button id="tour-weiter"></button></div></div></div>
+<script src="/i18n.js"></script>
+<script src="/klingel.js"></script>
+<script>
+T.seite();
+// App waehrend der Einrichtung neu gestartet (der LG war kurz auf dem Apple TV): dorthin zurueck
+function kopplung() { // laeuft gerade eine Kopplung, dort weitermachen
+  var x = new XMLHttpRequest(); x.open('GET', '/api/setup');
+  x.onload = function () { try { var s = JSON.parse(x.responseText); if (s.laeuft && /^(start|suche|gefunden|lauter)$/.test(s.phase)) location.replace('/onboarding.html#koppeln'); } catch (e) {} }; x.send();
+}
+if (/web0s/i.test(navigator.userAgent)) { kopplung(); document.addEventListener('visibilitychange', function () { if (!document.hidden) kopplung(); }); }
+try { if (Date.now() - localStorage.getItem('einrichtung') < 300000) location.replace('/onboarding.html#atv'); } catch (e) {}
+// ES5 und einfaches CSS: laeuft auch im Browser des TV (Chromium 68). Bedienung: hoch/runter, OK, Zurueck.
+(function () {
+  var isTV = /Web0S|webOS/i.test(navigator.userAgent); if (isTV) document.body.className = 'tv';
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  var D = null, access = 'pin', ich = null, version = null, back = null, flash = '', flashT = null, link = null, online = false;
+  var SPEED = [T('Sehr ruhig'), T('Ruhig'), T('Normal'), T('Schnell'), T('Sehr schnell')];
+  var KEYS = [['TV.short', T('TV kurz')], ['TV.double', T('TV doppelt')], ['TV.long', T('TV lang')], ['Back.long', T('Zur\u00fcck lang')], ['Siri.short', T('Siri kurz')], ['Siri.double', T('Siri doppelt')],
+              ['PlayPause.short', T('Play/Pause kurz')], ['PlayPause.double', T('Play/Pause doppelt')], ['PlayPause.long', T('Play/Pause lang')], ['Mute.short', T('Stumm kurz')], ['Mute.double', T('Stumm doppelt')], ['Mute.long', T('Stumm lang')]];
+  // Name je Taste, die Gesten stehen in festen Spalten
+  var NAME = { TV: 'TV', Back: T('Zur\u00fcck'), Siri: 'Siri', PlayPause: T('Play/Pause'), Mute: T('Stumm'), Select: 'OK' }, SPALTE = { short: [1, T('Kurz')], double: [2, T('Doppelt')], long: [3, T('Lang')] };
+  // Touchpad antippen: Felder und Gesten, zusammen TippenLinks.short usw.
+  var FELD = [['Links', T('Links')], ['Oben', T('Oben')], ['Rechts', T('Rechts')], ['Unten', T('Unten')], ['Mitte', T('Mitte')]], GESTE = [['short', T('Antippen')], ['double', T('Doppelt antippen')], ['long', T('Halten')]];
+  var TIPPEN = FELD.reduce(function (l, f) { return l.concat(GESTE.map(function (g) { return ['Tippen' + f[0] + '.' + g[0], f[1] + ': ' + g[1]]; })); }, []);
+
+  // Was die Taste am Apple TV selbst tut: Dort ist sie nicht belegbar, die eigene Belegung gilt nur am LG
+  var DORT = { 'TV.short': T('Home oder TV-App'), 'TV.double': T('App-Umschalter'), 'TV.long': T('Kontrollzentrum'), 'Back.long': T('Startbildschirm'), 'PlayPause.short': T('Play/Pause') };
+  var OHNE = { 'PlayPause.double': 1, 'PlayPause.long': 1 }; // ohne Belegung gehen sie an den Apple TV
+
+  function copy() { return JSON.parse(JSON.stringify(D.settings)); }
+  function label(id) { var c = D.catalog.filter(function (x) { return x.id === id; })[0]; return c ? c.label : T('{0} (nicht gefunden)', id.slice(4)); }
+  var btWeg = 0; setInterval(state, 5000);
+  function state() {
+    // Beim Koppeln startet Bluetooth neu: erst nach 45 s warnen
+    var weg = !link || !link.socket; if (!weg) btWeg = 0; else if (!btWeg) btWeg = Date.now(); var tot = weg && Date.now() - btWeg > 45000;
+    var t = !online ? T('Keine Verbindung zum Fernseher, neuer Versuch l\u00e4uft') : flash || (tot ? T('Bluetooth antwortet nicht. Schalte den LG am Stecker aus und wieder ein.') : weg ? T('Bluetooth startet kurz neu \u2026') : link.connected ? T('Remote verbunden') : D && D.akku && D.akku.length && D.akku.every(function (x) { return x.gesperrt; }) ? T('Alle Siri Remotes sind gesperrt') : T('Remote schl\u00e4ft, eine Taste weckt sie'));
+    $('state').textContent = t; $('state').className = !online || (!flash && tot) ? 'warn' : '';
+  }
+  function say(t) { flash = t; state(); clearTimeout(flashT); flashT = setTimeout(function () { flash = ''; state(); }, 4000); }
+
+  function post(url, o) {
+    return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.error); e.pin = j.pin; throw e; } return j; }); });
+  }
+  function andereSprache() { if (D.sprache.code === SPRACHE.code) return false; location.reload(); return true; } // die Texte kommen fertig mit /i18n.js
+  function save(s) {
+    if (access === 'pin') return askPin(function () { save(s); });
+    post('/api/settings', s).then(function (j) { D = j; if (andereSprache()) return; render(); say(T('Gespeichert, gilt sofort')); })
+      .catch(function (e) { if (!e.pin) throw e; access = 'pin'; askPin(function () { save(s); }); })
+      .catch(function (e) { say(T('Nicht gespeichert: {0}', e.message)); });
+  }
+
+  // ---- Zugang
+  function overlay(title) {
+    $('box').className = '';
+    back = document.activeElement && document.activeElement.id; $('title').textContent = title; $('list').innerHTML = '';
+    if (!isOpen()) history.pushState({ liste: 1 }, ''); $('over').className = 'on';
+  }
+  function button(text, fn) { var b = el('button'); b.appendChild(el('span', '', text)); b.onclick = fn; $('list').appendChild(b); return b; }
+  // Freigabe entfernt oder abgelaufen: Statt der Seite kommt dann zugang.html
+  function askPin() { location.reload(); }
+  function showPin() {
+    post('/api/pin', {}).then(function (j) {
+      overlay(T('Browser freigeben')); var l = $('list'); l.appendChild(el('p', 'pin', j.pin));
+      l.appendChild(el('p', '', T('Die Seite im Browser \u00f6ffnen, \u201eStattdessen PIN verwenden\u201c w\u00e4hlen und diese PIN eintragen. Sie gilt 5 Minuten und f\u00fcr einen Browser.'))); button(T('Fertig'), close).focus();
+    }).catch(function (e) { say(e.message); });
+  }
+
+  // ---- Apple TV koppeln: Suche, Auswahl, PIN vom Bild des Apple TV
+  var atvOn = false;
+  function atvPost(w, o) { return post('/api/atv/' + w, o || {}).catch(function (e) { if (e.pin) { atvOn = false; access = 'pin'; askPin(atvSuchen); } else { var p = atvOn && $('list').querySelector('p'); if (p) p.textContent = e.message + '.'; else say(e.message); } }); }
+  function atvSuchen() {
+    if (access === 'pin') return askPin(atvSuchen);
+    overlay(T('Apple TV koppeln')); atvOn = true; atvText(T('Suche Apple TV im Netz \u2026')); button(T('Abbrechen'), atvEnde).focus(); atvPost('suchen');
+  }
+  function atvLoesen() {
+    if (access === 'pin') return askPin(atvLoesen);
+    // Erst den Verlaufseintrag der Auswahl abwarten
+    setTimeout(function () { var n = D.atvGekoppelt; post('/api/atv/loesen', {}).then(function () { D.atvGekoppelt = null; render(); overlay(T('Verbindung gel\u00f6st')); atvText(T('Der LG hat die Zugangsdaten f\u00fcr {0} gel\u00f6scht und steuert ihn wieder per HDMI-CEC. Am Apple TV bleibt der Eintrag \u201eRemoteProxy\u201c. Entfernen: Einstellungen > Fernbedienungen und Ger\u00e4te > Remote-App und -Ger\u00e4te.', n)); button(T('Fertig'), close).focus(); }).catch(function (e) { if (e.pin) { access = 'pin'; return askPin(atvLoesen); } say(T('Nicht gel\u00f6st: {0}', e.message)); }); }, 200);
+  }
+  function atvEnde() { close(); }
+  function atvText(t) { $('list').innerHTML = ''; $('list').appendChild(el('p', '', t)); }
+  // Die App war im Hintergrund, solange der Apple TV im Bild war
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && atvOn) fetch('/api/settings', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { atvZeigen(j.atv); }).catch(function () {}); });
+  function atvZeigen(a) {
+    if (!atvOn || !isOpen()) return;
+    if (a.phase === 'bereit' && a.geraete.length) {
+      atvText(T('Welches Ger\u00e4t? Es zeigt danach eine PIN auf seinem Bild.') + ' ' + (D.settings.atvPort ? T('Der Fernseher schaltet dorthin um und zeigt Kn\u00f6pfe zum \u00dcbernehmen oder Eintragen.') : T('W\u00e4hle vorher den Anschluss des Apple TV, dann liest der Fernseher die PIN selbst.')));
+      a.geraete.forEach(function (g) { button(g.name, function () { atvPost('koppeln', { name: g.name }); }); }); $('list').querySelector('button').focus();
+    } else if (a.phase === 'verbinde' || a.phase === 'pruefe') atvText(a.phase === 'pruefe' ? T('PIN wird gepr\u00fcft \u2026') : T('Verbinde mit {0} \u2026', a.name));
+    else if (a.phase === 'pin') {
+      atvText(a.text ? T('{0}. {1} bricht nach etwa 30 Sekunden ab.', a.text, a.name) : T('Die PIN wird vom Bild gelesen. Du kannst sie auch selbst eintippen.')); var i = el('input'); i.type = 'text'; i.maxLength = 8; i.setAttribute('inputmode', 'numeric'); i.setAttribute('aria-label', 'PIN'); i.autocomplete = 'off'; $('list').appendChild(i);
+      var go = function () { atvPost('pin', { pin: i.value }); }; i.onkeydown = function (e) { if (e.keyCode === 13) go(); }; button(T('Koppeln'), go); i.focus();
+    } else if (a.phase === 'ok') { atvText(T('{0} ist gekoppelt.', a.name)); button(T('Fertig'), atvEnde).focus(); }
+    else if (a.phase === 'fehler') { atvText(T('Nicht gekoppelt: {0}', a.text)); button(T('Nochmal versuchen'), atvSuchen).focus(); button(T('Schlie\u00dfen'), atvEnde); }
+  }
+
+  // ---- Home Assistant: Der LG ist 5 Minuten offen, meldet sich im Netz und wartet, bis er dort hinzugefuegt ist
+  var haOn = false, haWar = false;
+  function haFehler(e, nochmal) { if (e.pin) { haOn = false; access = 'pin'; return askPin(nochmal); } say(e.message); }
+  function haVerbinden() {
+    if (access === 'pin') return askPin(haVerbinden);
+    post('/api/ha/verbinden', {}).then(function (h) { D.ha = h; haWar = h.ha && h.schluessel; overlay(T('Mit Home Assistant verbinden')); haOn = true; haZeigen(h); }).catch(function (e) { haFehler(e, haVerbinden); });
+  }
+  function haZeigen(h) {
+    if (!haOn || !isOpen()) return; var l = $('list');
+    if (h.verbunden) { haOn = false; atvText(T('Verbunden. Halte die Siri-Taste, sprich und lass los.')); button(T('Fertig'), close).focus(); return; }
+    if (!h.offen && h.ha && !haWar) { atvText(T('Home Assistant ist da, die Verbindung wird verschl\u00fcsselt \u2026')); button(T('Schlie\u00dfen'), close).focus(); return; }
+    if (!h.offen) { haOn = false; atvText(T('Home Assistant hat sich nicht gemeldet.')); button(T('Nochmal versuchen'), haVerbinden).focus(); button(T('Schlie\u00dfen'), close); return; }
+    atvText(haWar ? T('Der Fernseher wartet 5 Minuten auf dein Home Assistant. Es verbindet sich von selbst, das kann eine Minute dauern.') : T('\u00d6ffne in Home Assistant \u201eEinstellungen\u201c und dann \u201eGer\u00e4te & Dienste\u201c. Dort steht der Fernseher unter \u201eEntdeckt\u201c als \u201eSiri Remote\u201c. W\u00e4hle \u201eHinzuf\u00fcgen\u201c. Du hast 5 Minuten Zeit.'));
+    l.appendChild(el('p', '', haWar ? T('Hast du den Eintrag dort gel\u00f6scht, brich ab, l\u00f6se die Verbindung hier und verbinde neu.') : h.ip ? T('Steht er nicht da? F\u00fcge die Integration \u201eESPHome\u201c hinzu, Host {0}, Port {1}.', h.ip, h.port) : T('Steht er nicht da? F\u00fcge die Integration \u201eESPHome\u201c hinzu.'))); button(T('Abbrechen'), close).focus();
+  }
+  function haLoesen() {
+    if (access === 'pin') return askPin(haLoesen);
+    setTimeout(function () { post('/api/ha/loesen', {}).then(function (h) { D.ha = h; render(); overlay(T('Verbindung gel\u00f6st')); atvText(T('Sprache ist aus. L\u00f6sche in Home Assistant noch das Ger\u00e4t \u201eSiri Remote\u201c unter ESPHome.')); button(T('Fertig'), close).focus(); }).catch(function (e) { haFehler(e, haLoesen); }); }, 200);
+  }
+
+  // ---- Siri am Apple TV: eigene Seite. Beim Einrichten ist der LG 10 Minuten offen und wartet, bis er in Apple Home hinzugefuegt ist
+  var siriBis = 0, siriWill = false;
+  function siriPost(was) {
+    if (access === 'pin') return askPin();
+    post('/api/siri/' + was, {}).then(function (h) { siriNeu(h); render(); }).catch(function (e) { if (e.pin) return askPin(); say(e.message); });
+  }
+  function siriNeu(h) { D.siri = h; siriBis = h.fenster ? Date.now() + h.fenster.rest * 1000 : 0; if (h.gekoppelt) siriWill = false; }
+  function siriVerbinden() { siriWill = true; folge = 'siri-ab'; siriPost('verbinden'); }
+  // Seite verlassen heisst abbrechen
+  function siriWeg() { if (!siriWill) return; siriWill = false; post('/api/siri/abbrechen', {}).then(siriNeu).catch(function () {}); }
+  function siriUhr() { var e = $('siri-rest'), r = Math.max(0, Math.round((siriBis - Date.now()) / 1000)); if (e) e.textContent = T('Noch {0} Minuten', uhr(r)); }
+  setInterval(siriUhr, 1000);
+  function siriStand() { var h = D.siri || {}; return h.bereit ? T('Verbunden') : h.gekoppelt ? T('Wartet auf den Apple TV') : T('Nicht verbunden'); }
+  function siriSeite(m) {
+    var s = D.settings, h = D.siri || {}, f = h.fenster, r, w, a, l;
+    m.appendChild(el('p', 'hint', T('Siri-Taste halten, sprechen, loslassen. Der LG gibt den Ton direkt an den Apple TV weiter, dort antwortet das echte Siri. Daf\u00fcr meldet er sich in Apple Home als Fernbedienung an. Ohne diese Verbindung gibt es am Apple TV weder Siri noch Apples Diktat in Textfeldern.')));
+    // QR-Code und Ziffern stehen immer da, daneben, was man gerade damit tun kann
+    function code() {
+      var c = h.anzeige; if (!c) return; w = el('div', 'hk'); m.appendChild(w); a = el('div', 'hkcode'); w.appendChild(a);
+      l = el('div', 'qr'); l.innerHTML = '<svg viewBox="-4 -4 ' + (c.qr.n + 8) + ' ' + (c.qr.n + 8) + '" role="img" shape-rendering="crispEdges"><path d="' + c.qr.pfad + '"/></svg>'; l.firstChild.setAttribute('aria-label', T('QR-Code f\u00fcr Apple Home')); a.appendChild(l);
+      a.appendChild(el('b', '', c.code)); l = el('div'); w.appendChild(l);
+      if (!f) { l.appendChild(el('h2', '', T('QR-Code f\u00fcr Apple Home'))); l.appendChild(el('p', '', h.gekoppelt ? T('Der Code geh\u00f6rt fest zu diesem Fernseher. Solange er gekoppelt ist, nimmt er keine weitere Kopplung an. Andere Personen l\u00e4dst du in der App \u201eHome\u201c ein. Zum neuen Koppeln l\u00f6st du zuerst hier die Verbindung.') : T('W\u00e4hle zuerst \u201eEinrichten\u201c, dann nimmt der Fernseher den Code 10 Minuten lang an.'))); return; }
+      l.appendChild(el('h2', '', T('Mit dem iPhone oder iPad'))); l = l.appendChild(el('ol'));
+      [T('Den Apple TV einschalten.'), T('In der App \u201eHome\u201c auf + und \u201eGer\u00e4t hinzuf\u00fcgen\u201c tippen.'), T('Den QR-Code scannen. Geht das nicht: \u201eWeitere Optionen\u201c, dann \u201e{0}\u201c w\u00e4hlen und die Ziffern eingeben.', c.name),
+        T('Apple meldet, dass das Ger\u00e4t nicht zertifiziert ist. Trotzdem hinzuf\u00fcgen und den Apple TV ausw\u00e4hlen.')].forEach(function (t) { l.appendChild(el('li', '', t)); });
+      l = el('span'); l.id = 'siri-rest'; a.appendChild(l); siriUhr();
+    }
+    if (f) { code(); row(rows(m), 'siri-ab', T('Abbrechen'), '', function () { siriWill = false; folge = 'siri-an'; siriPost('abbrechen'); }); return; }
+    // Drei Schritte, abgehakt, was der Daemon wirklich gesehen hat
+    if (!h.geprueft || !h.gekoppelt) {
+      l = el('div', 'stufen'); m.appendChild(l);
+      [[h.gekoppelt, T('In Apple Home hinzuf\u00fcgen')], [h.bereit, T('Der Apple TV verbindet sich'), h.gekoppelt && !h.bereit ? T('Schalte den Apple TV ein und auf seinen Anschluss. Das kann einige Minuten dauern.') : ''],
+        [h.gekoppelt && h.geprueft, T('Ausprobieren'), h.bereit ? T('Schalte auf den Apple TV, halte die Siri-Taste, sprich und lass los.') : '']].forEach(function (x, i) {
+        var z = el('div', x[0] ? 'fertig' : ''), t = el('div', '', x[1]); z.appendChild(el('i', '', x[0] ? '\u2713' : String(i + 1))); if (x[2]) t.appendChild(el('small', '', x[2])); z.appendChild(t); l.appendChild(z);
+      });
+    }
+    code(); r = rows(m); if (!h.gekoppelt) return row(r, 'siri-an', T('Einrichten'), '', siriVerbinden);
+    row(r, 'siri-stand', T('Verbindung'), h.bereit && h.ziel ? T('Verbunden mit {0}', h.ziel) : siriStand(), null, !h.bereit);
+    row(r, 'zu-sprechen', T('Sprachassistenten'), sprechStand(), function () { geh('sprechen'); });
+    row(r, 'siri-weg', T('Verbindung l\u00f6sen'), '', function () { frage(T('Verbindung zu Apple Home l\u00f6sen?'), T('L\u00f6sen'), siriLoesen); });
+  }
+  // ---- Wer zuhoert: je nachdem, was im Bild ist, und je Geste
+  function sprechStand() { var s = D.settings.sprechen, l = []; (D.settings.atvPort ? ['atv', 'hdmi', 'lg'] : ['hdmi', 'lg']).forEach(function (o) { ['halt', 'doppelt'].forEach(function (g) { var n = { apple: 'Siri', ha: 'Home Assistant' }[s[o][g]]; if (n && l.indexOf(n) < 0) l.push(n); }); }); return l.join(', ') || T('Aus'); }
+  function sprechen(m, p, a) {
+    var s = D.settings, siri = (D.siri || {}).gekoppelt, ha = (D.ha || {}).ha, WER = { apple: T('Siri auf dem Apple TV'), ha: 'Home Assistant', aus: T('Aus') };
+    var e = a && eigene(a.address).sprechen || {}; if (a) m.appendChild(el('p', 'hint', T('Gilt nur f\u00fcr {0}. \u201eWie alle\u201c \u00fcbernimmt die gemeinsame Einstellung.', a.name)));
+    var z = null, WS = { apple: 'mikrofon', ha: 'haus' }; m.appendChild(el('p', 'hint', T('Lege fest, wer dir zuh\u00f6rt. Es z\u00e4hlt, was gerade im Bild ist.')));
+    [['atv', s.atvPort ? T('Apple TV im Bild') : ''], ['hdmi', T('Anderes HDMI-Ger\u00e4t')], ['lg', T('LG im Bild: Apps, Fernsehen, Men\u00fcs')]].forEach(function (o) {
+      if (!o[1]) return; if (!z) { z = el('div', 'zwei'); m.appendChild(z); } var r = reihe(z, o[0] === 'lg' ? 'bild' : 'eingang', o[1]);
+      [['halt', T('Siri-Taste halten')], ['doppelt', T('Doppelklicken und halten')]].forEach(function (g) {
+        var k = o[0] + '.' + g[0], alle = s.sprechen[o[0]][g[0]], w = e[k] || alle, fehlt = w === 'apple' && !siri || w === 'ha' && !ha;
+        geste(r, { id: 'sp-' + o[0] + '-' + g[0], titel: g[1], sagt: o[1] + ', ' + g[1], was: w === 'aus' ? 'NONE' : '', pfad: w === 'aus' ? '' : icon(WS[w]).pfad, name: WER[w], klein: [fehlt && T('nicht eingerichtet'), a && !e[k] && T('Wie alle')], low: fehlt, wahl: function () {
+          choose(g[1], (a ? [{ id: '-', label: T('Wie alle: {0}', WER[alle]) }] : []).concat(['apple', 'ha', 'aus'].filter(function (x) { return x !== 'apple' || s.atvPort || siri; }).map(function (x) { return { id: x, label: WER[x], pfad: icon({ apple: 'mikrofon', ha: 'haus', aus: 'nichts' }[x]).pfad }; })), a && !e[k] ? '-' : w, function (v) {
+            var n = copy(), x; if (!a) n.sprechen[o[0]][g[0]] = v; else { x = n.remotes[a.address] || (n.remotes[a.address] = {}); if (!x.sprechen) x.sprechen = {}; if (v === '-') delete x.sprechen[k]; else x.sprechen[k] = v; }
+            save(n);
+          });
+        } });
+      });
+    });
+    m.appendChild(el('p', 'hint', T('Startet \u201eDoppelklicken und halten\u201c etwas, reagiert ein einfacher Klick auf die Siri-Taste dort 0,3 Sekunden sp\u00e4ter.')));
+    if (!siri && s.atvPort) m.appendChild(el('p', 'hint', T('Solange Siri nicht eingerichtet ist, geht das Halten an Home Assistant.')));
+    if (a || !ha && !s.atvPort) return; // Diktat gilt fuer alle Remotes
+    var t = rows(m, T('Diktat bei offener Tastatur'), T('Siri-Taste halten und sprechen: Der Satz landet als Text im Feld. Home Assistant wandelt ihn nur um und f\u00fchrt nichts aus. Apps mit eigener Tastatur erreicht das nicht.'));
+    if (!ha) row(t, 'dik-lg', T('Tastatur des LG'), T('{0}, nicht eingerichtet', 'Home Assistant'), null, true); else { schalter(t, 'dik-lg', T('Tastatur des LG'), s.diktat.lg, function () { var n = copy(); n.diktat.lg = !s.diktat.lg; save(n); }); klein(t, 'Home Assistant'); }
+    var dw = s.diktat.atv ? 'ha' : 'apple', DW = { apple: T('Apples Diktat \u00fcber Siri'), ha: 'Home Assistant' }; if (s.atvPort) row(t, 'dik-atv', T('Tastatur des Apple TV'), (dw === 'ha' ? ha : siri) ? DW[dw] : T('{0}, nicht eingerichtet', DW[dw]), function () {
+      choose(T('Tastatur des Apple TV'), ['apple', 'ha'].map(function (x) { return { id: x, label: DW[x], pfad: icon(x === 'ha' ? 'haus' : 'mikrofon').pfad }; }), dw, function (v) { var n = copy(); n.diktat.atv = v === 'ha'; save(n); });
+    }, !(dw === 'ha' ? ha : siri));
+  }
+  function siriLoesen() {
+    if (access === 'pin') return askPin(siriLoesen);
+    setTimeout(function () { post('/api/siri/loesen', {}).then(function (h) { siriNeu(h); render(); overlay(T('Verbindung gel\u00f6st')); atvText(T('L\u00f6sche in Apple Home noch das Ger\u00e4t \u201eLG Siri Remote\u201c.')); button(T('Fertig'), close).focus(); }).catch(function (e) { if (e.pin) return askPin(); say(e.message); }); }, 200);
+  }
+
+  // ---- Name einer Remote: Vorschlag waehlen oder selbst schreiben
+  function nameSpeichern(a, n) {
+    post('/api/remote/name', { address: a.address, name: n }).then(function (j) { D = j; close(); render(); say(T('Gespeichert')); })
+      .catch(function (e) { if (e.pin) { access = 'pin'; close(); return askPin(function () { nameSpeichern(a, n); }); } var p = isOpen() && $('list').querySelector('p'); if (p) p.textContent = T('Nicht gespeichert: {0}.', e.message); else say(T('Nicht gespeichert: {0}', e.message)); });
+  }
+  function benennen(a) {
+    if (access === 'pin') return askPin(function () { benennen(a); });
+    overlay(a.name); $('list').appendChild(el('p', '', a.pct === null ? T('Der Akkustand wurde noch nicht gelesen.') : T('Akku {0} %, gelesen am {1}.', a.pct, when(a.t))));
+    $('list').appendChild(el('div', 'g', T('Name')));
+    var first = button(T('Eigener Name \u2026'), function () { schreiben(a); });
+    D.namen.vorschlag.filter(function (n) { return n !== a.name && !D.akku.some(function (x) { return x.name === n; }); }).forEach(function (n) { button(n, function () { nameSpeichern(a, n); }); });
+    if (a.name !== a.vorgabe) button(T('Vorgabe: {0}', a.vorgabe), function () { nameSpeichern(a, ''); });
+    button(T('Abbrechen'), close); first.focus();
+  }
+  // ---- Sperren: gekoppelt lassen, aber am LG aussperren
+  function sperre(a, an) {
+    post('/api/remote/sperre', { address: a.address, an: an }).then(function (j) { D = j; close(); render(); say(an ? T('{0} ist gesperrt', a.name) : T('Freigegeben. Dr\u00fccke eine Taste auf der Remote')); })
+      .catch(function (e) { if (e.pin) { access = 'pin'; close(); return askPin(function () { sperre(a, an); }); } close(); say(T('Nicht ge\u00e4ndert: {0}', e.message)); });
+  }
+  function sperrFrage(a) {
+    if (access === 'pin') return askPin(function () { sperrFrage(a); });
+    if (a.gesperrt) return sperre(a, false);
+    overlay(T('{0} sperren?', a.name)); var l = $('list');
+    l.appendChild(el('p', '', T('Der LG reagiert dann nicht mehr auf sie und l\u00e4sst sich nicht von ihr einschalten. Sie bleibt gekoppelt und kann an einem anderen Fernseher arbeiten, mit dem sie auch gekoppelt ist.')));
+    if (!D.akku.some(function (x) { return x.address !== a.address && !x.gesperrt; })) l.appendChild(el('p', 'warn', T('Danach ist keine Siri Remote mehr frei. Freigeben kannst du sie dann mit der Magic Remote oder in einem freigegebenen Browser.')));
+    var n = button(T('Abbrechen'), close); button(T('Sperren'), function () { sperre(a, true); }); n.focus();
+  }
+  function schreiben(a) {
+    $('list').innerHTML = ''; var i = el('input', 'name'); $('list').appendChild(el('p', '', T('H\u00f6chstens {0} Zeichen.', D.namen.max)));
+    i.type = 'text'; i.maxLength = D.namen.max; i.value = a.name === a.vorgabe ? '' : a.name; i.setAttribute('aria-label', T('Name der Remote')); i.autocomplete = 'off'; $('list').appendChild(i);
+    function go() { if (i.value.trim()) nameSpeichern(a, i.value); else i.focus(); }
+    i.onkeydown = function (e) { if (e.keyCode === 13) { e.preventDefault(); go(); } }; button(T('Speichern'), go); button(T('Abbrechen'), close); i.focus();
+  }
+
+  // ---- Auswahlliste
+  // CEC-Befehl, den das Geraet dort schon abgelehnt hat
+  function abgelehnt(id) { var c = /^CEC([1-4]):(.+)$/.exec(id); return !!c && D.cecNein[c[1] - 1].indexOf('CEC:' + c[2]) >= 0; }
+  // Eintrag mit Symbol: aus der gemeinsamen Auswahl oder ein CEC-Befehl
+  function bildchen(id) { return typeof id === 'string' && D.catalog.concat(D.cecMenue).filter(function (c) { return c.id === id; })[0] || null; }
+  function choose(title, options, current, cb) {
+    var list = $('list'), group = null, first = null; back = document.activeElement && document.activeElement.id;
+    $('title').textContent = title; list.innerHTML = '';
+    // Ziele, Aktionen und Symbole als Kacheln, der Name steht darunter. Was kein Bild hat, bleibt eine Zeile darueber
+    var raster = options.some(function (o) { return o.raster || bildchen(o.id); }), gitter = null;
+    options.forEach(function (o) {
+      if (o.group && o.group !== group) { group = o.group; gitter = null; list.appendChild(el('div', 'g', T(group))); }
+      var c = raster && (o.raster ? o : bildchen(o.id));
+      if (c) {
+        if (!gitter) { gitter = el('div', 'kacheln'); list.appendChild(gitter); }
+        kachel(gitter, 'w-' + o.id, { id: o.id, label: /^CEC\d:/.test(o.id) ? o.label.replace(/^.*: /, '') : o.label, farbe: c.farbe, logo: c.logo, pfad: o.raster ? o.pfad : icon(c.sym).pfad }, o.id === current ? '\u2713' : 0, function () { close(); if (o.id !== current) cb(o.id); });
+        if (o.weg || abgelehnt(o.id)) gitter.lastChild.className += ' matt'; if (o.id === current) first = gitter.lastChild; return;
+      }
+      gitter = null;
+      var b = el('button'), w = el('span', o.weg || abgelehnt(o.id) ? 'matt' : '', o.label); if (o.pfad) w.insertBefore(symbol(o.pfad), w.firstChild); b.appendChild(w); if (o.id === current) { b.appendChild(el('span', 'v', '\u2713')); first = b; }
+      b.onclick = function () { close(); if (o.id !== current) cb(o.id); };
+      list.appendChild(b);
+    });
+    if (!isOpen()) history.pushState({ liste: 1 }, '');
+    $('box').className = raster ? 'breit' : ''; $('over').className = 'on'; passt(list); (first || list.querySelector('button')).focus();
+  }
+  // webOS gibt Zurueck nicht als Taste weiter, sondern geht im Verlauf zurueck: Die offene Liste ist deshalb ein Verlaufseintrag
+  function hide() { if (haOn) { haOn = false; post('/api/ha/abbrechen', {}).catch(function () {}); } if (atvOn) { atvOn = false; post('/api/atv/abbrechen', {}).catch(function () {}); setTimeout(function () { load().catch(function () {}); }, 300); } $('over').className = ''; if (back && $(back)) $(back).focus(); if (D && ort().s === 'homeassistant') setTimeout(function () { if (!isOpen()) render(); }, 0); }
+  function close() { if (isOpen()) { hide(); history.back(); } }
+  window.addEventListener('popstate', function () { if (isOpen()) hide(); });
+  window.addEventListener('hashchange', function () { if (isOpen()) hide(); if (D && ort().s !== 'siri') siriWeg(); tourNr = 0; if (hin) { hin = false; history.replaceState({ t: ++tiefe }, ''); } else tiefe = history.state && history.state.t || 0; if (D) render(true); });
+  function isOpen() { return $('over').className === 'on'; }
+  $('over').onclick = function (e) { if (e.target === this) close(); };
+
+  // ---- Seiten: Jede ist ein Hash (#tasten, #remote-<Adresse>, #tasten-<Adresse> ...), so fuehrt Zurueck am TV eine Seite zurueck
+  var SYM = { keys: 'remote', touch: 'finger', menu: 'apps', fav: 'stern' }, TEIL = { touch: T('Touchpad'), keys: T('Tasten'), menu: T('Shortcuts'), fav: T('Favoriten') }, SEITE = { tasten: 'keys', touchpad: 'touch', schnellmenue: 'menu', favoriten: 'fav' }, HASH = { keys: 'tasten', touch: 'touchpad', menu: 'schnellmenue', fav: 'favoriten' };
+  var tiefe = history.state && history.state.t || 0, hin = false, fokus = {}, war = null, folge = null; // folge: nach dem naechsten Zeichnen dorthin
+  function ort() {
+    if (tour()) return tour();
+    var h = /^#hdmi-([1-4])$/.exec(location.hash); if (h) return { s: 'hdmi', p: +h[1], k: h[0] };
+    var m = /^#([a-z]+)(?:-([0-9a-f:]{17}))?$/.exec(location.hash) || [], a = m[2] && remote(m[2]);
+    if (m[2] && !a) return { s: 'start', k: '' };
+    if (m[1] === 'remote' && a || m[1] === 'sprechen' || SEITE[m[1]] || !m[2] && /^(appletv|hdmi|siri|sprechen|system|homeassistant|klingel|klingelplan|mitteilungen|aussehen|symbole|einschalten|akku|zugang)$/.test(m[1])) return { s: m[1], a: a || null, k: location.hash };
+    return { s: 'start', k: '' };
+  }
+  var TITEL = { start: 'RemoteProxy', appletv: 'Apple TV', hdmi: T('HDMI-Ger\u00e4te'), siri: T('Siri auf dem Apple TV'), sprechen: T('Sprachassistenten'), homeassistant: 'Home Assistant', klingel: T('Video-Klingel'), klingelplan: T('Klingel einrichten'), mitteilungen: T('Mitteilungen'), aussehen: T('Aussehen'), symbole: T('Symbole'), einschalten: T('Einschalten'), akku: T('Akku'), zugang: T('Zugang'), system: T('Einrichtung und System') };
+  // Von der Einrichtung oder Diagnose zurueck: dieselbe Zeile
+  try { var alt = JSON.parse(sessionStorage.getItem('zeile')); if (alt) fokus[alt.k] = alt.id; sessionStorage.removeItem('zeile'); } catch (e) {}
+  window.addEventListener('pagehide', function () { try { if (D && document.activeElement.id) sessionStorage.setItem('zeile', JSON.stringify({ k: ort().k, id: document.activeElement.id })); } catch (e) {} });
+  function geh(h) { fokus[ort().k] = document.activeElement && document.activeElement.id; delete fokus['#' + h]; hin = true; location.hash = h; }
+  function einrichtung(h) { try { sessionStorage.setItem('haus', '1'); } catch (e) {} location.href = '/onboarding.html' + h; } // Die Einrichtung kehrt im Verlauf hierher zurueck
+  function zurueck() { if (tiefe || ort().k && /\/onboarding\.html$/.test(document.referrer) && history.length > 1) history.back(); else { history.replaceState(null, '', '/'); render(true); } }
+  function remote(addr) { return (D.akku || []).filter(function (a) { return a.address === addr; })[0] || null; }
+  function eigene(addr) { return D.settings.remotes[addr] || {}; }
+  // Was fuer diese Remote gilt, a fehlt: fuer alle. Tasten und Touchpad weichen einzeln ab, Shortcuts und Favoriten als ganze Liste
+  function gilt(a, t) { var g = D.settings[t], e = a && eigene(a.address)[t]; return !e ? g : t === 'keys' || t === 'touch' ? Object.assign({}, g, e) : e; }
+  // Eine Taste oder Touchpad-Einstellung, l: Auswahl. Bei einer Remote steht oben "Wie alle", das nimmt ihre Abweichung zurueck
+  function einzeln(a, t, k, titel, l) {
+    var e = a && eigene(a.address)[t] || {}, g = D.settings[t][k], eigen = e[k] !== undefined;
+    function wort(v) { return (l.filter(function (x) { return x.id === v; })[0] || { label: label(String(v)) }).label; }
+    return { um: function () { var v = !(eigen ? e[k] : g); setze(a && v === g ? '-' : v); }, eigen: eigen, was: eigen ? e[k] : g, name: wort(eigen ? e[k] : g), wert: !a || eigen ? wort(eigen ? e[k] : g) : T('Wie alle: {0}', wort(g)), wahl: function () {
+      choose(titel, a ? [{ id: '-', label: T('Wie alle: {0}', wort(g)) }].concat(l) : l, a && !eigen ? '-' : eigen ? e[k] : g, setze);
+    } };
+    function setze(v) {
+      var n = copy(), x; if (!a) { n[t][k] = v; return save(n); }
+      x = n.remotes[a.address] || (n.remotes[a.address] = {}); if (!x[t]) x[t] = {}; if (v === '-') delete x[t][k]; else x[t][k] = v; save(n);
+    }
+  }
+  var STUFEN = SPEED.map(function (l, i) { return { id: i + 1, label: l }; });
+  function tempoZeile(r, a, id) { var x = einzeln(a, 'touch', 'speed', T('Wischgeschwindigkeit'), STUFEN); row(r, id, T('Wischgeschwindigkeit'), x.wert, x.wahl); }
+
+  function rows(parent, title, hint) {
+    if (title) parent.appendChild(el('h2', '', title)); if (hint) parent.appendChild(el('p', 'hint', hint));
+    var r = el('div', 'rows'); parent.appendChild(r); return r;
+  }
+  // ohne onclick nur Anzeige. WEITER: fuehrt auf eine andere Seite und bekommt einen Pfeil
+  var WEITER = /^(erste|t-(keys|touch|menu|fav)|appletv|hdmi(-\d)?|siri|homeassistant|klingel|mitteilungen|aussehen|einschalten|akku|tv|zugang|system|zu-.*|f-taste|weg)$/;
+  // Symbol je Zeile der Unterseiten, zeichen() ersetzt es
+  var ZEILE = { schliessen: 'timer', name: 'stift', stand: 'akku', modell: 'remote', sperre: 'schloss', weg: 'muell', 'alle-weg': 'neu', reset: 'neu', gilt: 'remote', 't-speed': 'tempo', 't-on': 'finger', 't-echt': 'bild', 't-hold': 'timer', 't-halten': 'tempo',
+    'f-taste': 'remote', zeig: 'auge', pin: 'schloss', unpin: 'muell', setup: 'remote', tour: 'auge', hilfe: 'lupe', diag: 'lupe', entfernen: 'muell', atv: 'eingang', 'atv-koppeln': 'kette', 'atv-loesen': 'trennen', 'atv-netz': 'internet', 'atv-ton': 'ton', 'atv-ton-immer': 'lautsprecher', 'atv-apps': 'apps', 'zu-siri': 'mikrofon', 'zu-atv': 'bild',
+    start: 'aus', nacht: 'mond', 'akku-warn': 'glocke', 'akku-an': 'aus', 'akku-laden': 'blitz', prozent: 'akku', 'ha-stand': 'kette', 'ha-an': 'kette', 'ha-weg': 'trennen', 'ha-stimme': 'lautsprecher', 'zu-sprechen': 'mikrofon', 'dik-lg': 'tastatur', 'dik-atv': 'tastatur', 'siri-ab': 'beenden', 'siri-an': 'kette', 'siri-stand': 'kette', 'siri-weg': 'trennen',
+    'zu-klingel': 'zahnrad', 'kl-an': 'glocke', 'kl-b0': 'hoerer', 'kl-b1': 'mikrofon', 'kl-b2': 'schloss', 'kl-pause': 'pause', 'kl-tonweg': 'lautsprecher', 'kl-tonstart': 'lautsprecher', 'kle-weiter': 'los', 'kle-probe': 'bild', 'kle-ton': 'ton', 'kle-an': 'glocke', 'kle-ohne': 'beenden', 'kle-selbst': 'liste', 'kle-suchen': 'lupe', 'kle-sensor': 'glocke', 'kle-kamera': 'kamera', 'kle-oeffner': 'schloss',
+    mitteilungen: 'nachrichten', 'mi-an': 'nachrichten', 'mi-dauer': 'timer', 'mi-probe': 'bild', 'mi-ha': 'haus',
+    rad: 'rad', 'rad-groesse': 'groesse', 'rad-platz': 'bild', 'rad-ring': 'rad', 'rad-klick': 'finger', 'rad-los': 'finger', fuss: 'stern', ton: 'licht', 'zu-symbole': 'palette', 'zu-aussehen': 'palette', 'zu-tippen': 'finger' };
+  var KNOPF = { TV: 'bild', Back: 'zurueck', Siri: 'mikrofon', PlayPause: 'pause', Mute: 'stumm', Select: 'finger' };
+  function zeilenSym(id) {
+    return Object.prototype.hasOwnProperty.call(ZEILE, id) ? ZEILE[id] : /^h-\d-weg$|^nein-/.test(id) ? 'neu' : /^cec-/.test(id) ? 'remote' : /^f-/.test(id) ? 'internet' : null;
+  }
+  function row(parent, id, name, value, onclick, low) {
+    var b = el(onclick ? 'button' : 'div'); b.id = id; if (onclick && WEITER.test(id)) b.className = 'weiter'; b.appendChild(el('span', '', name)); b.appendChild(el('span', low ? 'v low' : 'v', value)); if (onclick) b.onclick = onclick; parent.appendChild(b); var z = zeilenSym(id); if (z) zeichen(parent, z);
+  }
+  // Zeile mit Schalter: ein Druck stellt um, ohne Auswahlfenster
+  function schalter(parent, id, name, an, onclick) { row(parent, id, name, '', onclick); var b = parent.lastChild; b.lastChild.className = an ? 'schalter an' : 'schalter'; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', String(!!an)); }
+  function uhr(m) { return Math.floor(m / 60) + ':' + (m % 60 < 10 ? '0' : '') + m % 60; }
+  function when(t) { var d = new Date(t); function z(n) { return (n < 10 ? '0' : '') + n; } return T('{0} um {1}', d.toLocaleDateString(SPRACHE.code, { day: 'numeric', month: 'long' }), z(d.getHours()) + ':' + z(d.getMinutes())); }
+  function akku(a) { return a.pct === null ? T('Akku unbekannt') : a.laedt ? a.pct >= 100 ? T('Voll geladen') : T('L\u00e4dt, {0} %', a.pct) : T('Akku {0} %', a.pct); }
+  // Kleine Batterie: Fuellung nach Prozent, Blitz am Kabel
+  function batterie(a) {
+    var N = 'http://www.w3.org/2000/svg', s = document.createElementNS(N, 'svg'), f = a.pct <= (D.settings.akku || 20) ? '#d62828' : a.pct <= 50 ? '#f0ad00' : '#2ea84f';
+    s.setAttribute('viewBox', '0 0 62 30'); s.setAttribute('class', 'bat'); s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = '<rect x="1.5" y="1.5" width="53" height="27" rx="7" fill="none" stroke="currentColor" stroke-opacity=".5" stroke-width="3"/><rect x="57" y="10" width="5" height="10" rx="2" fill="currentColor" fill-opacity=".5"/><rect x="6" y="6" width="' + Math.max(4, Math.round(44 * Math.min(100, a.pct) / 100)) + '" height="18" rx="3" fill="' + f + '"/>' +
+      (a.laedt ? '<path d="M31 3 L18 17 H26 L24 27 L37 13 H29 Z" fill="#fff" stroke="rgba(0,0,0,.6)" stroke-width="1.6" stroke-linejoin="round"/>' : '');
+    return s;
+  }
+  function schwach(a) { return !a.laedt &&  a.pct !== null && a.pct <= (D.settings.akku || 10); }
+  function kurz(t, d) { return t === 'touch' ? (d.on || d.echt ? SPEED[d.speed - 1] : T('Aus')) : t === 'fav' ? d.length ? String(d.length) : T('Noch keine') : t === 'menu' ? d.length === 1 ? T('1 Eintrag') : T('{0} Eintr\u00e4ge', d.length) : ''; }
+  function frage(title, ja, fn) { choose(title, [{ id: 0, label: T('Abbrechen') }, { id: 1, label: ja }], 0, fn); }
+  // Eigene Zeichnung, kein Bild von Apple
+  function bild(r) {
+    var alt = r.gen === 1, k = alt ? '#0b0d10' : '#17191d', y = alt ? 170 : 196, s = '<rect x="2" y="2" width="156" height="456" rx="26" fill="' + (alt ? '#2b2e33' : '#c9cdd3') + '" stroke="#7a818c" stroke-width="3"/>';
+    s += alt ? '<path d="M3 205 H157 V432 A25 25 0 0 1 132 457 H28 A25 25 0 0 1 3 432 Z" fill="#14161a"/>' : '<circle cx="80" cy="100" r="66" fill="' + k + '"/><circle cx="80" cy="100" r="37" fill="#1f2227" stroke="#4a4f57"/><circle cx="128" cy="26" r="11" fill="none" stroke="#4a4f57" stroke-width="3"/>';
+    [[46, 0], [46, 62], [46, 124], [114, 0]].forEach(function (p) { s += '<circle cx="' + p[0] + '" cy="' + (y + p[1]) + '" r="27" fill="' + k + '" stroke="#5a616c" stroke-width="2"/>'; });
+    if (r.ring) s += '<circle cx="46" cy="170" r="25" fill="none" stroke="#f2f4f7" stroke-width="7"/>';
+    return '<svg viewBox="0 0 160 460" aria-hidden="true">' + s + '<rect x="87" y="' + (y + 35) + '" width="54" height="116" rx="27" fill="' + k + '" stroke="#5a616c" stroke-width="2"/></svg>';
+  }
+
+  function start(m) {
+    var s = D.settings, l = D.akku || [], viele = l.length > 1, r, c, w, a, b;
+    if (!l.length) row(rows(m), 'erste', T('Siri Remote koppeln'), '', function () { einrichtung(''); });
+    c = el('div'); c.id = 'cards'; m.appendChild(c);
+    l.forEach(function (x, i) {
+      var k = el('button', viele && x.address === D.aktiv ? 'on' : ''), t = el('div'), e = Object.keys(eigene(x.address)); k.id = 'r-' + i; k.innerHTML = bild(x); t.appendChild(el('b', '', x.name));
+      if (viele && x.address === D.aktiv) t.appendChild(el('span', 'akt', T('Gerade aktiv')));
+      if (x.gesperrt) t.appendChild(el('span', 'low', T('Gesperrt')));
+      var c1 = el('span', schwach(x) ? 'low' : '', akku(x)); if (x.pct !== null) c1.insertBefore(batterie(x), c1.firstChild); t.appendChild(c1);
+      if (viele || e.length) t.appendChild(el('span', '', e.length ? T('Eigene: {0}', e.map(function (n) { return n === 'sprechen' ? 'Siri' : TEIL[n]; }).join(', ')) : T('Einstellungen wie alle')));
+      k.appendChild(t); k.onclick = function () { geh('remote-' + x.address); }; c.appendChild(k);
+    });
+    w = el('div', 'two'); m.appendChild(w); a = el('section'); b = el('section'); w.appendChild(a); w.appendChild(b);
+    // Vier kurze Gruppen, jede Kachel fuehrt auf ihre Seite
+    function gruppe(p, titel) { rows(p, titel); p.removeChild(p.lastChild); var g = el('div', 'kacheln haupt'); p.appendChild(g); return g; }
+    function z(id, sym, name, wert, warn, fn) { kachel(r, id, { id: '', label: name, pfad: icon(sym).pfad }, 0, fn || function () { geh(id); }); if (wert) r.lastChild.appendChild(el('span', warn ? 'w low' : 'w', wert)); }
+    r = gruppe(a, viele ? T('Global (F\u00fcr alle Remotes)') : T('Bedienung'));
+    ['keys', 'touch', 'menu', 'fav'].forEach(function (t) { z('t-' + t, SYM[t], TEIL[t], kurz(t, s[t]), false, function () { geh(HASH[t]); }); });
+    z('aussehen', 'palette', T('Aussehen'), s.rad ? T('Rad') : '');
+    var an = s.cec.filter(function (v, i) { return v && i + 1 !== s.atvPort; }).length, h = D.ha || {}, tv = LG && LG.some(offen);
+    r = gruppe(b, T('Ger\u00e4te und Dienste'));
+    if (s.atvPort || D.atvGekoppelt) z('appletv', 'bild', 'Apple TV', s.atvPort ? 'HDMI ' + s.atvPort : T('Kein Anschluss'));
+    z('hdmi', 'eingang', T('HDMI-Ger\u00e4te'), an ? T('{0} gesteuert', an) : T('Aus'));
+    if (s.atvPort || (D.siri || {}).gekoppelt) z('siri', 'mikrofon', 'Siri', siriStand(), !!(D.siri || {}).gekoppelt && !D.siri.bereit); else if (h.ha) z('sprechen', 'mikrofon', T('Sprachassistenten'), sprechStand());
+    z('homeassistant', 'haus', 'Home Assistant', haStand(), !!h.ha && !h.verbunden);
+    z('klingel', 'glocke', T('Video-Klingel'), klSeite.stand());
+    if (!s.atvPort && !D.atvGekoppelt) z('appletv', 'plus', 'Apple TV', D.atvFund.length ? T('Gefunden, einrichten') : T('Hinzuf\u00fcgen'), false, function () { try { sessionStorage.setItem('gang', 'atv'); } catch (e) {} einrichtung('#atv'); });
+    w = el('div', 'two'); m.appendChild(w); a = el('section'); b = el('section'); w.appendChild(a); w.appendChild(b);
+    r = gruppe(a, T('Fernseher'));
+    z('einschalten', 'aus', T('Einschalten'), s.start ? startName(s.start).replace(/ \(.*\)$/, '') : T('Wie am LG'));
+    z('akku', 'akku', T('Akku'), s.akku ? T('Ab {0} %', s.akku) : T('Kein Hinweis'));
+    z('tv', 'regler', T('TV-Setup'), tvStand(), tv, function () { einrichtung('#tv-lg'); });
+    r = gruppe(b, T('System'));
+    z('zugang', 'schloss', T('Zugang'), (D.freigaben || []).length ? T('{0} erlaubt', D.freigaben.length) : '');
+    z('sprache', 'internet', T('Sprache'), sprachName(SPRACHE.code), false, sprachWahl);
+    z('system', 'zahnrad', T('Einrichtung'), '');
+  }
+  // Symbol aus icons.js vor die zuletzt angefuegte Zeile
+  function klein(r, t) { r.lastChild.firstChild.appendChild(el('small', '', t)); }
+  function zeichen(r, n, logo) { var w = r.lastChild.firstChild; if (w.firstChild.nodeType === 1) w.removeChild(w.firstChild); w.insertBefore(logo ? marke(logo) : symbol(icon(n).pfad), w.firstChild); r.className = 'rows mit'; }
+  // Logo eines HDMI-Anschlusses an der Stelle eines Symbols
+  function marke(id) { var i = el('img', 'marke'); i.alt = ''; i.src = '/api/bild?id=' + encodeURIComponent(id); return i; }
+  function einschalten(m) {
+    var s = D.settings, r = rows(m);
+    row(r, 'start', T('Nach dem Einschalten'), s.start ? startName(s.start) : T('Wie am LG eingestellt'), startWahl);
+    if (D.nacht) { schalter(r, 'nacht', T('Nachts einschaltbar ({0} bis {1} Uhr)', uhr(D.nacht.von), uhr(D.nacht.bis)), s.nacht, function () { var n = copy(); n.nacht = !s.nacht; save(n); }); klein(r, T('Freiwillig. Sonst schaltet der LG dann ganz ab. Braucht nachts mehr Strom.')); }
+  }
+  function akkuSeite(m) {
+    var s = D.settings, r = rows(m);
+    row(r, 'akku-warn', T('Akkuhinweis am LG'), s.akku ? T('ab {0} %', s.akku) : T('Aus'), function () {
+      choose(T('Hinweis bei niedrigem Akku'), [0, 10, 20, 30].map(function (p) { return { id: p, label: p ? T('Ab {0} %', p) : T('Aus') }; }), s.akku, function (v) { var n = copy(); n.akku = v; save(n); });
+    });
+    if (s.akku) schalter(r, 'akku-an', T('Akkuhinweis bei jedem Einschalten'), s.akkuAn, function () { var n = copy(); n.akkuAn = !s.akkuAn; save(n); });
+    schalter(r, 'akku-laden', T('Hinweise beim Laden'), s.akkuLaden, function () { var n = copy(); n.akkuLaden = !s.akkuLaden; save(n); });
+    schalter(rows(m, T('Anzeige'), T('Oben in Shortcuts und Favoriten steht der Akku der Remote.')), 'prozent', T('Akku auch in Prozent'), s.prozent, function () { var n = copy(); n.prozent = !s.prozent; save(n); });
+  }
+  // Einstellungen am LG, die der Proxy braucht. Hier nur, ob alles passt; Werte und Umstellen zeigt onboarding.html#tv-lg
+  var LG = null;
+  function offen(x) { return x.value !== x.soll; }
+  function tvStand() { var n = LG ? LG.filter(offen).length : 0; return !LG ? '' : n ? T('Zu pr\u00fcfen: {0}', n) : T('Alles passt'); }
+  function lgLesen() { if (access === 'pin') return; fetch('/api/setup/lg', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { LG = j.lg || null; if (!isOpen() && ort().s === 'start') render(); }).catch(function () {}); }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && D) lgLesen(); });
+  function sprachName(c) { return D.sprache.liste.filter(function (l) { return l[0] === c; })[0][1]; }
+  function sprachWahl() {
+    choose(T('Sprache der App') + (SPRACHE.code === 'en' ? '' : ' / Language'), [{ id: 'auto', label: T('Automatisch, wie der Fernseher') }].concat(D.sprache.liste.map(function (l) { return { id: l[0], label: l[1] }; })), D.settings.sprache, function (v) { var n = copy(); n.sprache = v; save(n); });
+  }
+  function eine(m, a) {
+    var r = rows(m), e = eigene(a.address); row(r, 'name', T('Name'), a.name, function () { benennen(a); });
+    row(r, 'stand', T('Akku'), a.pct === null ? T('Noch nicht gelesen') : a.laedt ? akku(a) : T('{0} %, gelesen am {1}', a.pct, when(a.t)), null, schwach(a)); row(r, 'modell', T('Modell'), a.vorgabe);
+    if (D.akku.length > 1 || Object.keys(e).length) {
+      r = rows(m, T('Einstellungen dieser Remote'));
+      tempoZeile(r, a, 'tempo'); zeichen(r, 'tempo');
+      function sprich() { if ((D.ha || {}).ha || (D.siri || {}).gekoppelt) { var k = Object.keys(e.sprechen || {}).length; row(r, 'zu-sprechen', T('Sprachassistenten'), k ? T('{0} eigene', k) : T('Wie alle'), function () { geh('sprechen-' + a.address); }); zeichen(r, 'mikrofon'); } }
+      ['touch', 'keys', 'menu', 'fav'].forEach(function (t) { var n = t === 'touch' ? Object.keys(e.touch || {}).filter(function (k) { return k !== 'speed'; }).length : t === 'keys' ? Object.keys(e.keys || {}).length : 0; row(r, 't-' + t, TEIL[t], n ? T('{0} eigene', n) : e[t] && t !== 'touch' ? T('Eigene, {0}', kurz(t, e[t])) : T('Wie alle'), function () { geh(HASH[t] + '-' + a.address); }); zeichen(r, SYM[t]); });
+      sprich();
+    }
+    r = rows(m, T('Verbindung'));
+    row(r, 'sperre', a.gesperrt ? T('Siri Remote freigeben') : T('Siri Remote sperren'), a.gesperrt ? T('Gesperrt') : '', function () { sperrFrage(a); }, a.gesperrt); if (!a.gesperrt) klein(r, T('Bleibt gekoppelt, der LG reagiert aber nicht mehr auf sie.'));
+    row(r, 'weg', T('Siri Remote entkoppeln'), '', function () { einrichtung('#weg'); });
+  }
+  var HDMI = /^APP:com\.webos\.app\.hdmi([1-4])$/;
+  function bildIn(f, c, name) {
+    var i = el('img'); i.alt = '';
+    if (c.pfad && !/^(APP|ATV):/.test(c.id) || /^APP:com\.webos\.app\.(hdmi\d|homeconnect)$/.test(c.id)) f.appendChild(symbol(c.pfad || icon(c.sym).pfad)); else f.appendChild(el('i', '', name.charAt(0).toUpperCase()));
+    i.onload = function () { f.innerHTML = ''; f.appendChild(i); }; if (c.logo || /^(APP|ATV):/.test(c.id) && !HDMI.test(c.id)) i.src = '/api/bild?id=' + encodeURIComponent(c.logo || c.id);
+  }
+  // Zeile einer Taste (oder eines Ortes), dahinter je Geste eine Karte. o: { id, spalte, titel, sagt, was: Aktion, pfad, name, klein: [Zeilen], low, wahl }
+  function reihe(m, sym, name) { var d = el('div', 'reihe'), t = el('div', 'taste'), g = el('div', 'gesten'); t.appendChild(symbol(icon(sym).pfad)); var n = name.split(': '), w = el('span', '', n[0]); if (n[1]) w.appendChild(el('small', '', n[1])); t.appendChild(w); d.appendChild(t); d.appendChild(g); m.appendChild(d); return g; }
+  function geste(g, o) {
+    var b = el('button', 'geste' + (o.spalte ? ' g' + o.spalte : '')), c = o.was && o.was !== 'NONE' && bildchen(o.was), leer = o.was === 'NONE' || !c && !o.pfad, q = el('span', leer ? 'feld leer' : /^ATV:/.test(o.was) || c && c.logo ? 'feld voll' : 'feld'), t = el('span', 'was');
+    b.id = o.id; if (!leer) { if (c && c.farbe) q.style.background = c.farbe; bildIn(q, c ? { id: c.id, sym: c.sym, logo: c.logo, pfad: icon(c.sym).pfad } : { id: '', pfad: o.pfad }, o.name); }
+    t.appendChild(el('small', '', o.titel)); t.appendChild(el('b', o.low ? 'low' : leer || o.matt ? 'ohne' : '', knapp(o.name).replace(/ \(Apple TV\)$/, ''))); (o.klein || []).forEach(function (x) { if (x) t.appendChild(el('small', '', x)); });
+    b.setAttribute('aria-label', [o.sagt || o.titel, o.name].concat(o.klein || [], o.fuss || []).filter(Boolean).join(', ')); b.appendChild(q); b.appendChild(t); if (o.fuss) b.appendChild(el('small', 'fuss', o.fuss)); b.onclick = o.wahl; g.appendChild(b);
+  }
+  // Kachel mit Logo; ohne Bild bleibt der Anfangsbuchstabe. nr: Platz unter den Favoriten
+  function kachel(parent, id, c, nr, onclick) {
+    var b = el(onclick ? 'button' : 'div', 'kachel'), atv = c.id.indexOf('ATV:') === 0, q = el('div', atv || c.logo ? 'q voll' : 'q'), f = el('b'), name = knapp(atv ? c.label.replace(/ \(Apple TV\)$/, '') : c.label);
+    b.id = id; if (name !== c.label) b.setAttribute('aria-label', c.label); if (c.farbe) q.style.background = c.farbe; q.appendChild(f);
+    bildIn(f, c, name);
+    if (nr) q.appendChild(el('span', 'n', String(nr))); b.appendChild(q); b.appendChild(el('span', '', name)); if (onclick) b.onclick = onclick; parent.appendChild(b);
+  }
+  // Symbol aus icons.js, p: Pfad
+  function symbol(p) { var N = 'http://www.w3.org/2000/svg', s = document.createElementNS(N, 'svg'), w = document.createElementNS(N, 'path'); s.setAttribute('viewBox', '0 0 24 24'); var v = p.slice(0, 2) === 'f:'; s.setAttribute('class', v ? 'sym voll' : 'sym'); s.setAttribute('aria-hidden', 'true'); w.setAttribute('d', v ? p.slice(2) : p); s.appendChild(w); return s; }
+  function icon(n) { return D.icons.filter(function (x) { return x.id === n; })[0] || { id: n, pfad: D.sym[n] }; }
+  // Wie Shortcuts und Favoriten am Bildschirm aussehen, fuer alle Remotes
+  // Bildschirm mit dem Rad an Platz i, zugleich die Vorschau in der Auswahl
+  function platzBild(i) { return 'M3 4h18a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM' + (4 + i % 3 * 5.5) + ' ' + (8.5 + Math.floor(i / 3) * 3.5) + 'a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0'; }
+  function aussehen(m) {
+    var s = D.settings, GROESSE = [T('Klein'), T('Mittel'), T('Gro\u00df'), T('Sehr gro\u00df')], PLATZ = [T('Oben links'), T('Oben'), T('Oben rechts'), T('Mitte links'), T('Mitte'), T('Mitte rechts'), T('Unten links'), T('Unten'), T('Unten rechts')], r;
+    function um(k) { return function () { var n = copy(); n[k] = !s[k]; save(n); }; }
+    r = rows(m, T('Shortcuts'), s.rad && s.radRing ? T('Kreise mit dem Finger auf dem \u00e4u\u00dferen Ring, die Auswahl dreht sich mit. Wischen aus der Mitte geht direkt dorthin. Die Mitte schlie\u00dft das Rad, die Pfeile w\u00e4hlen nichts aus. Schwarze Siri Remotes haben keinen Ring, dort wischst du weiter in die Richtung.') : T('Zeigt die Shortcuts als Rad mit Symbolen. Wische auf dem Touchpad in die Richtung eines Shortcuts, die Auswahl springt direkt dorthin.')); schalter(r, 'rad', T('Shortcuts als Rad'), s.rad, um('rad'));
+    if (s.rad) row(r, 'rad-groesse', T('Gr\u00f6\u00dfe'), GROESSE[s.radGroesse - 1], function () { choose(T('Gr\u00f6\u00dfe des Rads'), GROESSE.map(function (x, i) { return { id: i + 1, label: x }; }), s.radGroesse, function (v) { var n = copy(); n.radGroesse = v; save(n); }); });
+    if (s.rad) row(r, 'rad-platz', T('Position'), PLATZ[s.radPlatz - 1], function () {
+      choose(T('Position des Rads'), PLATZ.map(function (x, i) { return { id: String(i + 1), label: x, pfad: platzBild(i), raster: 1 }; }), String(s.radPlatz), function (v) { var n = copy(); n.radPlatz = +v; save(n); });
+      $('list').firstChild.className += ' platz';
+    });
+    if (s.rad) schalter(r, 'rad-ring', T('Nur \u00fcber den Ring ausw\u00e4hlen'), s.radRing, um('radRing'));
+    if (s.rad) schalter(r, 'rad-los', T('Finger abheben startet den Shortcut'), s.radLos, um('radLos'));
+    if (s.rad && s.radRing && s.radLos) schalter(r, 'rad-klick', T('Klick auf den Ring startet den Shortcut'), s.radKlick, um('radKlick'));
+    r = rows(m, T('Favoriten')); schalter(r, 'fuss', T('Shortcuts unter den Favoriten'), s.favFuss, um('favFuss')); klein(r, T('Als Symbole in einer Zeile am unteren Rand.'));
+    r = rows(m, T('F\u00fcr beide')); if (s.rad || s.favFuss) { row(r, 'zu-symbole', T('Symbole der Shortcuts'), '', function () { geh('symbole'); }); }
+    row(r, 'schliessen', T('Von selbst schlie\u00dfen'), T('nach {0} Sekunden', s.menueZeit), function () {
+      choose(T('Von selbst schlie\u00dfen'), [10, 20, 30, 60].map(function (x) { return { id: x, label: T('nach {0} Sekunden', x) }; }), s.menueZeit, function (v) { var n = copy(); n.menueZeit = v; save(n); });
+    }); klein(r, T('So lange ohne Bedienung bleiben sie offen.'));
+    menueTon(r);
+  }
+  function zumAussehen(m) { row(rows(m), 'zu-aussehen', T('Aussehen'), '', function () { geh('aussehen'); }); klein(m.lastChild, T('Rad, Symbole, Helligkeit. Gilt f\u00fcr alle Remotes.')); }
+  function menueTon(r) {
+    var s = D.settings, l = [T('Aus'), T('Leicht'), T('Normal'), T('Stark')];
+    row(r, 'ton', T('An das Bild anpassen'), l[s.menueTon], function () {
+      choose(T('An das Bild anpassen'), l.map(function (x, i) { return { id: i, label: x }; }), s.menueTon, function (v) { var n = copy(); n.menueTon = v; save(n); });
+    }); klein(r, T('Folgt der Bildschirmhelligkeit, wird bei HDR und Dolby Vision dunkler und \u00fcbernimmt den warmen Farbton deines Bildes.'));
+  }
+  // Gelten fuer die Fusszeile und das Rad
+  function symbole(m) {
+    var s = D.settings, l = s.menu.slice(), g;
+    Object.keys(s.remotes).forEach(function (x) { l = l.concat(s.remotes[x].menu || []); });
+    m.appendChild(el('p', 'hint', T('W\u00e4hle einen Shortcut, um sein Symbol zu \u00e4ndern.'))); g = el('div', 'kacheln'); m.appendChild(g);
+    l.filter(function (x, i) { return x !== 'FAV' && l.indexOf(x) === i; }).forEach(function (x) {
+      var h = HDMI.exec(x), hb = h && D.hdmiBild[h[1] - 1]; if (h) return kachel(g, 'i-' + x, { id: '', label: label(x), logo: hb.logo, pfad: icon(hb.sym).pfad }, 0, function () { hdmiLogo(+h[1]); });
+      var v = D.iconVorgabe[x], jetzt = icon(s.icons[x] || v); kachel(g, 'i-' + x, { id: '', label: label(x), pfad: jetzt.pfad }, 0, function () {
+        choose(T('Symbol f\u00fcr {0}', label(x)), D.icons.map(function (o) { return { id: o.id, label: o.label, pfad: o.pfad, raster: 1 }; }), jetzt.id, function (w) { var n = copy(); if (w === v) delete n.icons[x]; else n.icons[x] = w; save(n); });
+      });
+    });
+  }
+  function favoriten(m, d, setze, a) {
+    function von(id) { return D.catalog.filter(function (c) { return c.id === id; })[0] || { id: id, label: label(id) }; }
+    function feld(t, h) { m.appendChild(el('h2', '', t)); if (h) m.appendChild(el('p', 'hint', h)); var g = el('div', 'kacheln'); m.appendChild(g); return g; }
+    var tk = gilt(a, 'keys'), tasten = KEYS.concat(TIPPEN).filter(function (k) { return tk[k[0]] === 'FAV'; }).map(function (k) { return k[1]; }), fest = !setze(function () {}), g;
+    if (d.length) {
+      g = feld(T('Deine Favoriten'), fest ? '' : T('W\u00e4hle eine Kachel, um sie zu verschieben oder zu entfernen.'));
+      d.forEach(function (id, i) {
+        kachel(g, 'v-' + i, von(id), 0, setze(function (go) {
+          var o = [{ id: '-', label: T('Entfernen') }]; if (i < d.length - 1) o.unshift({ id: 1, label: T('Weiter nach hinten') }); if (i) o.unshift({ id: -1, label: T('Weiter nach vorn') });
+          choose(von(id).label, o, null, function (v) { if (v !== '-') folge = 'v-' + (i + v); go(function (n) { n.fav.splice(i, 1); if (v !== '-') n.fav.splice(i + v, 0, id); }); });
+        }));
+      });
+    }
+    var r = rows(m); row(r, 'f-taste', T('\u00d6ffnen mit'), tasten.join(', ') || T('Keine Taste, unter Tasten w\u00e4hlen'), function () { geh('tasten' + (a ? '-' + a.address : '')); });
+    if (access === 'tv') row(r, 'zeig', T('Favoriten ansehen'), '', function () { post('/api/menue', { art: 'fav', address: a ? a.address : D.aktiv }).catch(function (e) { say(e.message); }); });
+    if (!a) zumAussehen(m);
+    if (fest) return;
+    [['Eing\u00e4nge', T('Eing\u00e4nge')], ['Apps', T('Apps am LG')], ['Apps auf dem Apple TV', T('Apps auf dem Apple TV')]].forEach(function (x) {
+      var l = D.catalog.filter(function (c) { return c.group === x[0] && /^(APP|ATV):/.test(c.id); }); if (!l.length) return;
+      g = feld(x[1]); l.forEach(function (c) {
+        var i = d.indexOf(c.id); kachel(g, 'f-' + c.id, c, i + 1, setze(function (go) {
+          if (i < 0 && d.length >= D.favMax) return say(T('H\u00f6chstens {0} Favoriten', D.favMax)); go(function (n) { if (i < 0) n.fav.push(c.id); else n.fav.splice(i, 1); });
+        }));
+      });
+    });
+  }
+  // Tasten, Touchpad, Schnellmenue, Favoriten: gemeinsam (a fehlt) oder fuer eine Remote
+  function teil(m, a, t) {
+    var s = D.settings, own = a && eigene(a.address)[t], d = gilt(a, t), liste = t === 'menu' || t === 'fav', fest = a && liste && !own, r;
+    function setze(fn) { return fest ? null : function () { fn(function (tu) { var n = copy(); tu(own ? n.remotes[a.address] : n); save(n); }); }; }
+    if (a && !liste) {
+      m.appendChild(el('p', 'hint', T('Gilt nur f\u00fcr {0}. \u201eWie alle\u201c \u00fcbernimmt die gemeinsame Einstellung.', a.name)));
+    } else if (a) {
+      row(rows(m), 'gilt', T('Einstellung'), own ? T('Eigene') : T('Wie alle Remotes'), function () {
+        choose(T('{0} f\u00fcr {1}', TEIL[t], a.name), [{ id: 0, label: T('Wie alle Remotes') }, { id: 1, label: T('Eigene Einstellung') }], own ? 1 : 0, function (v) {
+          var n = copy(), e = n.remotes[a.address] || (n.remotes[a.address] = {}); if (v) e[t] = n[t]; else delete e[t]; save(n);
+        });
+      });
+    } else {
+      var aus = (D.akku || []).filter(function (x) { return eigene(x.address)[t]; }).map(function (x) { return x.name; });
+      if ((D.akku || []).length > 1 || aus.length) m.appendChild(el('p', 'hint', aus.length ? T('Gilt f\u00fcr alle Remotes, au\u00dfer {0} (eigene Einstellung).', aus.join(', ')) : T('Gilt f\u00fcr alle Remotes.')));
+    }
+    // Felder zum Antippen, liegen bei den Tasten, stehen aber auf der Seite Touchpad
+    function felder() {
+      rows(m, T('Touchpad antippen'), T('Das Touchpad nur ber\u00fchren, nicht dr\u00fccken. \u201eHalten\u201c hei\u00dft 0,6 Sekunden still liegen lassen. Mit einer Belegung f\u00fcr \u201edoppelt\u201c wirkt einfaches Antippen in diesem Feld etwas sp\u00e4ter.'));
+      FELD.forEach(function (f) {
+        r = reihe(m, 'finger', f[1]);
+        GESTE.forEach(function (g) { var k = 'Tippen' + f[0] + '.' + g[0], x = einzeln(a, 'keys', k, f[1] + ': ' + g[1], D.catalog); geste(r, { id: 'k-' + k, spalte: SPALTE[g[0]][0], titel: g[1], sagt: f[1] + ': ' + g[1], was: x.was, name: x.name, klein: [a && !x.eigen && T('Wie alle')], wahl: x.wahl }); });
+        if (f[0] === 'Unten') m.appendChild(el('p', 'hint', T('Hier ruht oft der Daumen, deshalb kann Halten ungewollt ausl\u00f6sen.')));
+      });
+    }
+    // Alle Abweichungen dieser Remote auf dieser Seite zuruecknehmen
+    function weg() {
+      var e = a && eigene(a.address), hier = !e ? [] : Object.keys(e.keys || {}).filter(function (k) { return /^Tippen/.test(k) === (t === 'touch'); }), auch = t === 'touch' && e && Object.keys(e.touch || {}).length;
+      if (hier.length || auch) row(rows(m), 'alle-weg', T('Alles wieder wie alle Remotes'), '', function () { frage(T('Eigene Einstellungen von {0} hier l\u00f6schen?', a.name), T('L\u00f6schen'), function () { var n = copy(), x = n.remotes[a.address]; hier.forEach(function (k) { delete x.keys[k]; }); if (auch) delete x.touch; save(n); }); });
+    }
+    if (t === 'fav') favoriten(m, d, setze, a);
+    else if (t === 'touch') {
+      r = rows(m, '', D.touchFileOff ? T('Wischen ist zurzeit f\u00fcr alle Remotes auf dem TV abgeschaltet.') : '');
+      tempoZeile(r, a, 't-speed'); klein(r, s.atvPort ? T('Schneller hei\u00dft: weniger Fingerweg je Schritt. Gilt am LG und am Apple TV.') : T('Schneller hei\u00dft: weniger Fingerweg je Schritt.'));
+      var z = function (id, k, name, text) { var x = einzeln(a, 'touch', k, name, []); schalter(r, id, name, x.was, x.um); if (text) klein(r, text); if (a) klein(r, x.eigen ? T('Eigene Einstellung') : T('Wie alle')); };
+      z('t-on', 'on', T('Wischen wie Pfeiltasten'));
+      if (D.atvGekoppelt && s.atvPort) z('t-echt', 'echt', T('Am Apple TV fl\u00fcssig wischen'), s.atvNetz ? T('Wie mit der Siri Remote am Apple TV, sonst in Schritten wie mit Pfeiltasten.') : T('Braucht \u201eDirekt \u00fcbers Netz\u201c unter Apple TV.'));
+      z('t-hold', 'hold', T('Finger liegen lassen wiederholt den Pfeil'));
+      var ht = einzeln(a, 'touch', 'halten', T('Tempo beim Halten'), STUFEN); row(r, 't-halten', T('Tempo beim Halten'), ht.wert, ht.wahl); klein(r, T('F\u00fcr gehaltene Pfeile und den liegenden Finger, nur am LG.'));
+      felder(); weg();
+    } else if (t === 'keys') {
+      m.appendChild(el('p', 'hint', T('\u201eLang\u201c hei\u00dft 0,6 Sekunden halten. Mit einer Belegung f\u00fcr \u201edoppelt\u201c wirkt der kurze Druck 0,3 Sekunden sp\u00e4ter.') + ' ' + T('Liegen Shortcuts und Favoriten auf derselben Taste, \u00f6ffnen sie ohne Wartezeit.')));
+      var fremd = s.cec.some(function (v, i) { return v && i + 1 !== s.atvPort; }); if (s.atvPort || fremd) m.appendChild(el('p', 'hint', (s.atvPort ? T('Steht auf einer Karte \u201eApple TV\u201c, wertet er die Taste selbst aus. Deine Wahl gilt dann nur am LG.') + ' ' : '') + (fremd ? T('F\u00fcr andere HDMI-Ger\u00e4te belegst du die Tasten unter \u201eHDMI-Ger\u00e4te\u201c.') : '')));
+      var reihen = {};
+      KEYS.forEach(function (k) {
+        if (a && a.gen === 1 && /^(Mute|TV\.long)/.test(k[0])) return; // 1. Gen: kein Stumm, TV lang ist Ein/Aus
+        var p = k[0].split('.'), dort = s.atvPort && DORT[k[0]], x = einzeln(a, 'keys', k[0], !s.atvPort ? k[1] : dort ? T('{0} (nur am LG)', k[1]) : T('{0} (\u00fcberall)', k[1]), D.catalog), g = reihen[p[0]] || (reihen[p[0]] = reihe(m, KNOPF[p[0]], NAME[p[0]]));
+        geste(g, { id: 'k-' + k[0], spalte: SPALTE[p[1]][0], titel: SPALTE[p[1]][1], sagt: k[1], was: x.was, name: x.name, klein: [a && !x.eigen && T('Wie alle')], fuss: (dort || s.atvPort && OHNE[k[0]] && d[k[0]] === 'NONE') && 'Apple TV: ' + (dort || T('Unver\u00e4ndert')), wahl: x.wahl });
+      });
+      var belegt = TIPPEN.filter(function (k) { return d[k[0]] !== 'NONE'; }).length, hin2 = 'touchpad' + (a ? '-' + a.address : ''); row(rows(m, T('Touchpad antippen'), T('F\u00fcnf Felder, die du ohne Dr\u00fccken ausl\u00f6st: links, oben, rechts, unten und Mitte.')), 'zu-tippen', T('Felder belegen'), belegt ? T('{0} belegt', belegt) : T('Aus'), function () { geh(hin2); fokus['#' + hin2] = 'k-TippenLinks.short'; });
+      if (!a && (D.ha && D.ha.ha || D.siri && D.siri.gekoppelt)) row(rows(m, T('Siri-Taste halten')), 'zu-sprechen', T('Sprachassistenten'), sprechStand(), function () { geh('sprechen'); });
+      weg();
+    } else {
+      r = rows(m, '', T('Aktionen, Einstellungen und Eing\u00e4nge. Apps stehen unter Favoriten.') + (fest ? '' : ' ' + T('Bis zu {0} Eintr\u00e4ge.', D.menuMax)));
+      var items = D.catalog.filter(function (c) { return /^(FAV$|(SET|AKT|CEC[1-4]):)/.test(c.id) || c.id === 'APP:com.webos.app.homeconnect' || HDMI.test(c.id); });
+      m.removeChild(r); r = el('div', 'kacheln'); m.appendChild(r);
+      d.forEach(function (x, i) {
+        var c = bildchen(x) || { sym: 'apps' }; kachel(r, 'm-' + i, { id: '', label: label(x), logo: c.logo, pfad: icon(x === 'FAV' ? 'stern' : HDMI.test(x) ? c.sym : s.icons[x] || c.sym).pfad }, i + 1, setze(function (go) {
+          choose(T('Eintrag {0}', i + 1), d.length > 1 ? [{ id: '-', label: T('Eintrag entfernen') }].concat(items) : items, x, function (v) { go(function (n) { if (v === '-') n.menu.splice(i, 1); else n.menu[i] = v; }); });
+        }));
+      });
+      if (!fest && d.length < D.menuMax) kachel(r, 'm-' + d.length, { id: '', label: T('Hinzuf\u00fcgen'), pfad: icon('plus').pfad }, 0, setze(function (go) { choose(T('Neuer Eintrag'), items, null, function (v) { go(function (n) { n.menu.push(v); }); }); }));
+      if (access === 'tv') row(rows(m), 'zeig', T('Shortcuts ansehen'), '', function () { post('/api/menue', { address: a ? a.address : D.aktiv }).catch(function (e) { say(e.message); }); });
+      if (!a) zumAussehen(m);
+    }
+  }
+  function appletv(m) {
+    var s = D.settings, r = rows(m, T('Verbindung')), ports = [{ id: 0, label: T('Keiner'), pfad: icon('nichts').pfad }].concat(D.inputs.map(function (l, i) { return { id: i + 1, label: l, pfad: icon('eingang').pfad }; }));
+    row(r, 'atv', T('Angeschlossen an'), ports[s.atvPort].label, function () { choose(T('Anschluss des Apple TV'), ports, s.atvPort, function (v) { var n = copy(); if (v) n.cec[v - 1] = true; else if (n.atvPort) n.cec[n.atvPort - 1] = false; n.atvPort = v; n.ohneAtv = !v; save(n); }); });
+    row(r, 'atv-koppeln', T('\u00dcbers Netz gekoppelt mit'), D.atvGekoppelt || T('Nicht gekoppelt'), atvSuchen); if (!D.atvGekoppelt) klein(r, T('N\u00f6tig f\u00fcr fl\u00fcssiges Wischen, App-Starts und die Lautst\u00e4rke von HomePods.'));
+    if (D.atvGekoppelt) {
+      row(r, 'atv-loesen', T('Verbindung l\u00f6sen'), '', function () { frage(T('Verbindung zu {0} l\u00f6sen?', D.atvGekoppelt), T('L\u00f6sen'), atvLoesen); });
+      r = rows(m, T('Steuerung'));
+      schalter(r, 'atv-netz', T('Direkt \u00fcbers Netz steuern'), s.atvNetz, function () { var n = copy(); n.atvNetz = !s.atvNetz; save(n); }); klein(r, T('Schneller als \u00fcber HDMI. Aus: Apps, fl\u00fcssiges Wischen und HomePods-Lautst\u00e4rke gehen nicht.'));
+      if (s.atvNetz) row(r, 'atv-ton', T('Lautst\u00e4rke und Stumm steuern'), s.atvTon ? T('Apple TV (HomePods)') : T('Fernseher'), function () { var n = copy(); n.atvTon = !s.atvTon; save(n); }); if (s.atvNetz) klein(r, T('Apple TV w\u00e4hlen, wenn der Ton \u00fcber HomePods l\u00e4uft.'));
+      if (s.atvNetz && s.atvTon) row(r, 'atv-ton-immer', T('Lautst\u00e4rke gilt'), s.atvTonImmer ? T('Immer, auch in Men\u00fcs und Apps') : T('Nur mit Apple TV im Bild'), function () { var n = copy(); n.atvTonImmer = !s.atvTonImmer; save(n); });
+      row(r, 'atv-apps', T('Apps f\u00fcr Tasten und Favoriten'), D.atvApps ? T('{0} gelesen', D.atvApps) : T('Noch keine, schalte einmal auf den Apple TV'));
+    }
+    r = rows(m, 'Siri'); row(r, 'zu-siri', T('Siri auf dem Apple TV'), siriStand(), function () { geh('siri'); });
+  }
+  // Je Anschluss eine Zeile, dahinter seine Seite
+  function hdmi(m, p) {
+    var s = D.settings, r;
+    if (!p) {
+      r = rows(m, '', T('Ist ein eingeschalteter Anschluss im Bild, steuern Pfeile, OK, Zur\u00fcck, TV und Play/Pause das Ger\u00e4t dort, sonst den LG. Das Ger\u00e4t muss sich \u00fcber HDMI steuern lassen.'));
+      [1, 2, 3, 4].forEach(function (n) { row(r, 'hdmi-' + n, D.inputs[n - 1], s.cec[n - 1] ? T('An') : T('Aus'), function () { geh('hdmi-' + n); }); var b = D.hdmiBild[n - 1]; zeichen(r, b.sym, b.logo); });
+      row(rows(m), 'hilfe', T('Ein Ger\u00e4t reagiert nicht?'), '', function () { einrichtung('#hdmi-cec'); }); return;
+    }
+    r = rows(m); schalter(r, 'cec-' + p, T('Mit der Siri Remote steuern'), s.cec[p - 1], function () { var n = copy(); n.cec[p - 1] = !s.cec[p - 1]; save(n); });
+    row(r, 'logo-' + p, T('Logo oder Symbol'), hdmiName(p), function () { hdmiLogo(p); }); zeichen(r, D.hdmiBild[p - 1].sym, D.hdmiBild[p - 1].logo); klein(r, T('F\u00fcr Favoriten und Shortcuts.'));
+    if (p === s.atvPort) row(r, 'zu-atv', T('Hier ist der Apple TV angeschlossen'), T('Einstellungen'), function () { geh('appletv'); });
+    if (s.cec[p - 1]) { hdmiTasten(m, p); if (p !== s.atvPort) cecVergessen(m, p); }
+  }
+  // Logo, Symbol oder eigenes Bild fuer einen Anschluss
+  var marken = [], markenLaden = null, markenFest = false;
+  function hdmiName(p) { var w = D.settings.hdmiLogo[p - 1]; if (!w) return T('Automatisch'); if (/^eigen:/.test(w)) return T('Eigenes Bild'); return (D.hdmiWahl.logos.concat(D.hdmiWahl.symbole).filter(function (x) { return x.id === w; })[0] || { label: D.hdmiBild[p - 1].name || T('Automatisch') }).label; }
+  function hdmiLogo(p) { fetch('/api/hdmi/marken', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (l) { marken = l.liste; markenLaden = l.laden; markenFest = l.fest; hdmiWaehlen(p); }).catch(function (e) { say(e.message); }); }
+  function hdmiWaehlen(p) {
+    var b = D.hdmiBild[p - 1], g = [T('Automatisch erkannt'), T('Logos von deinem Fernseher'), T('Symbole'), T('Eigenes Bild')], o = [{ id: '', label: T('Automatisch'), group: g[0], logo: b.auto.logo, pfad: icon(b.auto.sym).pfad }];
+    marken.forEach(function (x) { o.push(x); }); D.hdmiWahl.symbole.forEach(function (x) { o.push({ id: x.id, label: x.label, group: g[2], pfad: x.pfad }); });
+    if (!markenFest) o.push(marken.length ? { id: '-m', label: T('Hersteller-Icons entfernen'), group: g[2], pfad: 'M5 12h14' } : { id: '+m', label: T('Hersteller-Icons laden'), group: g[2], pfad: icon('plus').pfad });
+    D.hdmiWahl.logos.forEach(function (x) { o.push({ id: x.id, label: x.label, group: g[1], logo: x.logo }); });
+    if (b.eigen) o.push({ id: 'eigen:' + b.eigen, label: T('Eigenes Bild'), group: g[3], logo: 'EIGEN:' + p + ':' + b.eigen }); if (!isTV) o.push({ id: '+', label: b.eigen ? T('Anderes Bild') : T('Hochladen'), group: g[3], pfad: icon('plus').pfad });
+    o.forEach(function (x) { x.raster = 1; });
+    choose('HDMI ' + p, o, D.settings.hdmiLogo[p - 1], function (v) { if (v === '+') return hochladen(p); if (v === '+m') return setTimeout(function () { markenFrage(p); }, 300); if (v === '-m') return markenSchicke(null); var n = copy(); n.hdmiLogo[p - 1] = v; save(n); });
+    if (isTV) $('list').appendChild(el('p', '', T('Ein eigenes Bild l\u00e4dst du am Handy oder Rechner hoch.')));
+  }
+  // Zeichen der Hersteller liegen nicht bei: Der Browser holt sie auf Wunsch selbst aus der Sammlung, der Daemon merkt sie sich
+  function markenFrage(p) {
+    frage(T('Hersteller-Icons laden?'), T('Laden'), function (v) { if (v) markenHole(p); });
+    $('list').appendChild(el('p', '', T('Dein Browser l\u00e4dt sie direkt aus der Sammlung Simple Icons (cdn.jsdelivr.net). Die Zeichen sind Marken der jeweiligen Hersteller und geh\u00f6ren nicht zu dieser App. Nutze sie nur privat.')));
+  }
+  function markenHole(p) {
+    var ids = Object.keys(markenLaden), z = {}, i = 0; say(T('Icons werden geladen \u2026'));
+    function eins() { // einzeln nacheinander, sechs Reihen zugleich
+      if (i >= ids.length) return Promise.resolve(); var n = ids[i++];
+      return fetch(markenLaden[n]).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { var m = / d="([^"]+)"/.exec(t); if (m) z[n] = m[1]; }, function () {}).then(eins);
+    }
+    Promise.all([eins(), eins(), eins(), eins(), eins(), eins()]).then(function () { if (!Object.keys(z).length) return say(T('Die Icons sind nicht erreichbar. Pr\u00fcfe die Internetverbindung.')); markenSchicke(z, p); });
+  }
+  function markenSchicke(z, p) {
+    post('/api/hdmi/marken/setze', { zeichen: z }).then(function (j) { D = j; render(); say(z ? T('{0} Icons geladen', Object.keys(z).length) : T('Hersteller-Icons entfernt')); if (p) hdmiLogo(p); })
+      .catch(function (e) { if (e.pin) { access = 'pin'; return askPin(); } say(T('Nicht gespeichert: {0}', e.message)); });
+  }
+  function hochladen(p) {
+    var f = el('input'); f.type = 'file'; f.accept = 'image/*';
+    f.onchange = function () { if (!f.files[0]) return; var i = new Image(), u = URL.createObjectURL(f.files[0]); i.onerror = function () { say(T('Kein lesbares Bild')); }; i.onload = function () { var d = quadrat(i); URL.revokeObjectURL(u); schicke(d); }; i.src = u; };
+    function schicke(d) { post('/api/hdmi/bild', { port: p, daten: d }).then(function (j) { D = j; render(); say(T('Gespeichert, gilt sofort')); }).catch(function (e) { if (e.pin) { access = 'pin'; return askPin(function () { schicke(d); }); } say(T('Nicht gespeichert: {0}', e.message)); }); }
+    f.click();
+  }
+  // Auf 256 x 256 verkleinern: Fotos fuellen das Quadrat, freigestellte Logos verlieren ihren leeren Rand und bleiben ganz
+  function quadrat(i) {
+    var c = el('canvas'), x = c.getContext('2d'), w = i.naturalWidth || 256, h = i.naturalHeight || 256, N = 256, frei = false, k, q, u, l = N, o = N, r = -1, n = -1; c.width = c.height = N;
+    x.drawImage(i, 0, 0, N, N); q = x.getImageData(0, 0, N, N).data; for (k = 0; k < N * N; k++) { if (q[k * 4 + 3] < 250) frei = true; if (q[k * 4 + 3] > 20) { l = Math.min(l, k % N); r = Math.max(r, k % N); o = Math.min(o, k / N | 0); n = Math.max(n, k / N | 0); } }
+    if (!frei || r < 0) { l = o = 0; r = n = N - 1; } q = [l * w / N, o * h / N, (r - l + 1) * w / N, (n - o + 1) * h / N]; // sichtbarer Teil
+    k = frei ? N * .8 / Math.max(q[2], q[3]) : N / Math.min(w, h); x.clearRect(0, 0, N, N); x.drawImage(i, q[0], q[1], q[2], q[3], (N - q[2] * k) / 2, (N - q[3] * k) / 2, q[2] * k, q[3] * k);
+    u = frei ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', .9); return u.slice(u.indexOf(',') + 1);
+  }
+  // Tasten an diesem Anschluss. Was das Geraet schon abgelehnt hat, steht am Ende der Funktionen und ist markiert
+  function hdmiTasten(m, p) {
+    var s = D.settings, d = s.hdmi[p - 1], nein = D.cecNein[p - 1], g = (D.geraete || []).filter(function (x) { return x.port === p; })[0], name = g && g.cec[0], apple = p === s.atvPort;
+    var fn = apple ? [] : D.cecMenue.map(function (c) { var w = nein.indexOf(c.id) >= 0; return { id: c.id, label: w ? T('{0} (kennt das Ger\u00e4t nicht)', c.label) : c.label, group: name || D.inputs[p - 1], weg: w }; });
+    // Die Liste aller Befehle steht vorn beim Geraet, nicht erst hinter den Apps
+    var liste = apple ? [] : D.catalog.filter(function (c) { return c.id === 'CEC' + p + ':ALLE'; }).map(function (c) { return { id: c.id, label: T('Alle Befehle'), group: name || D.inputs[p - 1] }; });
+    var wahl = [{ id: 'NONE', label: T('Nichts') }].concat(liste, fn.filter(function (c) { return !c.weg; }), fn.filter(function (c) { return c.weg; }), D.catalog.filter(function (c) { return c.id !== 'NONE' && !(liste.length && (c.id === liste[0].id || c.id === 'AKT:cec')); }).map(function (c) { return { id: c.id, label: c.label + (/^(APP|ATV|CEC\d):|^AKT:cec$/.test(c.id) ? '' : ' (LG)'), group: c.group }; }));
+    function von(id) { return wahl.filter(function (x) { return x.id === id; })[0]; }
+    // Was ohne eigene Belegung passiert: Aktion oder null, dann geht die Taste ans Geraet
+    function sonst(k) { var a = s.keys[k]; return k === 'TV.short' || k === 'Back.long' ? 'CEC:HOME' : /^TV/.test(k) ? 'NONE' : /^(Select|PlayPause\.short)/.test(k) || /^PlayPause/.test(k) && a === 'NONE' ? null : a; }
+    var gen1 = (D.akku || []).length && D.akku.every(function (a) { return a.gen === 1; });
+    var reihen = {}, r; rows(m, T('Tasten an {0}', name ? name + ' (HDMI ' + p + ')' : D.inputs[p - 1]), apple ? T('Gilt, solange dieser Anschluss im Bild ist. Die \u00fcbrigen Tasten wertet der Apple TV selbst aus.') : T('Gilt, solange dieser Anschluss im Bild ist. Fest bleiben Pfeile, OK und Zur\u00fcck kurz, Lautst\u00e4rke, Siri und Ein/Aus. Lehnt das Ger\u00e4t einen Befehl ab, zeigt der Fernseher einen Hinweis.'));
+    var alle = KEYS.slice(0, 4).concat([['Select.long', T('OK lang')]], KEYS.slice(4));
+    alle.forEach(function (k) {
+      if (D.hdmiTasten[apple ? 'atv' : 'alle'].indexOf(k[0]) < 0 || gen1 && /^(Mute|TV\.long)/.test(k[0])) return;
+      var p2 = k[0].split('.'), hat = d[k[0]] !== undefined, w = hat ? d[k[0]] : sonst(k[0]), c = w && von(w), n = w === null ? T('geht unver\u00e4ndert ans Ger\u00e4t') : c ? c.label : label(w), v = T('Vorgabe: {0}', n), g = reihen[p2[0]] || (reihen[p2[0]] = reihe(m, KNOPF[p2[0]], NAME[p2[0]]));
+      if (hat) { var o = sonst(k[0]); v = T('Vorgabe: {0}', o === null ? T('geht unver\u00e4ndert ans Ger\u00e4t') : (von(o) || { label: label(o) }).label); }
+      geste(g, { id: 'h-' + p + '-' + k[0], spalte: SPALTE[p2[1]][0], titel: SPALTE[p2[1]][1], sagt: k[1], was: w, pfad: w === null ? icon(KNOPF[p2[0]]).pfad : '', name: w === null ? T('Unver\u00e4ndert') : n, matt: w === null, klein: [!hat && T('Vorgabe')], low: hat && c && c.weg, wahl: function () {
+        choose(k[1], [{ id: '', label: v }].concat(wahl), hat ? d[k[0]] : '', function (x) { var n = copy(); if (x) n.hdmi[p - 1][k[0]] = x; else delete n.hdmi[p - 1][k[0]]; save(n); });
+      } });
+    });
+    if (Object.keys(d).length) row(rows(m), 'h-' + p + '-weg', T('Tasten auf Vorgabe zur\u00fccksetzen'), '', function () { frage(T('Tasten auf Vorgabe zur\u00fccksetzen?'), T('Zur\u00fccksetzen'), function () { var n = copy(); n.hdmi[p - 1] = {}; save(n); }); });
+  }
+  // Abgelehnte Befehle dieses Geraets, nur wenn es welche gibt
+  function cecVergessen(m, p) {
+    var nein = D.cecNein[p - 1], g = (D.geraete || []).filter(function (x) { return x.port === p; })[0]; if (!nein.length) return;
+    var r = rows(m, T('Nicht unterst\u00fctzte Befehle'), T('{0} hat abgelehnt: {1}. Der Fernseher merkt sich das nur f\u00fcr dieses Ger\u00e4t an diesem Anschluss.', g && g.cec[0] || D.inputs[p - 1], D.cecMenue.filter(function (c) { return nein.indexOf(c.id) >= 0; }).map(function (c) { return c.label; }).join(', ')));
+    row(r, 'nein-' + p, T('Zur\u00fccksetzen'), String(nein.length), function () {
+      post('/api/cec/zuruecksetzen', { port: p }).then(function (j) { D = j; render(); say(T('Zur\u00fcckgesetzt, alle Befehle gelten wieder als m\u00f6glich')); }).catch(function (e) { if (e.pin) return askPin(); say(e.message); });
+    });
+  }
+  // Der Anschluss des Apple TV heisst hier auch so, sonst sucht man ihn unter "HDMI 3"
+  function startName(id) { return D.settings.atvPort && id === 'APP:com.webos.app.hdmi' + D.settings.atvPort ? 'Apple TV (HDMI ' + D.settings.atvPort + ')' : label(id); }
+  function startWahl() {
+    var l = D.catalog.filter(function (c) { return /^(APP|ATV):/.test(c.id); }).map(function (c) { return { id: c.id, label: startName(c.id), group: c.group }; });
+    choose(T('Nach dem Einschalten \u00f6ffnen'), [{ id: '', label: T('Wie am LG eingestellt') }].concat(l), D.settings.start, function (v) { var n = copy(); n.start = v; save(n); });
+  }
+  function haStand() { var h = D.ha || {}; return h.verbunden ? T('Verbunden') : h.ha ? T('Nicht erreichbar') : T('Nicht verbunden'); }
+  function homeassistant(m) {
+    var h = D.ha || {}, r = rows(m, T('Sprache'), T('Siri-Taste halten, sprechen, loslassen. Das Mikrofon der Siri Remote sendet nur, solange du h\u00e4ltst. Die Antwort erscheint als Text auf dem Fernseher.'));
+    row(r, 'ha-stand', T('Verbindung'), haStand(), null, !!h.ha && !h.verbunden);
+    if (!h.verbunden) row(r, 'ha-an', h.ha ? T('Neu verbinden') : T('Mit Home Assistant verbinden'), '', haVerbinden);
+    if (h.ha) row(r, 'zu-sprechen', T('Sprachassistenten'), sprechStand(), function () { geh('sprechen'); });
+    if (h.ha) row(rows(m, T('Am Fernseher')), 'mitteilungen', T('Mitteilungen'), !D.settings.mitteilungen.an ? T('Aus') : miName(D.settings.mitteilungen.design), function () { geh('mitteilungen'); });
+    if (h.ha) schalter(rows(m, T('Antworten'), T('Gesprochen wird zus\u00e4tzlich zum Text. Bei einem HDMI-Ger\u00e4t im Bild stellt der LG daf\u00fcr den Tonausgang kurz auf PCM, die Stimme kommt dann etwa eine Sekunde sp\u00e4ter.')), 'ha-stimme', T('Antworten sprechen'), D.settings.stimme, function () { var n = copy(); n.stimme = !n.stimme; save(n); });
+    if (h.ha) r = rows(m, ''); if (h.ha) row(r, 'ha-weg', T('Verbindung l\u00f6sen'), '', function () { frage(T('Verbindung zu Home Assistant l\u00f6sen?'), T('L\u00f6sen'), haLoesen); });
+  }
+  var klSeite = KlingelSeite({ el: el, row: row, rows: rows, say: say, save: save, copy: copy, post: post, overlay: overlay, button: button, close: close, isOpen: isOpen, render: function () { render(); }, zurueck: zurueck, pin: askPin, haVerbinden: haVerbinden, D: function () { return D; }, da: function () { return ort().s === 'klingelplan'; }, fokus: function (id) { folge = id; } });
+  // Video-Klingel: Die Namen der Entitaeten und die Adresse der Kamera stehen in Home Assistant
+  function klingel(m) {
+    var k = D.settings.klingel, r;
+    m.appendChild(el('p', 'hint', T('Klingelt es, erscheint ein Hinweis \u00fcber dem Bild.'))); r = rows(m);
+    function setze(n, v) { var c = copy(); c.klingel[n] = v; save(c); }
+    row(r, 'zu-klingel', T('Klingel einrichten'), k.sensor && k.kamera ? T('Eingerichtet') : T('Nicht eingerichtet'), function () { geh('klingelplan'); });
+    if (!(D.ha || {}).ha) return klein(r, T('Braucht Home Assistant.'));
+    schalter(r, 'kl-an', T('Bei Klingeln anzeigen'), k.an, function () { if (!k.an && (!k.sensor || !k.kamera)) return geh('klingelplan'); setze('an', !k.an); });
+    r = rows(m, T('Bedienung')); [[T('Rangehen'), T('Siri-Taste')], [T('Sprechen'), T('Siri-Taste halten')], [T('T\u00fcr \u00f6ffnen'), T('TV-Taste eine Sekunde halten')]].forEach(function (x, i) { row(r, 'kl-b' + i, x[0], x[1]); });
+    m.appendChild(el('p', 'hint', T('Der Satz wird an der T\u00fcr abgespielt, sobald du losl\u00e4sst. Zum Sprechen und \u00d6ffnen muss der Eintrag in Home Assistant Aktionen ausf\u00fchren d\u00fcrfen.')));
+    r = rows(m, T('Beim Rangehen'));
+    if (D.settings.atvPort) schalter(r, 'kl-pause', T('Film anhalten'), k.pause, function () { setze('pause', !k.pause); }); if (D.settings.atvPort) klein(r, T('Nur Apple TV mit Steuerung \u00fcbers Netz. Nach dem Auflegen l\u00e4uft er weiter.'));
+    schalter(r, 'kl-tonweg', T('Tonausgang auf PCM stellen'), k.tonweg, function () { setze('tonweg', !k.tonweg); }); klein(r, T('N\u00f6tig, wenn der Ton \u00fcber einen Verst\u00e4rker l\u00e4uft. Beim Auflegen stellt der Fernseher zur\u00fcck.'));
+    var tw = [['aus', T('Nicht pr\u00fcfen')], ['passThrough', 'Pass Through'], ['auto', 'Auto'], ['pcm', 'PCM']], tn = T('Tonausgang bei jedem Start pr\u00fcfen');
+    r = rows(m, T('Beim Einschalten'), T('Steht der digitale Tonausgang der HDMI-Eing\u00e4nge beim Einschalten nicht auf diesem Wert, stellt der Fernseher ihn zur\u00fcck.'));
+    row(r, 'kl-tonstart', tn, tw.filter(function (x) { return x[0] === k.tonStart; })[0][1], function () { overlay(tn); tw.forEach(function (x) { var b = button(x[1], function () { close(); setze('tonStart', x[0]); }); if (x[0] === k.tonStart) b.focus(); }); });
+  }
+  // Mitteilungen aus Home Assistant (mitteilung.js), Aussehen als Kacheln
+  function miDesigns() { return [['siri', 'Siri Remote', 'remote'], ['ha', 'Home Assistant', 'haus'], ['lg', T('LG-Standard'), 'bild']]; }
+  function miName(d) { return miDesigns().filter(function (x) { return x[0] === d; })[0][1]; }
+  function mitteilungen(m) {
+    var k = D.settings.mitteilungen, h = D.ha || {}, r;
+    function setze(n, v) { var c = copy(); c.mitteilungen[n] = v; save(c); }
+    m.appendChild(el('p', 'hint', T('Home Assistant schickt eine Mitteilung mit bis zu vier Aktionen. Die Siri-Taste \u00f6ffnet sie, OK f\u00fchrt aus. Bis dahin steuert die Remote weiter den Film.'))); r = rows(m);
+    schalter(r, 'mi-an', T('Mitteilungen anzeigen'), k.an, function () { setze('an', !k.an); });
+    row(r, 'mi-dauer', T('Hinweis bleibt'), T('{0} Sekunden', k.dauer), function () { choose(T('Hinweis bleibt'), [10, 20, 30, 60].map(function (n) { return { id: n, label: T('{0} Sekunden', n) }; }), k.dauer, function (v) { setze('dauer', v); }); });
+    rows(m, T('Aussehen')); m.removeChild(m.lastChild); r = el('div', 'kacheln'); m.appendChild(r);
+    miDesigns().forEach(function (x) { kachel(r, 'mi-' + x[0], { id: '', label: x[1], pfad: icon(x[2]).pfad }, 0, function () { setze('design', x[0]); }); var b = r.lastChild; b.setAttribute('aria-pressed', String(k.design === x[0])); if (k.design === x[0]) b.classList.add('gewaehlt'); });
+    r = rows(m, ''); row(r, 'mi-probe', T('Beispiel am Fernseher zeigen'), '', function () { post('/api/mitteilung/probe', {}).catch(function (e) { if (e.pin) return askPin(); say(e.message); }); });
+    r = rows(m, T('In Home Assistant')); row(r, 'mi-ha', T('Aktion'), 'esphome.\u2026_mitteilung');
+    klein(r, h.verbunden ? T('W\u00e4hle in einer Automation die Aktion, die auf \u201e_mitteilung\u201c endet. Die Wahl kommt als Ereignis esphome.siri_remote_mitteilung zur\u00fcck.') : T('Braucht Home Assistant.'));
+  }
+  function zugang(m) {
+    var r = rows(m, '', T('Andere Ger\u00e4te brauchen eine Freigabe am Fernseher, um etwas zu sehen oder zu \u00e4ndern. Einmal erlaubt gilt eine Stunde.'));
+    (D.freigaben || []).forEach(function (f) {
+      var n = (f.name || T('Ger\u00e4t')) + (f.id === ich ? ' ' + T('(dieser Browser)') : '');
+      row(r, 'f-' + f.id, n, f.bis ? T('erlaubt bis {0}', when(f.bis)) : f.seit ? T('dauerhaft erlaubt seit {0}', when(f.seit)) : T('dauerhaft erlaubt'), function () { frage(T('Freigabe f\u00fcr {0} entfernen?', f.name || T('Ger\u00e4t')), T('Entfernen'), function () { post('/api/freigabe/entfernen', { id: f.id }).then(function () { if (f.id === ich) location.reload(); else say(T('Freigabe entfernt')); }).catch(function (e) { say(e.message); }); }); });
+    });
+    if (access === 'tv') {
+      row(r, 'pin', T('Browser freigeben'), T('PIN anzeigen'), showPin);
+      if ((D.freigaben || []).length) row(r, 'unpin', T('Alle Freigaben l\u00f6schen'), '', function () { frage(T('Alle freigegebenen Browser wieder sperren?'), T('Sperren'), function () { post('/api/pin/clear', {}).then(function () { say(T('Alle Freigaben gel\u00f6scht')); }).catch(function (e) { say(e.message); }); }); });
+    }
+  }
+  function system(m) {
+    var r = rows(m, T('Einrichtung')); row(r, 'setup', T('Einrichtung mit Bildern, weitere Remote koppeln'), '', function () { einrichtung(''); });
+    row(r, 'tour', T('Einstellungen kurz zeigen'), '', function () { geh('tour'); }); klein(r, T('Eine Minute, \u00e4ndert nichts.'));
+    r = rows(m, T('System')); row(r, 'diag', T('Diagnose'), T('Protokoll und Fehlerbericht'), function () { location.href = '/diagnose.html'; });
+    row(r, 'reset', T('Auf Vorgaben zur\u00fccksetzen'), '', function () { frage(T('Alles zur\u00fccksetzen, auch eigene Einstellungen der Remotes? Namen, Kopplungen und Anschl\u00fcsse bleiben.'), T('Zur\u00fccksetzen'), function () { var n = JSON.parse(JSON.stringify(D.defaults)); ['atvPort', 'ohneAtv', 'cec'].forEach(function (k) { n[k] = D.settings[k]; }); save(n); }); });
+    if (access === 'tv') row(r, 'entfernen', T('Von diesem Fernseher entfernen'), '', function () { frage(T('RemoteProxy ganz entfernen? Alle Siri Remotes werden entkoppelt, alle Fernbedienungen fallen kurz aus. Halte die Magic Remote bereit.'), T('Entfernen'), function () {
+      setTimeout(function () { post('/api/setup/entfernen', {}).then(function () { overlay(T('Wird entfernt')); $('list').appendChild(el('p', '', T('Das dauert bis zu zwei Minuten. Der Fernseher meldet, wenn es fertig ist. Ist die App danach noch da, deinstalliere sie im Homebrew Channel.'))); }).catch(function (e) { say(e.message); }); }, 300); }); });
+  }
+
+  // Grosses Symbol links auf den Unterseiten
+  var ZEICHEN = { appletv: 'bild', hdmi: 'eingang', siri: 'mikrofon', sprechen: 'mikrofon', homeassistant: 'haus', klingel: 'glocke', klingelplan: 'glocke', mitteilungen: 'nachrichten', aussehen: 'palette', symbole: 'palette', einschalten: 'aus', akku: 'akku', zugang: 'schloss', system: 'zahnrad', tasten: 'remote', touchpad: 'finger', schnellmenue: 'apps', favoriten: 'stern' };
+  // Gibt die rechte Spalte zurueck
+  function paar(m, o) {
+    var p = el('div', 'paar'), l = el('div', 'links'), g = el('div', 'gross'), r = el('div'); if (o.s === 'remote') g.innerHTML = bild(o.a); else if (o.p) g.appendChild(D.hdmiBild[o.p - 1].logo ? marke(D.hdmiBild[o.p - 1].logo) : symbol(icon(D.hdmiBild[o.p - 1].sym).pfad)); else g.appendChild(symbol(icon(ZEICHEN[o.s]).pfad));
+    l.appendChild(g); p.appendChild(l); p.appendChild(r); m.appendChild(p); return r;
+  }
+  // neu: andere Seite, sonst dieselbe mit neuen Werten
+  // Anschluesse heissen auf Kacheln wie ihr Geraet
+  function knapp(n) { var m = /^HDMI \d \((.+)\)$/.exec(n); return m ? m[1] : n; }
+  // Zu lange Bezeichnungen kleiner statt umbrechen, hoechstens um ein Drittel. Erst alles messen, dann setzen
+  function passt(w) {
+    var l = [].slice.call(w.querySelectorAll('.kachel > span, .geste b, .geste small, .taste > span')); l.forEach(function (e) { e.style.fontSize = e.style.lineHeight = ''; });
+    l.map(function (e) { var v = e.clientWidth / e.scrollWidth, c = e.clientWidth && v < 1 && getComputedStyle(e); return c && [parseFloat(c.fontSize) * Math.max(.65, v * .98) + 'px', c.lineHeight]; }).forEach(function (p, i) { if (p) { l[i].style.fontSize = p[0]; l[i].style.lineHeight = p[1]; } });
+  }
+  // Alle Karten einer Seite so hoch wie die hoechste
+  function gleich() {
+    passt($('main'));
+    var g = $('main').querySelectorAll('.geste'), h = 0, i; if (!g.length) return;
+    for (i = 0; i < g.length; i++) g[i].style.minHeight = ''; for (i = 0; i < g.length; i++) h = Math.max(h, g[i].offsetHeight); for (i = 0; i < g.length; i++) g[i].style.minHeight = h + 'px';
+  }
+  window.addEventListener('resize', function () { gleich(); tourZeichnen(); });
+  function render(neu) {
+    var o = ort(), m = $('main'), had = document.activeElement && document.activeElement.id, y = window.pageYOffset, b, oben = had && document.activeElement.getBoundingClientRect().top;
+    if (folge) { had = folge; folge = null; oben = undefined; }
+    if (war !== o.k) { neu = true; if (o.s === 'klingelplan') klSeite.vergiss(); } war = o.k;
+    m.innerHTML = ''; $('kopf').textContent = o.p ? D.inputs[o.p - 1] : !(o.s === 'sprechen' && o.a) && TITEL[o.s] || (o.s === 'remote' ? o.a.name : (o.a ? o.a.name + ': ' : '') + (o.s === 'sprechen' ? T('Sprachassistenten') : TEIL[SEITE[o.s]]));
+    if (o.s !== 'start') { m = paar(m, o); row(rows(m), 'zurueck', T('\u2039 Zur\u00fcck'), '', zurueck); }
+    var f = { start: start, appletv: appletv, hdmi: hdmi, siri: siriSeite, sprechen: sprechen, homeassistant: homeassistant, klingel: klingel, klingelplan: klSeite.seite, mitteilungen: mitteilungen, aussehen: aussehen, symbole: symbole, einschalten: einschalten, akku: akkuSeite, zugang: zugang, system: system }[o.s];
+    if (f) f(m, o.p, o.a); else if (o.s === 'remote') eine(m, o.a); else teil(m, o.a, SEITE[o.s]);
+    if (o.s !== 'start' && m.children[1] && m.children[1].className === 'hint') m.parentNode.firstChild.appendChild(m.children[1]); // Erklaerung zur Seite unter das Symbol
+    m = $('main'); gleich();
+    window.scrollTo(0, neu ? 0 : y);
+    if (isOpen()) return; if (tour()) return tourZeichnen(); $('tour').className = '';
+    b = (neu ? fokus[o.k] : had) && $(neu ? fokus[o.k] : had);
+    if (b) { b.focus(); if (!neu && oben !== undefined) window.scrollBy(0, b.getBoundingClientRect().top - oben); else b.scrollIntoView({ block: 'nearest' }); } else if (isTV || neu && o.k) { b = m.querySelectorAll('button'); (o.s !== 'start' && b[1] || b[0]).focus(); }
+  }
+
+  // ---- Tour: echte Seiten, der gemeinte Bereich bleibt hell. Aendert nichts. Solange #tour in der Adresse steht, liefert ort() die Seite der Station
+  var tourNr = 0;
+  function tourTaste(was) { var k = D.settings.keys, l = KEYS.concat(TIPPEN).filter(function (x) { return k[x[0]] === was; }); return l.length ? l[0][1] : null; }
+  function stationen() {
+    var a = (D.akku || [])[0], viele = (D.akku || []).length > 1, m = tourTaste('MENU'), f = tourTaste('FAV'), l = [];
+    l.push({ s: 'start', bei: function () { return [$('t-menu'), $('t-fav')]; }, titel: T('Shortcuts und Favoriten'), text: (m && f ? T('<b>{0}</b> \u00f6ffnet die Shortcuts, <b>{1}</b> die Favoriten.', m, f) + ' ' + T('Probier es gleich aus, Zur\u00fcck schlie\u00dft sie wieder.') : T('Beide \u00f6ffnen sich \u00fcber dem laufenden Bild. Die Taste daf\u00fcr w\u00e4hlst du unter \u201eTasten\u201c.')) });
+    l.push({ s: 'start', bei: function () { return [$('t-keys').parentNode.previousSibling, $('t-keys').parentNode]; }, titel: viele ? T('Hier gilt alles f\u00fcr alle Remotes') : T('Hier stellst du die Bedienung ein'), text: viele ? T('Oben stehen die einzelnen Remotes. \u00d6ffne eine, wenn nur sie sich anders verhalten soll.') : T('Oben steht deine Remote mit Akku, Name und Verbindung.') });
+    l.push({ s: 'tasten', bei: function () { return [$('k-TV.short').parentNode.parentNode]; }, titel: T('Eine Taste kann dreierlei'), text: T('Kurz dr\u00fccken, doppelt dr\u00fccken oder lang halten. W\u00e4hle eine Karte und dann, was passieren soll.') });
+    if (viele) l.push({ s: 'remote', a: a, bei: function () { return [$('t-keys').parentNode]; }, titel: T('Eigene Einstellungen je Remote'), text: T('\u201eWie alle\u201c folgt der gemeinsamen Einstellung. \u00c4nderst du hier etwas, gilt es nur f\u00fcr diese Remote.') });
+    l.push({ s: 'favoriten', bei: function () { return [$('f-APP:com.webos.app.hdmi1').parentNode]; }, titel: T('Favoriten ausw\u00e4hlen'), text: T('Ein Druck auf eine Kachel nimmt sie auf, noch einer entfernt sie. Diese Tour findest du sp\u00e4ter unter \u201eEinrichtung\u201c.') });
+    return l;
+  }
+  function tour() { if (location.hash !== '#tour' || !D) return null; var x = stationen()[tourNr]; return { s: x.s, a: x.a || null, k: '#tour' + tourNr }; }
+  function tourZeichnen() {
+    var t = $('tour'), l, x, R, oben, unten, links, rechts, h = window.innerHeight, b = window.innerWidth, d = h / 90, q, n;
+    if (!tour() || isOpen()) { t.className = ''; return; }
+    l = stationen(); x = l[tourNr]; t.className = 'on'; n = x.bei();
+    R = n.map(function (e) { return e.getBoundingClientRect(); }); if (R[0].top < 0 || R[R.length - 1].bottom > h * .62) { window.scrollBy(0, R[0].top - h * .12); R = n.map(function (e) { return e.getBoundingClientRect(); }); }
+    oben = Math.min.apply(0, R.map(function (r) { return r.top; })) - d; unten = Math.min(h - d, Math.max.apply(0, R.map(function (r) { return r.bottom; })) + d); links = Math.min.apply(0, R.map(function (r) { return r.left; })) - d; rechts = Math.max.apply(0, R.map(function (r) { return r.right; })) + d;
+    function setze(e, a) { ['left', 'top', 'width', 'height'].forEach(function (k, i) { e.style[k] = Math.max(0, a[i]) + 'px'; }); }
+    q = t.children; setze(q[0], [0, 0, b, oben]); setze(q[1], [0, oben, links, unten - oben]); setze(q[2], [rechts, oben, b - rechts, unten - oben]); setze(q[3], [0, unten, b, h - unten]); setze(q[4], [links, oben, rechts - links, unten - oben]);
+    $('tour-titel').textContent = x.titel; $('tour-text').innerHTML = x.text; $('tour-nr').textContent = T('{0} von {1}, Zur\u00fcck beendet', tourNr + 1, l.length); $('tour-weiter').textContent = tourNr < l.length - 1 ? T('Weiter') : T('Fertig');
+    q = $('tour-box'); q.style.top = '0'; q.style.left = Math.max(d, Math.min(links, b - q.offsetWidth - d)) + 'px'; q.style.top = (unten + q.offsetHeight + 2 * d < h ? unten + d : Math.max(d, oben - q.offsetHeight - d)) + 'px';
+    $('tour-weiter').focus();
+  }
+  $('tour-weiter').onclick = function () { if (tourNr < stationen().length - 1) { tourNr++; render(true); } else zurueck(); };
+
+  // ---- Bedienung mit Pfeilen, OK macht der Browser selbst. Es gewinnt der naechste Knopf in Pfeilrichtung
+  document.addEventListener('keydown', function (e) {
+    var k = e.keyCode, c = document.activeElement, w = isOpen() ? $('list') : $('main'), best = null, bs = 1e9;
+    if (tour() && !isOpen() && k >= 37 && k <= 40) { e.preventDefault(); $('tour-weiter').focus(); return; }
+    if (k === 461 || k === 27) { e.preventDefault(); if (isOpen()) close(); else if (ort().k) zurueck(); else if (k === 461) window.close(); return; }
+    if (k < 37 || k > 40 || c && c.tagName === 'INPUT' && k % 2) return;
+    e.preventDefault(); if (!c || !w.contains(c)) { c = w.querySelector('button, input'); if (c) c.focus(); return; }
+    var q = c.getBoundingClientRect();
+    Array.prototype.forEach.call(w.querySelectorAll('button, input'), function (b) {
+      var r = b.getBoundingClientRect(), dx = (r.left + r.right - q.left - q.right) / 2, dy = (r.top + r.bottom - q.top - q.bottom) / 2;
+      var weit = k === 37 ? -dx : k === 39 ? dx : k === 38 ? -dy : dy, quer = k % 2 ? Math.abs(dy) : Math.max(0, r.left - q.right, q.left - r.right) + Math.abs(dx) / 50;
+      if (b === c || weit < 4 || k % 2 && quer > Math.max(r.height, q.height)) return;
+      if (weit + quer * 3 < bs) { bs = weit + quer * 3; best = b; }
+    });
+    if (best) { best.focus(); best.scrollIntoView({ block: 'center' }); }
+  });
+
+  function load() {
+    return Promise.all(['/api/settings', '/api/status'].map(function (u) { return fetch(u, { credentials: 'same-origin' }).then(function (r) { return r.json(); }); })).then(function (a) {
+      if (a[0].pin) return askPin(); online = true; D = a[0]; access = D.access; ich = D.ich; if (andereSprache()) return;
+      if (version && version !== a[1].version) return location.reload(); // Dienst wurde erneuert
+      version = a[1].version; link = a[1].remote && a[1].remote.link; if (!isOpen()) render(); state(); lgLesen();
+    });
+  }
+  if (history.state && history.state.liste) history.replaceState(null, ''); // Neuladen bei offener Liste
+  // Aus der Einrichtung zurueck: auf die Startseite, wenn gewuenscht mit dem Rundgang. Zurueck fuehrt dann nicht wieder in die Einrichtung
+  var heim = null; try { heim = sessionStorage.getItem('heim'); sessionStorage.removeItem('heim'); } catch (e) {}
+  function daheim() { var t = heim === 'tour'; heim = null; tiefe = 0; history.replaceState(null, '', '/'); if (t) history.pushState({ t: tiefe = 1 }, '', '#tour'); if (D) render(true); }
+  if (location.hash === '#tour' && !tiefe) heim = 'tour';
+  if (heim) { if (tiefe) { window.addEventListener('popstate', function () { if (heim) daheim(); }); history.go(-tiefe); } else daheim(); }
+  var es = new EventSource('/api/events');
+  es.onopen = function () { load().catch(function () { online = false; state(); }); };
+  es.onerror = function () { online = false; state(); if (es.readyState === 2) load().catch(function () {}); }; // 2: abgewiesen, der Browser versucht es nicht mehr
+  es.addEventListener('settings', function (e) { D = JSON.parse(e.data); if (andereSprache()) return; if (!isOpen()) render(); });
+  es.addEventListener('aktiv', function (e) { if (!D) return; D.aktiv = JSON.parse(e.data).address; if (!isOpen() && !ort().k) render(); });
+  es.addEventListener('atv', function (e) { atvZeigen(JSON.parse(e.data)); });
+  es.addEventListener('ha', function (e) { if (!D) return; D.ha = JSON.parse(e.data); haZeigen(D.ha); if (!isOpen()) render(); });
+  es.addEventListener('siri', function (e) { if (!D) return; siriNeu(JSON.parse(e.data)); if (!isOpen()) render(); });
+  es.addEventListener('remote-link', function (e) { link = JSON.parse(e.data); state(); });
+})();
+</script>
+</body>
+</html>
