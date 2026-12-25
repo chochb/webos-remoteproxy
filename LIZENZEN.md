@@ -10,6 +10,8 @@ Der eigene Code steht unter der MIT-Lizenz, siehe [LICENSE](LICENSE).
 | libspeex 1.2.1 (Xiph.Org, Jean-Marc Valin u. a.), übersetzt in `speex.wasm` (Bau: `tools/speex/bauen.sh`) | `daemon/speex/` | BSD, Text in `daemon/speex/COPYING` |
 | [tinyh264](https://github.com/udevbe/tinyh264) 0.0.7 (h264bsd aus Android), Paket von npm, unverändert | `daemon/h264/TinyH264.js`, `TinyH264Decoder.js` | Apache-2.0, Text in `daemon/h264/LICENSE`; der Decoder-Rahmen von Sam Leitch steht unter MIT, Text im Dateikopf |
 
+Fotos in den Bildern unter `docs/images/`, alle CC0: [Trees Plant](https://stocksnap.io/photo/trees-plant-WUB1QV1JCC) (Paul Gilmore), [Mountains Mountain](https://stocksnap.io/photo/mountains-mountain-AXGGPGUUML) (Elliott Chau), [Sunset Landscape](https://stocksnap.io/photo/sunset-landscape-19BB74C144) (Ridho A Ibrahim), [Sunset Landscape](https://stocksnap.io/photo/sunset-landscape-ADB8F52960) (Daria Nepriakhina), [Road Path](https://stocksnap.io/photo/road-path-8WMTX23VI0) (Tyson Dudley), [Serene mountain sunrise landscape](https://www.rawpixel.com/image/6077012/_dsc0885).
+
 ## Nach fremdem Code gebaut
 Ablauf, Konstanten und OPACK-Format des Companion-Protokolls (`daemon/companion/`, `research/companion-proto/`) folgen
 [pyatv](https://github.com/postlund/pyatv). Dessen Lizenz:

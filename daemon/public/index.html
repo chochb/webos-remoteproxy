@@ -483,7 +483,7 @@ try { if (Date.now() - localStorage.getItem('einrichtung') < 300000) location.re
     z('tv', 'regler', T('TV-Setup'), tvStand(), tv, function () { einrichtung('#tv-lg'); });
     r = gruppe(b, T('System'));
     z('zugang', 'schloss', T('Zugang'), (D.freigaben || []).length ? T('{0} erlaubt', D.freigaben.length) : '');
-    z('sprache', 'internet', T('Sprache'), sprachName(SPRACHE.code), false, sprachWahl);
+    z('sprache', 'internet', T('Sprache der App'), sprachName(SPRACHE.code), false, sprachWahl);
     z('system', 'zahnrad', T('Einrichtung'), '');
   }
   // Symbol aus icons.js vor die zuletzt angefuegte Zeile

@@ -1,99 +1,131 @@
 # RemoteProxy
 
-*funktioniert mit der Siri Remote*
+**Use an Apple Siri Remote directly on your LG TV, no extra hardware.**
 
-Eine Apple Siri Remote direkt an einem gerooteten LG-TV mit webOS nutzen, ohne zusätzliche Hardware.
-Der Fernseher verbindet sich per Bluetooth mit der Remote. Ein Daemon auf dem TV setzt die Tasten in LG-Tasten um
-oder reicht sie über das Netz an einen Apple TV weiter.
+[Deutsch](README.de.md) · [Download](https://github.com/chochb/webos-remoteproxy/releases/latest) · [Installation](#installation) · [Warning](#warning)
 
-**Version 1.0.1. Erprobt auf genau zwei Fernsehern, siehe [Geräte](#geräte).**
+![Slideshow: shortcut wheel, favorites, notifications, voice, video doorbell, settings, pairing](docs/images/gallery-en.webp)
 
-## Warnung
-- Braucht Root und den [Homebrew Channel](https://www.webosbrew.org/).
-- Ein Filter hängt sich per `LD_PRELOAD` in den Bluetooth-Dienst des TV. Ein Fehler dort legt auch die Magic Remote lahm.
-  Vor der Einrichtung SSH einschalten und den [Rückweg](#entfernen) kennen.
-- Port 8765 ist im Heimnetz erreichbar, ohne Verschlüsselung. Andere Geräte sehen ohne Freigabe nur Version und Sprache. Alles Weitere
-  fragt am Fernseher nach: ablehnen, einmal oder dauerhaft erlauben. Erscheint die Frage nicht, geht auch eine PIN vom Fernseher. Den Port nie ins Internet freigeben.
-- Benutzung auf eigene Gefahr, ohne Gewähr.
+RemoteProxy runs on rooted LG TVs with webOS and works with the Siri Remote. The TV connects to the remote over Bluetooth.
+A daemon on the TV turns its buttons into LG keys or passes them on to an Apple TV over the network.
 
-## Was es kann
-- Tasten der Siri Remote am LG: Pfeile, OK, Zurück, Lautstärke, Stumm, Ein/Aus (lang drücken), Belegung einstellbar
-- Tasten je HDMI-Gerät: TV, Play/Pause, Stumm sowie Zurück und OK lang mit CEC-Funktionen (Hauptmenü, Einstellungen, Info …) oder LG-Aktionen belegbar; dieselben Funktionen auch als Shortcut. Was ein Gerät ablehnt, merkt sich die App
-- Lautstärke und Stumm wahlweise am Apple TV, etwa wenn der Ton über HomePods läuft
-- Wischen auf dem Touchpad, als Pfeiltasten am LG und als Wischen am Apple TV
-- Apple TV über das Companion-Protokoll steuern, Apps starten
-- Langer Druck, Doppelklick, Shortcuts und Favoriten in einem eigenen Menü über dem Bild
-- Akkustand, mehrere Remotes mit eigenen Namen und Einstellungen, einzelne Remotes sperren
-- Siri-Taste: Siri auf dem Apple TV (über Apple Home gekoppelt) oder Sprachsatellit für Home Assistant (ESPHome-Protokoll, verschlüsselt), je Eingang und Geste wählbar, dazu Diktat in Textfelder
-- Shortcuts als Rad mit Symbolen, Aussehen und Position einstellbar
-- Video-Klingel am Fernseher: Bild, Sprechen, Tür öffnen (über Home Assistant und eine RTSP-Kamera)
-- Mitteilungen mit Aktionen aus Home Assistant
-- HDMI-Anschlüsse mit Symbol, eigenem Bild oder nachgeladenem Hersteller-Icon
-- Live-Protokoll und Fehlerbericht ohne private Daten
-- Bebilderte Einrichtung am TV oder im Browser
-- Oberfläche in Deutsch, Englisch, Französisch, Niederländisch, Spanisch, Italienisch, Polnisch und Slowakisch (maschinell übersetzt, nicht von Muttersprachlern geprüft)
+**Version 1.0.1. Tested on exactly two TVs, see [Devices](#devices).**
 
-Nicht alles davon ist am Gerät durchgetestet. Offen sind vor allem die Video-Klingel mit echtem Klingeln und die erste Installation dieser Version auf einem Fernseher, auf dem sie noch nie lief.
+## Features
 
-## Geräte
-| Fernseher | webOS | Stand |
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/en/wheel.webp" alt="Shortcut wheel"><br><b>Shortcut wheel</b><br>Circle your finger on the ring. Up to eight entries, size and position are up to you.</td>
+<td width="50%" valign="top"><img src="docs/images/en/favorites.webp" alt="Favorites"><br><b>Favorites</b><br>Up to twelve apps and inputs in a menu of its own, on top of the picture.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/en/voice.webp" alt="Siri button"><br><b>Siri button</b><br>Hold and speak: Siri on the Apple TV, Home Assistant, or dictation into text fields.</td>
+<td width="50%" valign="top"><img src="docs/images/en/notification.webp" alt="Notifications"><br><b>Notifications</b><br>Home Assistant shows messages on the TV, with actions to choose from.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/en/doorbell.webp" alt="Video doorbell"><br><b>Video doorbell</b><br>Camera picture, talk and open the door while the movie keeps playing.</td>
+<td width="50%" valign="top"><img src="docs/images/en/home.webp" alt="Several remotes"><br><b>Several remotes</b><br>Each with a name, battery level and, if you like, its own settings.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/en/buttons.webp" alt="Button mapping"><br><b>Button mapping</b><br>Short, double and long press, for almost every button.</td>
+<td width="50%" valign="top"><img src="docs/images/en/touchpad.webp" alt="Touchpad"><br><b>Touchpad</b><br>Swipe like on the Apple TV, plus five areas to tap.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/en/hdmi.webp" alt="HDMI devices"><br><b>HDMI devices</b><br>Control a console, receiver or player over HDMI-CEC.</td>
+<td width="50%" valign="top"><img src="docs/images/en/pairing.webp" alt="Illustrated setup"><br><b>Illustrated setup</b><br>Step by step, on the TV or in the browser.</td>
+</tr>
+</table>
+
+<sub>Screenshots of the real interface with sample data.</sub>
+
+### In detail
+- Siri Remote buttons on the LG: arrows, OK, Back, volume, mute, power (long press), with configurable mapping
+- Buttons per HDMI device: TV, Play/Pause, Mute, and long press on Back and OK can trigger CEC functions (main menu, settings, info …) or LG actions; the same functions are available as shortcuts. The app remembers what a device rejects
+- Volume and mute on the Apple TV if you prefer, for example when the sound plays on HomePods
+- Swiping on the touchpad, as arrow keys on the LG and as swipes on the Apple TV
+- Apple TV control over the Companion protocol, including starting apps
+- Long press, double press, shortcuts and favorites in a menu of its own on top of the picture
+- Battery level, several remotes with their own names and settings, locking single remotes
+- Siri button: Siri on the Apple TV (paired through Apple Home) or a voice satellite for Home Assistant (ESPHome protocol, encrypted), selectable per input and gesture, plus dictation into text fields
+- Shortcuts as a wheel with icons, with adjustable look and position
+- Video doorbell on the TV: picture, talking, opening the door (through Home Assistant and an RTSP camera)
+- Notifications with actions from Home Assistant
+- HDMI inputs with a symbol, your own picture or a downloaded brand icon
+- Live log and error report without private data
+- Illustrated setup on the TV or in the browser
+- Interface in English, German, French, Dutch, Spanish, Italian, Polish and Slovak (machine translated, not checked by native speakers)
+
+Not all of this has been tested on a real TV. Still open are mainly the video doorbell with a real ring and the first installation of this version on a TV that has never run it before.
+
+## Warning
+- Needs root and the [Homebrew Channel](https://www.webosbrew.org/).
+- A filter hooks into the TV's Bluetooth service through `LD_PRELOAD`. A bug there also disables the Magic Remote.
+  Turn on SSH before the setup and know the [way back](#uninstalling).
+- Port 8765 is reachable in your home network, without encryption. Without permission, other devices only see version and language.
+  Everything else asks on the TV: deny, allow once or always. If the question does not appear, a PIN shown on the TV works too. Never expose the port to the internet.
+- Use at your own risk, without any warranty.
+
+## Devices
+| TV | webOS | Status |
 |---|---|---|
-| LG OLED55CX9LA | 5.6.0 | läuft mit 0.35.0. Mit 0.32.6 bestätigt: Sprache an Home Assistant mit beiden Remotes der 1. Generation, Lautstärke am Apple TV |
-| LG OLED C5 (65") | 10.3.1 | läuft mit 1.0.1. Bestätigt unter anderem: Einschalten per Siri Remote, Lautstärke am Apple TV, Siri auf dem Apple TV, Shortcuts-Rad, Mitteilungen, Koppeln über die Einrichtung, Update aus der App. Zwischen 1 und etwa 6 Uhr schaltet er sich ganz ab. Mit der Option „Nachts einschaltbar“ (mehr Stromverbrauch) ließ er sich in der bisher geprüften Nacht einschalten |
+| LG OLED55CX9LA | 5.6.0 | runs 0.35.0. Confirmed with 0.32.6: voice to Home Assistant with both 1st generation remotes, volume on the Apple TV |
+| LG OLED C5 (65") | 10.3.1 | runs 1.0.1. Confirmed, among others: turning on with the Siri Remote, volume on the Apple TV, Siri on the Apple TV, shortcut wheel, notifications, pairing through the setup, update from the app. Between 1 and about 6 a.m. it switches off completely. With the option “Can be turned on at night” (uses more power) it could be turned on in the one night tested so far |
 
-Alle anderen Modelle sind ungeprüft. Nötig sind ein MediaTek-Bluetooth-Chip und ein Bluetooth-Dienst in ARM 32 Bit mit Soft-Float.
-Die Prüfung vor der Einrichtung erkennt das und verändert dabei nichts.
+All other models are untested. A MediaTek Bluetooth chip and a 32-bit ARM Bluetooth service with soft float are required.
+The check before the setup detects this and changes nothing.
 
-Siri Remotes: 1. Generation (schwarz), 2. Generation (silber, Lightning) und silberne mit USB-C liefen schon an einem dieser Fernseher.
+Siri Remotes: 1st generation (black), 2nd generation (silver, Lightning) and silver ones with USB-C have all run on one of these TVs.
 
-## Einrichten
-1. Das Paket `siriremote.proxy_<Version>_all.ipk` über den Homebrew Channel installieren.
-2. Magic Remote bereithalten und die App „RemoteProxy“ öffnen.
-3. „Prüfen“ wählen. Passt der Fernseher, folgt „Einrichten“. Schlägt etwas fehl, wird der alte Zustand wiederhergestellt.
-4. Danach in der App die Siri Remote koppeln. War sie an einem Apple TV gekoppelt, den Hinweisen genau folgen, sonst holt er sie zurück.
+## Installation
+1. Install the package `siriremote.proxy_<version>_all.ipk` from the [release](https://github.com/chochb/webos-remoteproxy/releases/latest) on the TV, for example with [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop).
+2. Keep the Magic Remote at hand and open the “RemoteProxy” app.
+3. Choose “Check”. If the TV is suitable, “Set up” follows. If something fails, the previous state is restored.
+4. Then pair the Siri Remote in the app. If it was paired with an Apple TV, follow the instructions exactly, otherwise the Apple TV takes it back.
 
-Nach einem Update über den Homebrew Channel bietet die App beim nächsten Öffnen „Aktualisieren“ an.
+After you install a newer version, the app offers “Update” the next time you open it.
 
-Ohne Homebrew-Paket, vom Rechner aus per SSH:
+Without the Homebrew package, from a computer over SSH:
 ```sh
-tools/anderer_tv.sh pruefen <TV-IP>
-tools/anderer_tv.sh installieren <TV-IP>
+tools/anderer_tv.sh pruefen <TV-IP>        # check
+tools/anderer_tv.sh installieren <TV-IP>   # install
 ```
 
-## Entfernen
-In der App unter „Einrichtung und System“ „Von diesem Fernseher entfernen“ wählen und die Mitteilung abwarten.
-Danach die App im Homebrew Channel deinstallieren. Startet die Oberfläche nicht mehr, geht dasselbe per SSH:
+## Uninstalling
+In the app, open “Setup and system”, choose “Remove from this TV” and wait for the notification.
+Then uninstall the app in the Homebrew Channel. If the interface no longer starts, the same works over SSH:
 ```sh
 sh /home/root/siriremote-sicherung/entfernen.sh
 ```
-Wer nur die App deinstalliert, behält Filter und Daemon.
+If you only uninstall the app, the filter and the daemon stay.
 
-Nur den Filter abschalten: `/home/root/siriremote/hcifilter/hcifilter_off.sh`
+To turn off only the filter: `/home/root/siriremote/hcifilter/hcifilter_off.sh`
 
-## Verbindungen nach außen
-Für Logos von Apple-TV-Apps fragt der Daemon Apple (`itunes.apple.com`, `mzstatic.com`) nach den App-Kennungen. Wer in der App „Hersteller-Icons laden“ wählt, dessen Browser holt sie einmalig von `cdn.jsdelivr.net`. Sonst bleibt alles im Heimnetz.
+## Outgoing connections
+For the logos of Apple TV apps the daemon asks Apple (`itunes.apple.com`, `mzstatic.com`) for the app identifiers. If you choose to download brand icons in the app, your browser fetches them once from `cdn.jsdelivr.net`. Everything else stays in your home network.
 
-## Bauen und testen
-Braucht node, python3 und clang. zig wird per pip in `.venv-zig` geladen.
+## Building and testing
+Needs node, python3 and clang. zig is installed through pip into `.venv-zig`.
 ```sh
-tools/build_filter.sh      # Filter für ARM, samt Simulationstests
+tools/build_filter.sh      # filter for ARM, including simulation tests
 tools/build_cec.sh
-tools/test_alle.sh         # alle Tests am Rechner
-tools/paket.sh             # dist/*.ipk und Manifest
+tools/test_alle.sh         # all tests on the computer
+tools/paket.sh             # dist/*.ipk and manifest
 ```
 
-## Aufbau
-| Ordner | Inhalt |
+## Structure
+Code comments and the documents in `docs/` are in German.
+
+| Folder | Content |
 |---|---|
-| `hcifilter/` | Filter für `webos-bluetooth-service`, Begründung im Kopf von `hcifilter.c` |
-| `daemon/` | node ab 8.12, ohne npm-Installation: Dekoder, Belegung, Apple TV, Weboberfläche |
-| `app/`, `app-menue/` | webOS-Apps: Hülle mit Einrichtung, Menü über dem Bild |
-| `einrichtung/` | prüfen, installieren, aktualisieren, entfernen (laufen auf dem TV) |
-| `tools/` | Bauen und Einspielen; `tools/tv/` enthält die Koppelskripte |
-| `research/` | Kommandozeile und Tests zum Companion-Protokoll (`daemon/companion/`) |
-| `docs/` | Protokoll der Remote |
+| `hcifilter/` | filter for `webos-bluetooth-service`, reasoning at the top of `hcifilter.c` |
+| `daemon/` | node 8.12 or newer, no npm install: decoder, mapping, Apple TV, web interface |
+| `app/`, `app-menue/` | webOS apps: shell with setup, menu on top of the picture |
+| `einrichtung/` | check, install, update, remove (run on the TV) |
+| `tools/` | building and deploying; `tools/tv/` contains the pairing scripts |
+| `research/` | command line and tests for the Companion protocol (`daemon/companion/`) |
+| `docs/` | protocol of the remote, images |
 
-## Lizenz
-MIT, siehe [LICENSE](LICENSE). Fremde Bestandteile und Quellen: [LIZENZEN.md](LIZENZEN.md).
+## License
+MIT, see [LICENSE](LICENSE). Third-party parts and sources: [LIZENZEN.md](LIZENZEN.md) (German).
 
-Kein Produkt von Apple oder LG. „Siri“, „Siri Remote“ und „Apple TV“ sind Marken von Apple Inc. Logos von Herstellern liegen nicht bei.
+Not a product of Apple or LG. “Siri”, “Siri Remote” and “Apple TV” are trademarks of Apple Inc. Brand logos are not included.
