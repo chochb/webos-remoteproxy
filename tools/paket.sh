@@ -1,5 +1,5 @@
 #!/bin/sh
-# Baut das Paket fuer den Homebrew Channel: dist/siriremote.proxy_<Version>_all.ipk und dist/siriremote.proxy.manifest.json
+# Baut das Paket fuer den Homebrew Channel: dist/io.github.chochb.remoteproxy_<Version>_all.ipk und dist/io.github.chochb.remoteproxy.manifest.json
 # Das Paket enthaelt alles; die App richtet Daemon, Filter und Dienste nach Rueckfrage selbst ein (einrichtung/).
 # Vorher: tools/build_filter.sh und tools/build_cec.sh. Aufruf: tools/paket.sh [Repo-Adresse]
 set -e

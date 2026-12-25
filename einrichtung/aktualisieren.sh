@@ -62,6 +62,23 @@ if [ -e "$M/appinfo.json" ]; then
   luna-send -n 1 luna://com.webos.applicationManager/closeByAppId '{"id":"siriremote.menu"}' > /dev/null 2>&1
 fi
 cp "$Q/einrichtung/entfernen.sh" "$B/entfernen.sh"
+# Umzug: Bis 1.0.1 hiess die App siriremote.proxy. Laeuft das Neue aus der neuen App, geht die alte. Der Schlafdienst heisst weiter so
+# und koennte beim Loeschen der App mitgehen, darum danach nachsehen.
+APPS=$W/media/developer/apps/usr/palm/applications; L=$W/var/luna-service2-dev
+case $Q in */applications/io.github.chochb.remoteproxy/*)
+  : > "$B/aus-app"; ALT=$APPS/siriremote.proxy
+  if [ -e "$ALT" ]; then
+    luna-send -i luna://com.webos.appInstallService/dev/remove '{"id":"siriremote.proxy","subscribe":true}' > "$B/app-weg.log" 2>&1 & P=$!
+    i=0; while [ -e "$ALT" ] && [ $i -lt "${WARTE:-20}" ]; do sleep 1; i=$((i+1)); done; sleep 1; kill $P 2>/dev/null
+    [ -e "$ALT" ] && echo "Hinweis: Die alte App ist noch da, im Homebrew Channel deinstallieren"
+    if [ ! -f "$S/$N/service.js" ] || [ ! -f "$L/services.d/$N.service" ] || [ ! -f "$L/roles.d/$N.json" ] || [ ! -f "$L/client-permissions.d/$N.json" ] || [ ! -f "$L/manifests.d/$N.json" ]; then
+      echo "Schlafdienst"; s=$Q/daemon/schlaf
+      mkdir -p "$S/$N" && cp "$s/service.js" "$s/package.json" "$s/services.json" "$S/$N/" && cp "$s/$N.service" "$L/services.d/$N.service" && cp "$s/$N.role.json" "$L/roles.d/$N.json" \
+        && cp "$s/$N.client.json" "$L/client-permissions.d/$N.json" && cp "$s/$N.manifest.json" "$L/manifests.d/$N.json" && ls-control scan-services >/dev/null 2>&1 || echo "Hinweis: Der Schlafdienst fehlt, Einschalten aus dem Tiefschlaf geht nicht"
+      "$Z/daemon/run.sh" restart
+    fi
+  fi ;;
+esac
 [ -e "$I/siriremote" ] && cp "$Q/init.d/siriremote" "$I/siriremote" && chmod 755 "$I/siriremote"
 echo "Fertig. Der vorige Stand liegt in siriremote-sicherung/vorher."
 echo "ENDE 0"

@@ -23,7 +23,7 @@
 <script>
 // Huelle: laedt die Oberflaeche des Daemons (gleiche UI wie im Browser). Kommt die App aus dem Homebrew Channel, liegt in paket/ alles
 // zum Einrichten: Fehlt der Daemon, wird er hier nach Rueckfrage eingerichtet; ist er aelter als das Paket, wird Aktualisieren angeboten.
-var URL_UI = 'http://127.0.0.1:8765/', ORT = '/media/developer/apps/usr/palm/applications/siriremote.proxy/paket/einrichtung/', LOG = '/tmp/siriremote-einrichtung.log';
+var URL_UI = 'http://127.0.0.1:8765/', ORT = '/media/developer/apps/usr/palm/applications/io.github.chochb.remoteproxy/paket/einrichtung/', LOG = '/tmp/siriremote-einrichtung.log';
 T.seite();
 // Schritte aus einrichtung/*.sh, die waehrend der Einrichtung unten stehen
 var SCHRITTE = { Dateien: T('Dateien'), Schlafdienst: T('Schlafdienst'), Daemon: T('Daemon'), Menue: T('Men\u00fc'), Autostart: T('Autostart'), 'Bluetooth-Filter (alle Fernbedienungen sind kurz weg)': T('Bluetooth-Filter (alle Fernbedienungen sind kurz weg)') };

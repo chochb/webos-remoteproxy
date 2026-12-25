@@ -80,12 +80,12 @@ Other models may work but have not been tried yet. A MediaTek Bluetooth chip and
 The check before the setup detects this and changes nothing.
 
 ## Installation
-1. Install the package `siriremote.proxy_<version>_all.ipk` from the [release](https://github.com/chochb/webos-remoteproxy/releases/latest) on the TV, for example with [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop).
+1. In the Homebrew Channel open the settings, choose “Add repository”, enter `https://raw.githubusercontent.com/chochb/webos-remoteproxy/main/homebrew.json` and install RemoteProxy from the list. Or install `io.github.chochb.remoteproxy_<version>_all.ipk` from the [release](https://github.com/chochb/webos-remoteproxy/releases/latest) with [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop).
 2. Keep the Magic Remote at hand and open the “RemoteProxy” app.
 3. Choose “Check”. If the TV is suitable, “Set up” follows. If something fails, the previous state is restored.
 4. Then pair the Siri Remote in the app. If it was paired with an Apple TV, follow the instructions exactly, otherwise the Apple TV takes it back.
 
-After you install a newer version, the app offers “Update” the next time you open it.
+After you install a newer version, the app offers “Update” the next time you open it. Up to 1.0.1 the app had a different ID: install the new one next to it and choose “Update” there. Pairings and settings are kept, and the old app is removed.
 
 Without the Homebrew package, from a computer over SSH:
 ```sh
@@ -99,7 +99,7 @@ Then uninstall the app in the Homebrew Channel. If the interface no longer start
 ```sh
 sh /home/root/siriremote-sicherung/entfernen.sh
 ```
-If you only uninstall the app, the filter and the daemon stay.
+If you only uninstall the app, the daemon notices after about three minutes and removes itself, the filter and all pairings. All remotes are gone for a moment while Bluetooth restarts. If the TV is off, this happens after it is turned on again.
 
 To turn off only the filter: `/home/root/siriremote/hcifilter/hcifilter_off.sh`
 

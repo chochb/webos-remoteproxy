@@ -29,7 +29,7 @@ var einrichten = require('./einrichten'), bericht = require('./bericht'), protok
 var akku = require('./akku'), namen = require('./namen'), Tastentest = require('./tastentest').Tastentest, Sperren = require('./sperren').Sperren, Start = require('./start').Start, nachts = require('./nacht');
 var Link = require('./companion/link').Link, Tasten = require('./companion/tasten').Tasten, Koppeln = require('./companion/koppeln').Koppeln, AtvApps = require('./companion/apps').Apps, Bilder = require('./bilder').Bilder, finger = require('./companion/finger');
 
-var VERSION = '1.0.1';
+var VERSION = '1.1.0';
 var PORT = parseInt(process.env.PORT || '8765', 10);
 var PUBLIC = path.join(__dirname, 'public');
 var REPORT_HISTORY = 300;
@@ -372,8 +372,8 @@ function atvImBild() { return !!conf.atvPort && atvkeys.onlyApp((windows || []).
 // Nur ueber dem Apple TV; der Fensterwechsel kommt manchmal erst nach der PIN
 var pinWunsch = null;
 function pinZeigen() { pinDialog.setze(pinWunsch && atvImBild() ? pinWunsch : null); }
-var pinDialog = new quickmenu.PinDialog(log, 'siriremote.proxy', function () { koppeln.uebernehmen(); });
-var APP_ID = 'siriremote.proxy', PIN_BILD = '/tmp/siriremote-pin.bmp', appVorher = false;
+var pinDialog = new quickmenu.PinDialog(log, 'io.github.chochb.remoteproxy', function () { koppeln.uebernehmen(); });
+var APP_ID = 'io.github.chochb.remoteproxy', PIN_BILD = '/tmp/siriremote-pin.bmp', appVorher = false;
 function luna(url, p) { return new Promise(function (ok, no) { quickmenu.lunaOnce(url, p, function (m) { if (m.returnValue === false) no(new Error(m.errorText || 'luna')); else ok(m); }); }); }
 var atvTasten = new Tasten({ link: { key: function (k, down) { return !!netz && netz.key(k, down); } }, cec: atvMapper,
   direkt: function (name) { return /^Vol/.test(name) ? tonAtv() : atvDirekt(); },
@@ -574,6 +574,7 @@ function settingsState() { var zg = zugang.liste(); var mitRing = setup.remotes(
 // Einrichtung (onboarding.html): Siri Remote koppeln, LG-Einstellungen; Verlauf als Ereignis "setup"
 var probe = new Tastentest({ log: log, lgAn: function () { return lgAn; } });
 var setup = new einrichten.Setup({ log: log, test: function (an) { probe.setze(an); }, vergessen: function (a) { sperren.vergiss(a); siri.vergiss(a); weck.vergiss(a); stand.vergiss(a); rufname.vergiss(a); eigeneWeg(a); if (aktiv === a) aktiv = null; if (swipes[a]) { swipes[a].end(); delete swipes[a]; } broadcast('remote-link', siri.state.link); melden(); }, emit: function (s) { broadcast('setup', s); if (!s.laeuft && weck) weck.nachholen(); }, luna: quickmenu.lunaOnce, dir: path.join(__dirname, '../hcifilter'), merk: path.join(__dirname, 'lg-werte-vorher.json') });
+new (require('./appweg').Appweg)({ log: log, entfernen: function () { setup.entfernen(); } }).start(); // App deinstalliert: auch der Rest geht
 setup.anlauf();
 // Entkoppelt: ihre eigenen Einstellungen loeschen
 function eigeneWeg(a) { if (!conf.remotes[a]) return; delete conf.remotes[a]; applySettings(); try { settings.save(CONF_FILE, conf); } catch (e) { log('[einstellungen]', e.message); } }

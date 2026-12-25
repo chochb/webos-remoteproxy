@@ -1,6 +1,11 @@
 #!/bin/sh
 # Ziel auf dem TV: /var/lib/webosbrew/init.d/siriremote (ohne Endung, ausfuehrbar)
 # Homebrew wartet auf dieses Skript: nur anstossen, sofort zurueck, immer Code 0.
-D=/home/root/siriremote/daemon
-[ -x $D/run.sh ] && [ ! -e $D/autostart-aus ] && $D/run.sh start </dev/null >/dev/null 2>&1 &
+# Kopie statt Verweis in den App-Ordner: Wurde die App geloescht, muss noch jemand den Bluetooth-Filter entfernen. Das macht der Daemon
+# (appweg.js) und bei abgeschaltetem Autostart dieses Skript. Danach ist auch diese Datei weg.
+D=/home/root/siriremote/daemon; B=/home/root/siriremote-sicherung; M=/media/developer/apps/usr/palm
+fehlt() { [ -e $B/aus-app ] && [ -e $M/services/org.webosbrew.hbchannel.service ] && [ ! -e $M/applications/io.github.chochb.remoteproxy ] && [ ! -e $M/applications/siriremote.proxy ]; }
+if [ -x $D/run.sh ] && [ ! -e $D/autostart-aus ]; then $D/run.sh start </dev/null >/dev/null 2>&1 &
+elif fehlt; then ( sleep 180; fehlt && cp $B/entfernen.sh /tmp/siriremote-entfernen.sh && setsid sh /tmp/siriremote-entfernen.sh ) </dev/null >/tmp/siriremote-entfernen.log 2>&1 &
+fi
 exit 0

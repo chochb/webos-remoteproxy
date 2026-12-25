@@ -1,8 +1,8 @@
 'use strict';
 // Shortcuts: Vorgabe, Uebernahme alter Dateien, Aufrufe, Aufbau der LG-Dialoge mit Name und Akku in der Kopfzeile
 var assert = require('assert'), S = require('./settings'), Q = require('./quickmenu'), y = function () { return true; }, A = '02:00:00:00:00:01', D = S.DEFAULTS;
-var cat = S.catalog([{ id: 'com.x.a', title: 'A' }, { id: 'siriremote.proxy', title: 'Siri' }], [{ id: 'HDMI_2', port: 2, label: 'Apple' }]), ids = cat.map(function (c) { return c.id; });
-D.menu.forEach(function (v) { assert(ids.indexOf(v) >= 0, v); }); assert(ids.indexOf('APP:siriremote.proxy') < 0);
+var cat = S.catalog([{ id: 'com.x.a', title: 'A' }, { id: 'siriremote.proxy', title: 'Siri' }, { id: 'io.github.chochb.remoteproxy', title: 'Neu' }], [{ id: 'HDMI_2', port: 2, label: 'Apple' }]), ids = cat.map(function (c) { return c.id; });
+D.menu.forEach(function (v) { assert(ids.indexOf(v) >= 0, v); }); assert(ids.indexOf('APP:siriremote.proxy') < 0 && ids.indexOf('APP:io.github.chochb.remoteproxy') < 0);
 function menu(m, u) { return S.check({ menu: m, unter: u }, y).menu; }
 assert.deepStrictEqual(menu(S.MENU_ALT), D.menu); assert.deepStrictEqual(menu(['SET:sound', 'APP:siriremote.proxy']), ['SET:sound', 'AKT:app']);
 assert.deepStrictEqual(S.check({ menu: ['UM:einstellungen', 'UM:apps', 'UM:eingaenge', 'UM:aktionen'], unter: { apps: [] } }, y), D); // 0.18.0

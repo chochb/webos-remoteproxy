@@ -40,12 +40,12 @@ exit 0
 S
 att luna-send <<'S'
 #!/bin/sh
-A=$W/media/developer/apps/usr/palm/applications/siriremote.proxy; case "$*" in *siriremote.menu*) A=${A%proxy}menu ;; esac
+A=$W/media/developer/apps/usr/palm/applications/io.github.chochb.remoteproxy; case "$*" in *siriremote.menu*) A=${A%/*}/siriremote.menu ;; *siriremote.proxy*) A=${A%/*}/siriremote.proxy ;; esac
 case "$*" in
   *getSystemInfo*) echo '{"modelName":"TEST","sdkVersion":"5.6.0","firmwareVersion":"1","boardType":"X"}' ;;
   *getStatus*) [ -e $T/bt-aus ] && echo '{"powered":false}' || echo '{"powered":true}' ;;
   *dev/install*) [ -n "$APP_FEHLER" ] && { echo '{"errorCode":-1,"state":"failed"}'; exit; }; case "$A$MENUE_FEHLER" in *menu1) echo '{"errorCode":-1}'; exit ;; esac; mkdir -p $A; echo '{}' > $A/appinfo.json; echo '{"state":"installed"}' ;;
-  *dev/remove*) rm -f $A/appinfo.json; rmdir $A ;;
+  *dev/remove*) rm -f $A/appinfo.json; rmdir $A; [ -z "$DIENST_MIT" ] || rm -r $W/media/developer/apps/usr/palm/services/siriremote.proxy.service $W/var/luna-service2-dev/*/siriremote.proxy.service* ;;
   *com.webos.applicationManager/closeByAppId*siriremote.menu*) echo zu >> $T/menue.log ;;
   *setSystemSettings*) echo "$*" >> $T/lg.log; echo '{"returnValue": true}' ;;
 esac
@@ -71,7 +71,7 @@ gleich() { [ "$(baum)" = "$v" ]; }
 neu; v=$(baum); sh "$P/einrichtung/pruefen.sh" > "$T/aus.txt" 2>&1; c=$?; soll "Pruefung: PASST, veraendert nichts" '[ $c = 0 ] && gleich'
 inst; soll "Installation" 'grep -q "^ENDE 0" $T/aus.txt && [ -x $W/var/lib/webosbrew/init.d/siriremote ] && [ -e $W/home/root/siriremote/hcifilter/peers ] && [ ! -s $W/home/root/siriremote/hcifilter/peers ] && grep -q "^start" $T/run.log'
 soll "Filter ohne fremde Remote-Adresse" 'grep -q "^HCIFILTER_PEERS=$" $W/var/systemd/system/env/webos-bluetooth-service.env'
-soll "Beide Apps installiert" '[ -e $W/media/developer/apps/usr/palm/applications/siriremote.menu/appinfo.json ] && [ -e $W/media/developer/apps/usr/palm/applications/siriremote.proxy/appinfo.json ]'
+soll "Beide Apps installiert" '[ -e $W/media/developer/apps/usr/palm/applications/siriremote.menu/appinfo.json ] && [ -e $W/media/developer/apps/usr/palm/applications/io.github.chochb.remoteproxy/appinfo.json ]'
 i1=$(baum); inst; soll "Zweite Installation wird abgelehnt" 'grep -q "^ENDE 1" $T/aus.txt && [ "$(baum)" = "$i1" ]'
 echo '[{"key":"simplinkEnable","value":"off"},{"key":"bleAdvertisingOnOff","value":"off"}]' > "$W/home/root/siriremote/daemon/lg-werte-vorher.json"
 echo "02:00:00:00:00:01/1" > "$W/home/root/siriremote/hcifilter/peers"
@@ -91,7 +91,7 @@ neu; v=$(baum); UID_TV=5 inst --ungeprueft; soll "Ohne Root: abgelehnt" 'grep -q
 
 unset UID_TV
 # Aus der App heraus (Homebrew Channel): Die App ist schon da und bleibt
-APPD=media/developer/apps/usr/palm/applications/siriremote.proxy
+APPD=media/developer/apps/usr/palm/applications/io.github.chochb.remoteproxy
 neu; mkdir -p "$W/$APPD"; echo '{}' > "$W/$APPD/appinfo.json"; v=$(baum); inst; soll "App schon da, ohne --aus-app: abgelehnt" 'grep -q "^ENDE 1" $T/aus.txt && gleich'
 inst --aus-app; soll "Aus der App: installiert, Autostart da" 'grep -q "^ENDE 0" $T/aus.txt && [ -x $W/var/lib/webosbrew/init.d/siriremote ]'
 weg; soll "Aus der App: entfernt, App bleibt" 'grep -q "^ENDE 0" $T/aus.txt && [ -e $W/$APPD/appinfo.json ] && gleich'
@@ -113,5 +113,16 @@ rm -f "$Z/daemon/cechalten"; echo alt > "$Z/daemon/cechalten"; chmod 555 "$Z/dae
 SD=$W/media/developer/apps/usr/palm/services/siriremote.proxy.service/service.js
 echo "// alt" >> "$SD"; akt; soll "Aktualisieren: Schlafdienst neu" 'grep -q "^ENDE 0" $T/aus.txt && cmp -s $P/daemon/schlaf/service.js $SD' 
 echo "// alt" >> "$SD"; DAEMON_TOT=1; export DAEMON_TOT; akt; unset DAEMON_TOT; soll "Rueckweg: alter Schlafdienst zurueck" 'grep -q "^FEHLER" $T/aus.txt && tail -1 $SD | grep -q alt' 
+
+unset UNPAIR_FEHLER   # "VAR=1 funktion" bleibt in sh sonst gesetzt
+# Umzug von der alten App-Kennung (bis 1.0.1): neue App ist daneben installiert und aktualisiert
+AP=media/developer/apps/usr/palm/applications; NEU=$AP/io.github.chochb.remoteproxy; ALT=$AP/siriremote.proxy; DS=media/developer/apps/usr/palm/services/siriremote.proxy.service
+umzug() { neu; v0=$(baum); mkdir -p "$W/$NEU"; echo '{}' > "$W/$NEU/appinfo.json"; inst --aus-app; mkdir -p "$W/$ALT"; echo '{}' > "$W/$ALT/appinfo.json"; Z=$W/home/root/siriremote; echo '{"a":1}' > "$Z/daemon/einstellungen.json"; echo "02:00:00:00:00:01" > "$Z/hcifilter/peers"; cp -R "$P" "$W/$NEU/paket"; }
+aktneu() { sh "$W/$NEU/paket/einrichtung/aktualisieren.sh" > "$T/aus.txt" 2>&1; }
+umzug; rm "$W/home/root/siriremote-sicherung/aus-app"; aktneu; soll "Umzug: alte App weg, Kopplungen und Einstellungen bleiben, Dienst da" 'grep -q "^ENDE 0" $T/aus.txt && [ ! -e $W/$ALT ] && [ -e $W/$NEU/appinfo.json ] && [ -s $Z/hcifilter/peers ] && [ -s $Z/daemon/einstellungen.json ] && [ -e $W/$DS/service.js ] && [ -e $W/home/root/siriremote-sicherung/aus-app ]'
+umzug; DIENST_MIT=1; export DIENST_MIT; aktneu; unset DIENST_MIT; soll "Umzug: mitgeloeschter Schlafdienst kommt wieder" 'grep -q "^ENDE 0" $T/aus.txt && [ -e $W/$DS/service.js ] && [ $(ls $W/var/luna-service2-dev/*/siriremote.proxy.service* | wc -l) = 4 ] && tail -1 $T/run.log | grep -q restart'
+umzug; DAEMON_TOT=1; export DAEMON_TOT; aktneu; unset DAEMON_TOT; soll "Umzug misslingt: alte App bleibt" 'grep -q "^FEHLER" $T/aus.txt && [ -e $W/$ALT/appinfo.json ]'
+umzug; rm -r "$W/$ALT" "$W/$NEU"; weg; soll "App im Homebrew Channel geloescht: Entfernen raeumt alles weg" 'grep -q "^ENDE 0" $T/aus.txt && [ "$(baum)" = "$v0" ]'
+neu; mkdir -p "$W/$ALT" "$W/$NEU"; echo '{}' > "$W/$ALT/appinfo.json"; echo '{}' > "$W/$NEU/appinfo.json"; v=$(baum); inst --aus-app; soll "Neu einrichten neben der alten App: abgelehnt" 'grep -q "^ENDE 1" $T/aus.txt && gleich'
 
 [ $f = 0 ] && echo "ALLE OK"; exit $f

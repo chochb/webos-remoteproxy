@@ -1,0 +1,14 @@
+{
+  "paging": { "page": 1, "count": 1, "maxPage": 1, "itemsTotal": 1 },
+  "packages": [
+    {
+      "id": "io.github.chochb.remoteproxy",
+      "title": "RemoteProxy",
+      "iconUri": "https://raw.githubusercontent.com/chochb/webos-remoteproxy/main/app/icon130.png",
+      "manifestUrl": "https://github.com/chochb/webos-remoteproxy/releases/latest/download/io.github.chochb.remoteproxy.manifest.json",
+      "category": "utility",
+      "pool": "main",
+      "shortDescription": "Use an Apple Siri Remote directly on your LG TV, no extra hardware"
+    }
+  ]
+}

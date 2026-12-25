@@ -81,12 +81,12 @@ Andere Modelle können gehen, sind aber noch nicht ausprobiert. Nötig sind ein 
 Die Prüfung vor der Einrichtung erkennt das und verändert dabei nichts.
 
 ## Einrichten
-1. Das Paket `siriremote.proxy_<Version>_all.ipk` aus dem [Release](https://github.com/chochb/webos-remoteproxy/releases/latest) auf dem Fernseher installieren, etwa mit [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop).
+1. Im Homebrew Channel die Einstellungen öffnen, „Add repository“ wählen, `https://raw.githubusercontent.com/chochb/webos-remoteproxy/main/homebrew.json` eintragen und RemoteProxy aus der Liste installieren. Oder `io.github.chochb.remoteproxy_<Version>_all.ipk` aus dem [Release](https://github.com/chochb/webos-remoteproxy/releases/latest) mit [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) installieren.
 2. Magic Remote bereithalten und die App „RemoteProxy“ öffnen.
 3. „Prüfen“ wählen. Passt der Fernseher, folgt „Einrichten“. Schlägt etwas fehl, wird der alte Zustand wiederhergestellt.
 4. Danach in der App die Siri Remote koppeln. War sie an einem Apple TV gekoppelt, den Hinweisen genau folgen, sonst holt er sie zurück.
 
-Nach der Installation einer neueren Version bietet die App beim nächsten Öffnen „Aktualisieren“ an.
+Nach der Installation einer neueren Version bietet die App beim nächsten Öffnen „Aktualisieren“ an. Bis 1.0.1 hatte die App eine andere Kennung: die neue daneben installieren und dort „Aktualisieren“ wählen. Kopplungen und Einstellungen bleiben, die alte App wird entfernt.
 
 Ohne Homebrew-Paket, vom Rechner aus per SSH:
 ```sh
@@ -100,7 +100,7 @@ Danach die App im Homebrew Channel deinstallieren. Startet die Oberfläche nicht
 ```sh
 sh /home/root/siriremote-sicherung/entfernen.sh
 ```
-Wer nur die App deinstalliert, behält Filter und Daemon.
+Wer nur die App deinstalliert: Der Daemon merkt das nach etwa drei Minuten und entfernt sich selbst, den Filter und alle Kopplungen. Dabei startet Bluetooth neu, alle Fernbedienungen sind kurz weg. Ist der Fernseher aus, passiert das nach dem nächsten Einschalten.
 
 Nur den Filter abschalten: `/home/root/siriremote/hcifilter/hcifilter_off.sh`
 

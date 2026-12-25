@@ -8,10 +8,12 @@ W=${W:-}; PATH=$PATH:/usr/sbin:/sbin; export PATH
 Q=$(cd "$(dirname "$0")/.." && pwd); Z=$W/home/root/siriremote; B=$W/home/root/siriremote-sicherung
 ENV=$W/var/systemd/system/env/webos-bluetooth-service.env; N=siriremote.proxy.service
 S=$W/media/developer/apps/usr/palm/services; L=$W/var/luna-service2-dev; I=$W/var/lib/webosbrew/init.d
-A=$W/media/developer/apps/usr/palm/applications/siriremote.proxy/appinfo.json; AM=$W/media/developer/apps/usr/palm/applications/siriremote.menu/appinfo.json
+A=$W/media/developer/apps/usr/palm/applications/io.github.chochb.remoteproxy/appinfo.json; AM=$W/media/developer/apps/usr/palm/applications/siriremote.menu/appinfo.json
 URL=${URL:-http://127.0.0.1:8765/api/status}
 nichts() { echo "Abbruch: $*. Nichts veraendert"; echo "ENDE 1"; exit 1; }
 [ -e "$Z" ] || [ -e "$B" ] && nichts "Es gibt schon eine Installation oder Sicherung, erst entfernen"
+ALT=$W/media/developer/apps/usr/palm/applications/siriremote.proxy   # Kennung bis 1.0.1
+[ -e "$ALT" ] && nichts "Die alte App RemoteProxy ist noch da, erst im Homebrew Channel deinstallieren"
 [ -n "$AUSAPP" ] && [ ! -e "$A" ] && nichts "Die App fehlt"
 { [ -z "$AUSAPP" ] && [ -e "$A" ]; } || [ -e "$AM" ] || [ -e "$S/$N" ] && nichts "App oder Schlafdienst ist schon da, aber nicht von diesem Skript"
 sh "$Q/einrichtung/pruefen.sh"; c=$?
@@ -59,7 +61,7 @@ app() { # ID, Paket, appinfo.json
   kill $P 2>/dev/null; [ -e "$3" ]
 }
 app siriremote.menu "$Q/menue.ipk" "$AM" || echo "Hinweis: Das eigene Shortcuts-Menue fehlt, es gilt der Dialog des LG"
-[ -n "$AUSAPP" ] || app siriremote.proxy "$Q/app.ipk" "$A"
+[ -n "$AUSAPP" ] || app io.github.chochb.remoteproxy "$Q/app.ipk" "$A"
 [ -e "$A" ] || zurueck "App nicht installiert: $(tail -c 300 "$B/app.log")"
 [ -f "$S/$N/service.js" ] && [ -f "$L/services.d/$N.service" ] || zurueck "Der Schlafdienst hat die App-Installation nicht ueberstanden"
 

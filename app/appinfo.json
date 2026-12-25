@@ -1,5 +1,5 @@
 {
-    "id": "siriremote.proxy",
+    "id": "io.github.chochb.remoteproxy",
     "vendor": "RemoteProxy",
     "title": "RemoteProxy",
     "type": "web",
@@ -7,5 +7,5 @@
     "icon": "icon80.png",
     "largeIcon": "icon130.png",
     "iconColor": "#1b2027",
-    "appDescription": "Funktioniert mit der Siri Remote: am LG-TV koppeln, den LG und den Apple TV steuern"
+    "appDescription": "Use an Apple Siri Remote with this LG TV and an Apple TV"
 }

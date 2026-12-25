@@ -39,9 +39,9 @@ rm -f "$DIENST/service.js" "$DIENST/package.json" "$DIENST/services.json"; [ -d 
 rm -f "$L/services.d/siriremote.proxy.service.service" "$L/roles.d/siriremote.proxy.service.json" "$L/client-permissions.d/siriremote.proxy.service.json" "$L/manifests.d/siriremote.proxy.service.json"
 ls-control scan-services >/dev/null 2>&1
 # App
-for a in siriremote.menu siriremote.proxy; do
-  [ $a = siriremote.proxy ] && [ -e "$B/aus-app" ] && { echo "Die App selbst jetzt im Homebrew Channel deinstallieren"; continue; }
+for a in siriremote.menu siriremote.proxy io.github.chochb.remoteproxy; do   # siriremote.proxy: Kennung bis 1.0.1
   A=$APPS/$a; [ -e "$A" ] || continue
+  [ $a != siriremote.menu ] && [ -e "$B/aus-app" ] && { echo "Die App selbst jetzt im Homebrew Channel deinstallieren"; continue; }
   luna-send -i luna://com.webos.appInstallService/dev/remove "{\"id\":\"$a\",\"subscribe\":true}" > "$B/app-weg.log" 2>&1 & P=$!
   i=0; while [ -e "$A" ] && [ $i -lt "${WARTE:-20}" ]; do sleep 1; i=$((i+1)); done; sleep 1; kill $P 2>/dev/null
   [ -e "$A" ] && { echo "REST: Die App $a ist noch da, im Homebrew Channel deinstallieren"; rest=1; }

@@ -58,7 +58,7 @@ tippen.FELDER.forEach(function (f) { ['short', 'double', 'long'].forEach(functio
 // Vorgabe bis 0.17: Wer sie nie geaendert hat, bekommt die neue
 var MENU_ALT = ['SET:picture', 'SET:sound', 'APP:com.webos.app.homeconnect', 'SET:PictureModeSettings', 'SET:SoundOut', 'SET:Timer', 'SET:'];
 var UMBENANNT = { 'APP:siriremote.proxy': 'AKT:app', 'UM:einstellungen': 'SET:', 'UM:apps': 'AKT:apps', 'UM:eingaenge': 'AKT:eingaenge', 'UM:aktionen': 'AKT:aktionen' }; // Dateien bis 0.18.0
-var POWER = 'luna://com.webos.service.tvpower/power/', LAUNCH = 'luna://com.webos.applicationManager/launch', DASHBOARD = 'com.webos.app.homeconnect', SELBST = 'siriremote.proxy';
+var POWER = 'luna://com.webos.service.tvpower/power/', LAUNCH = 'luna://com.webos.applicationManager/launch', DASHBOARD = 'com.webos.app.homeconnect', SELBST = 'io.github.chochb.remoteproxy', SELBST_ALT = 'siriremote.proxy';
 var AKTIONEN = {
   'AKT:home': [M('Hauptmenü'), LAUNCH, { id: 'com.webos.app.fullhome' }, { url: LAUNCH, params: { id: 'com.webos.app.home' } }], // wie die Haustaste; webOS 10 kennt fullhome nicht, dort ist es home
   'AKT:apps': [M('Apps'), LAUNCH, { id: 'com.webos.app.home' }], 'AKT:eingaenge': [M('Eingänge'), 'luna://com.webos.surfacemanager/showInputPicker', {}], // LGs App-Leiste und Eingangswahl
@@ -87,7 +87,7 @@ function catalog(apps, inputs, atv, cec) {
   c = c.concat(Object.keys(AKTIONEN).map(function (a) { return opt([a, T(AKTIONEN[a][0])], M('Aktionen')); }), opt(['APP:' + DASHBOARD, 'Dashboard'], M('Aktionen')));
   (apps || []).forEach(function (a) {
     var id = 'APP:' + a.id;
-    if (APP.test(id) && !HDMI.test(a.id) && a.id !== SELBST && !c.some(function (x) { return x.id === id; })) c.push(mitFarbe(opt([id, String(a.title || a.id)], M('Apps')), a));
+    if (APP.test(id) && !HDMI.test(a.id) && a.id !== SELBST && a.id !== SELBST_ALT && !c.some(function (x) { return x.id === id; })) c.push(mitFarbe(opt([id, String(a.title || a.id)], M('Apps')), a));
   });
   (atv || []).forEach(function (a) { if (ATV.test('ATV:' + a.id)) c.push(opt(['ATV:' + a.id, a.title + ' (Apple TV)'], M('Apps auf dem Apple TV'))); });
   (cec || []).forEach(function (p) {

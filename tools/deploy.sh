@@ -45,4 +45,4 @@ paket() { # ID, Ordner
   $SSH 'N=siriremote.proxy.service; test -f /media/developer/apps/usr/palm/services/$N/service.js && test -f /var/luna-service2-dev/services.d/$N.service' || { echo "FEHLER: Schlafdienst fehlt nach der Installation, tools/dienst_tv.sh neu"; exit 1; }
 }
 paket siriremote.menu app-menue "$2"
-paket siriremote.proxy app "$2"
+paket io.github.chochb.remoteproxy app "$2"
