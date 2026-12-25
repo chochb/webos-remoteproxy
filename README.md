@@ -1,5 +1,8 @@
 # RemoteProxy
 
+[![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/chochb)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/chochb)
+
 **Use an Apple Siri Remote directly on your LG TV, no extra hardware.**
 
 [Deutsch](README.de.md) · [Download](https://github.com/chochb/webos-remoteproxy/releases/latest) · [Installation](#installation) · [Warning](#warning)
@@ -9,7 +12,7 @@
 RemoteProxy runs on rooted LG TVs with webOS and works with the Siri Remote. The TV connects to the remote over Bluetooth.
 A daemon on the TV turns its buttons into LG keys or passes them on to an Apple TV over the network.
 
-**Version 1.0.1. Tested on exactly two TVs, see [Devices](#devices).**
+**Every Siri Remote generation works on both tested TVs, from webOS 5 to webOS 10. See [Devices](#devices).**
 
 ## Features
 
@@ -23,7 +26,7 @@ A daemon on the TV turns its buttons into LG keys or passes them on to an Apple 
 <td width="50%" valign="top"><img src="docs/images/en/notification.webp" alt="Notifications"><br><b>Notifications</b><br>Home Assistant shows messages on the TV, with actions to choose from.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/images/en/doorbell.webp" alt="Video doorbell"><br><b>Video doorbell</b><br>Camera picture, talk and open the door while the movie keeps playing.</td>
+<td width="50%" valign="top"><img src="docs/images/en/doorbell.webp" alt="Video doorbell"><br><b>Video doorbell (experimental)</b><br>Camera picture, talk and open the door while the movie keeps playing.</td>
 <td width="50%" valign="top"><img src="docs/images/en/home.webp" alt="Several remotes"><br><b>Several remotes</b><br>Each with a name, battery level and, if you like, its own settings.</td>
 </tr>
 <tr>
@@ -48,14 +51,12 @@ A daemon on the TV turns its buttons into LG keys or passes them on to an Apple 
 - Battery level, several remotes with their own names and settings, locking single remotes
 - Siri button: Siri on the Apple TV (paired through Apple Home) or a voice satellite for Home Assistant (ESPHome protocol, encrypted), selectable per input and gesture, plus dictation into text fields
 - Shortcuts as a wheel with icons, with adjustable look and position
-- Video doorbell on the TV: picture, talking, opening the door (through Home Assistant and an RTSP camera)
+- Video doorbell on the TV (experimental): picture, talking, opening the door (through Home Assistant and an RTSP camera)
 - Notifications with actions from Home Assistant
 - HDMI inputs with a symbol, your own picture or a downloaded brand icon
 - Live log and error report without private data
 - Illustrated setup on the TV or in the browser
 - Interface in English, German, French, Dutch, Spanish, Italian, Polish and Slovak (machine translated, not checked by native speakers)
-
-Not all of this has been tested on a real TV. Still open are mainly the video doorbell with a real ring and the first installation of this version on a TV that has never run it before.
 
 ## Warning
 - Needs root and the [Homebrew Channel](https://www.webosbrew.org/).
@@ -66,15 +67,17 @@ Not all of this has been tested on a real TV. Still open are mainly the video do
 - Use at your own risk, without any warranty.
 
 ## Devices
-| TV | webOS | Status |
+| | LG OLED CX (OLED55CX9LA) | LG OLED C5 (65") |
 |---|---|---|
-| LG OLED55CX9LA | 5.6.0 | runs 0.35.0. Confirmed with 0.32.6: voice to Home Assistant with both 1st generation remotes, volume on the Apple TV |
-| LG OLED C5 (65") | 10.3.1 | runs 1.0.1. Confirmed, among others: turning on with the Siri Remote, volume on the Apple TV, Siri on the Apple TV, shortcut wheel, notifications, pairing through the setup, update from the app. Between 1 and about 6 a.m. it switches off completely. With the option “Can be turned on at night” (uses more power) it could be turned on in the one night tested so far |
+| webOS | 5.6.0 | 10.3.1 |
+| Siri Remote 1st generation, black (with and without the white ring) | ✅ | ✅ |
+| Siri Remote 2nd generation, silver, Lightning | ✅ | ✅ |
+| Siri Remote 3rd generation, silver, USB-C | ✅ | ✅ |
 
-All other models are untested. A MediaTek Bluetooth chip and a 32-bit ARM Bluetooth service with soft float are required.
+The C5 switches off completely between 1 and about 6 a.m. The option “Can be turned on at night” keeps it reachable for the remote and uses more power.
+
+Other models may work but have not been tried yet. A MediaTek Bluetooth chip and a 32-bit ARM Bluetooth service with soft float are required.
 The check before the setup detects this and changes nothing.
-
-Siri Remotes: 1st generation (black), 2nd generation (silver, Lightning) and silver ones with USB-C have all run on one of these TVs.
 
 ## Installation
 1. Install the package `siriremote.proxy_<version>_all.ipk` from the [release](https://github.com/chochb/webos-remoteproxy/releases/latest) on the TV, for example with [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop).
@@ -124,6 +127,9 @@ Code comments and the documents in `docs/` are in German.
 | `tools/` | building and deploying; `tools/tv/` contains the pairing scripts |
 | `research/` | command line and tests for the Companion protocol (`daemon/companion/`) |
 | `docs/` | protocol of the remote, images |
+
+## Support
+[GitHub Sponsors](https://github.com/sponsors/chochb) or [Buy Me a Coffee](https://buymeacoffee.com/chochb).
 
 ## License
 MIT, see [LICENSE](LICENSE). Third-party parts and sources: [LIZENZEN.md](LIZENZEN.md) (German).
