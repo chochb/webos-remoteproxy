@@ -26,8 +26,8 @@ def norm(ti):
     return ti
 
 def add_data(t):
-    base = './usr/palm/applications/' + app_id
-    for d in ('./usr', './usr/palm', './usr/palm/applications', base):
+    base = 'usr/palm/applications/' + app_id  # ohne ./ davor, wie bei LGs Werkzeug: Das Verzeichnis von webosbrew sucht genau diese Namen
+    for d in ('usr', 'usr/palm', 'usr/palm/applications', base):
         ti = tarfile.TarInfo(d); ti.type = tarfile.DIRTYPE; ti.mtime = int(time.time()); t.addfile(norm(ti))
     for root, dirs, files in os.walk(app_dir):
         dirs.sort()
@@ -38,7 +38,7 @@ def add_data(t):
             if rel == '.' and f == 'appinfo.json':
                 ti = tarfile.TarInfo(base + '/' + f); ti.size = len(appinfo); ti.mtime = int(time.time())
                 t.addfile(norm(ti), io.BytesIO(appinfo)); continue
-            t.add(src, arcname=os.path.normpath(os.path.join(base, rel, f)).replace('usr/', './usr/', 1), filter=norm)
+            t.add(src, arcname=os.path.normpath(os.path.join(base, rel, f)), filter=norm)
 
 size = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(app_dir) for f in fs)
 control = ('Package: %s\nVersion: %s\nSection: misc\nPriority: optional\nArchitecture: all\n'
@@ -46,7 +46,7 @@ control = ('Package: %s\nVersion: %s\nSection: misc\nPriority: optional\nArchite
            % (app_id, ver, size, info.get('title', app_id))).encode()
 
 def add_ctrl(t):
-    ti = tarfile.TarInfo('./control'); ti.size = len(control); ti.mtime = int(time.time())
+    ti = tarfile.TarInfo('control'); ti.size = len(control); ti.mtime = int(time.time())
     t.addfile(norm(ti), io.BytesIO(control))
 
 members = [('debian-binary', b'2.0\n'), ('control.tar.gz', tgz(add_ctrl)), ('data.tar.gz', tgz(add_data))]

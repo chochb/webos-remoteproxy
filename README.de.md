@@ -85,18 +85,37 @@ Andere Modelle können gehen, sind aber noch nicht ausprobiert. Nötig sind ein 
 Die Prüfung vor der Einrichtung erkennt das und verändert dabei nichts.
 
 ## Einrichten
-1. Im Homebrew Channel die Einstellungen öffnen, „Add repository“ wählen, `https://raw.githubusercontent.com/chochb/webos-remoteproxy/main/homebrew.json` eintragen und RemoteProxy aus der Liste installieren. Oder `io.github.chochb.remoteproxy_<Version>_all.ipk` aus dem [Release](https://github.com/chochb/webos-remoteproxy/releases/latest) mit [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) installieren.
-2. Magic Remote bereithalten und die App „RemoteProxy“ öffnen.
-3. „Prüfen“ wählen. Passt der Fernseher, folgt „Einrichten“. Schlägt etwas fehl, wird der alte Zustand wiederhergestellt.
-4. Danach in der App die Siri Remote koppeln. War sie an einem Apple TV gekoppelt, den Hinweisen genau folgen, sonst holt er sie zurück.
+Der Fernseher muss gerootet sein und den [Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) haben. Es gibt drei Wege, die App zu installieren. Danach geht es immer [am Fernseher weiter](#am-fernseher).
 
-Nach der Installation einer neueren Version bietet die App beim nächsten Öffnen „Aktualisieren“ an. Bis 1.0.1 hatte die App eine andere Kennung: die neue daneben installieren und dort „Aktualisieren“ wählen. Kopplungen und Einstellungen bleiben, die alte App wird entfernt.
-
-Ohne Homebrew-Paket, vom Rechner aus per SSH:
-```sh
-tools/anderer_tv.sh pruefen <TV-IP>
-tools/anderer_tv.sh installieren <TV-IP>
+### Weg 1: Homebrew Channel
+Im Homebrew Channel die Einstellungen öffnen, „Add repository“ wählen, diese Adresse eintragen und RemoteProxy aus der Liste installieren:
 ```
+https://raw.githubusercontent.com/chochb/webos-remoteproxy/main/homebrew.json
+```
+
+### Weg 2: Herunterladen und mit dem Dev Manager installieren
+1. Im Homebrew Channel in den Einstellungen den SSH-Server einschalten.
+2. `io.github.chochb.remoteproxy_<Version>_all.ipk` aus dem [neuesten Release](https://github.com/chochb/webos-remoteproxy/releases/latest) laden.
+3. [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop/releases/latest) am Rechner installieren und den Fernseher hinzufügen. Als Verbindung „Use SSH Server by Homebrew Channel (Requires rooted TV)“ wählen.
+4. Unter „Apps“ auf „Install“ klicken und die geladene Datei auswählen.
+
+Die App „Developer Mode“ von LG ist dafür nicht nötig. Auf einem gerooteten Fernseher sollte sie nicht installiert werden, sie [kann das System beschädigen](https://www.webosbrew.org/pages/sdk-configuration). Ihr Zugang allein reicht auch nicht: RemoteProxy braucht Root.
+
+### Weg 3: Skript im Terminal
+Für macOS, Linux und Windows mit WSL. Auch hier muss der SSH-Server im Homebrew Channel eingeschaltet sein. `<TV-IP>` durch die Adresse des Fernsehers ersetzen:
+```sh
+curl -fsSLO https://raw.githubusercontent.com/chochb/webos-remoteproxy/main/install.sh
+sh install.sh <TV-IP>
+```
+Das [Skript](install.sh) lädt das neueste Release, vergleicht die Prüfsumme und installiert die App per SSH. Ist auf dem Fernseher kein SSH-Schlüssel hinterlegt, fragt SSH nach dem Passwort von root. Ein bereits geladenes Paket lässt sich als zweite Angabe mitgeben: `sh install.sh <TV-IP> <Paket.ipk>`.
+
+### Am Fernseher
+1. Magic Remote bereithalten und die App „RemoteProxy“ öffnen.
+2. „Prüfen“ wählen. Passt der Fernseher, folgt „Einrichten“. Schlägt etwas fehl, wird der alte Zustand wiederhergestellt.
+3. Danach in der App die Siri Remote koppeln. War sie an einem Apple TV gekoppelt, den Hinweisen genau folgen, sonst holt er sie zurück.
+
+### Aktualisieren
+Eine neuere Version auf demselben Weg darüber installieren und die App öffnen, sie bietet dann „Aktualisieren“ an. Bis 1.0.1 hatte die App eine andere Kennung: die neue daneben installieren und dort „Aktualisieren“ wählen. Kopplungen und Einstellungen bleiben, die alte App wird entfernt.
 
 ## Entfernen
 In der App unter „Einrichtung und System“ „Von diesem Fernseher entfernen“ wählen und die Mitteilung abwarten.
@@ -118,6 +137,12 @@ tools/build_filter.sh      # Filter für ARM, samt Simulationstests
 tools/build_cec.sh
 tools/test_alle.sh         # alle Tests am Rechner
 tools/paket.sh             # dist/*.ipk und Manifest
+```
+
+Direkt aus dem Quellcode auf den Fernseher, ohne das Paket aus dem Release (braucht einen SSH-Schlüssel auf dem TV):
+```sh
+tools/anderer_tv.sh pruefen <TV-IP>
+tools/anderer_tv.sh installieren <TV-IP>
 ```
 
 ## Aufbau

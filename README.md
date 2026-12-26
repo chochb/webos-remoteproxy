@@ -85,18 +85,37 @@ Other models may work but have not been tried yet. A MediaTek Bluetooth chip and
 The check before the setup detects this and changes nothing.
 
 ## Installation
-1. In the Homebrew Channel open the settings, choose “Add repository”, enter `https://raw.githubusercontent.com/chochb/webos-remoteproxy/main/homebrew.json` and install RemoteProxy from the list. Or install `io.github.chochb.remoteproxy_<version>_all.ipk` from the [release](https://github.com/chochb/webos-remoteproxy/releases/latest) with [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop).
-2. Keep the Magic Remote at hand and open the “RemoteProxy” app.
-3. Choose “Check”. If the TV is suitable, “Set up” follows. If something fails, the previous state is restored.
-4. Then pair the Siri Remote in the app. If it was paired with an Apple TV, follow the instructions exactly, otherwise the Apple TV takes it back.
+The TV has to be rooted and needs the [Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel). There are three ways to install the app. After that, always [continue on the TV](#on-the-tv).
 
-After you install a newer version, the app offers “Update” the next time you open it. Up to 1.0.1 the app had a different ID: install the new one next to it and choose “Update” there. Pairings and settings are kept, and the old app is removed.
-
-Without the Homebrew package, from a computer over SSH:
-```sh
-tools/anderer_tv.sh pruefen <TV-IP>        # check
-tools/anderer_tv.sh installieren <TV-IP>   # install
+### Option 1: Homebrew Channel
+In the Homebrew Channel open the settings, choose “Add repository”, enter this address and install RemoteProxy from the list:
 ```
+https://raw.githubusercontent.com/chochb/webos-remoteproxy/main/homebrew.json
+```
+
+### Option 2: Download and install with Dev Manager
+1. Turn on the SSH server in the Homebrew Channel settings.
+2. Download `io.github.chochb.remoteproxy_<version>_all.ipk` from the [latest release](https://github.com/chochb/webos-remoteproxy/releases/latest).
+3. Install [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop/releases/latest) on your computer and add the TV. As the connection mode choose “Use SSH Server by Homebrew Channel (Requires rooted TV)”.
+4. Under “Apps” click “Install” and pick the downloaded file.
+
+You do not need LG's “Developer Mode” app for this. Do not install it on a rooted TV, it [may break the system](https://www.webosbrew.org/pages/sdk-configuration). Its access alone would not be enough either: RemoteProxy needs root.
+
+### Option 3: Script in the terminal
+For macOS, Linux and Windows with WSL. The SSH server in the Homebrew Channel has to be turned on here too. Replace `<TV-IP>` with the address of your TV:
+```sh
+curl -fsSLO https://raw.githubusercontent.com/chochb/webos-remoteproxy/main/install.sh
+sh install.sh <TV-IP>
+```
+The [script](install.sh) downloads the latest release, compares the checksum and installs the app over SSH. If there is no SSH key on the TV, SSH asks for the root password. You can pass a package you already downloaded as a second argument: `sh install.sh <TV-IP> <package.ipk>`.
+
+### On the TV
+1. Keep the Magic Remote at hand and open the “RemoteProxy” app.
+2. Choose “Check”. If the TV is suitable, “Set up” follows. If something fails, the previous state is restored.
+3. Then pair the Siri Remote in the app. If it was paired with an Apple TV, follow the instructions exactly, otherwise the Apple TV takes it back.
+
+### Updating
+Install the newer version over the old one in the same way and open the app, it then offers “Update”. Up to 1.0.1 the app had a different ID: install the new one next to it and choose “Update” there. Pairings and settings are kept, and the old app is removed.
 
 ## Uninstalling
 In the app, open “Setup and system”, choose “Remove from this TV” and wait for the notification.
@@ -118,6 +137,12 @@ tools/build_filter.sh      # filter for ARM, including simulation tests
 tools/build_cec.sh
 tools/test_alle.sh         # all tests on the computer
 tools/paket.sh             # dist/*.ipk and manifest
+```
+
+Straight from the source to the TV, without the release package (needs an SSH key on the TV):
+```sh
+tools/anderer_tv.sh pruefen <TV-IP>        # check
+tools/anderer_tv.sh installieren <TV-IP>   # install
 ```
 
 ## Structure
