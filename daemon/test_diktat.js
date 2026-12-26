@@ -31,7 +31,7 @@ function feld(davor) { return R.baue({ $version: 100000, $top: { sessionUUID: ne
   function leer() { hin = []; raus = []; rufe = []; text = []; gesagt = []; logs = []; }
   var lg = { bild: false, schreib: function (t) { text.push(t); return Promise.resolve(); } };
   // LG: vor der Frage geht nichts hinaus, danach alles; der Text landet im Feld, nichts davon im Log oder auf dem Bild
-  ziel = lg; var n = await halte(900); assert.deepStrictEqual(raus, []); assert(rufe.length === 1 && rufe[0].d === 'assist_satellite.ask_question' && rufe[0].m.vorlagen.entity_id.indexOf('62:75:6c:00:00:01') > 0);
+  ziel = lg; var n = await halte(900); assert.deepStrictEqual(raus, []); assert(rufe.length === 1 && rufe[0].d === 'assist_satellite.ask_question' && rufe[0].m.vorlagen.entity_id.indexOf('62:75:6c:00:00:01') > 0); assert(rufe[0].x.preannounce === undefined && rufe[0].m.vorlagen.preannounce === '{{ false }}');
   s.von('ansage', '', true, S.ADRESSE + 'falsch'); assert.deepStrictEqual(raus, ['start', 'ende'], 'fremde Frage: leerer Lauf'); raus = []; s.von('lauf', 0, { code: 'stt-no-text-recognized' }); s.leer = 0;
   frage(); assert.strictEqual(raus.length, n + 2); assert(raus[0] === 'start' && raus[raus.length - 1] === 'ende'); s.von('lauf', 1, {}); s.von('lauf', 4, { text: 'Licht aus.' }); s.von('lauf', 2, {}); await wait(10);
   assert.deepStrictEqual(text, ['Licht aus']); assert(!s.dik && !/Licht/.test(logs.join() + hin.join() + gesagt.join()));

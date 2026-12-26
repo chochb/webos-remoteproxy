@@ -8,8 +8,9 @@ function unser(m) { return i18n.alle(TITEL).concat(i18n.alle(M('Favoriten'))).so
 function lunaOnce(url, params, cb) {
   var out = '', done = false, p = spawn('luna-send', ['-i', url, JSON.stringify(params)]);
   function end(m) { if (done) return; done = true; clearTimeout(t); setTimeout(function () { try { p.kill(); } catch (e) {} }, 0); cb(m); }
-  var t = setTimeout(function () { end({ returnValue: false, errorText: 'Zeitlimit' }); }, 4000);
-  p.stdout.on('data', function (d) { out += d; var i = out.indexOf('\n'); if (i >= 0) { try { end(JSON.parse(out.slice(0, i))); } catch (e) { end({ returnValue: false, errorText: 'Antwort unlesbar' }); } } });
+  var t = setTimeout(function () { end({ returnValue: false, errorText: out ? 'Antwort unlesbar' : 'Zeitlimit' }); }, 4000);
+  // Eine Antwort endet am Zeilenende, manche Dienste (com.webos.service.ime) verteilen sie aber auf mehrere Zeilen
+  p.stdout.on('data', function (d) { out += d; for (var i = out.indexOf('\n'); i >= 0 && !done; i = out.indexOf('\n', i + 1)) { var m = null; try { m = JSON.parse(out.slice(0, i)); } catch (e) {} if (m) end(m); } });
   p.on('error', function (e) { end({ returnValue: false, errorText: e.message }); });
   p.on('exit', function () { end({ returnValue: false, errorText: 'keine Antwort' }); });
 }

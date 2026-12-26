@@ -76,9 +76,9 @@ if [ $c = 0 ] && [ -s $NEU ]; then
     i=0; ok=0; while [ $ab = 0 ] && [ $i -lt ${HIDWARTE:-60} ]; do
       sleep 1; i=$((i+1)); [ -n "$(ls /sys/class/hidraw 2>/dev/null)" ] && grep -qiE "HID_UNIQ=($rev|$lg)" /sys/class/hidraw/*/device/uevent 2>/dev/null && { ok=1; break; }
       kill -0 $P 2>/dev/null && ! grep -q '"returnValue":false' $MARKE.hid && continue
-      kill $P 2>/dev/null; luna-send -i luna://com.webos.service.bluetooth2/hid/connect "{\"address\":\"$lg\",\"subscribe\":true}" > $MARKE.hid 2>&1 & P=$!
+      kill -9 $P 2>/dev/null; luna-send -i luna://com.webos.service.bluetooth2/hid/connect "{\"address\":\"$lg\",\"subscribe\":true}" > $MARKE.hid 2>&1 & P=$!
     done
-    trap - INT TERM; echo "Warten beendet"; [ $ok = 1 ] && sleep 4; kill $P 2>/dev/null; sleep 2; rm -f $MARKE.hid; $D/hcifilter_on.sh
+    trap - INT TERM; echo "Warten beendet"; [ $ok = 1 ] && sleep 4; kill -9 $P 2>/dev/null; sleep 2; rm -f $MARKE.hid; $D/hcifilter_on.sh
     [ $ok = 1 ] || echo "ACHTUNG: HID-Eintrag fehlt, die Remote meldet sich nicht von selbst zurueck"
   fi
   echo "Gekoppelt: $adr"

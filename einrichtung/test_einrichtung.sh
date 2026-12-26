@@ -82,8 +82,9 @@ inst; soll "Vorhandene Env-Zeile bleibt" 'grep -q "^FOO=1" $W/var/systemd/system
 inst; echo "02:00:00:00:00:01" > "$W/home/root/siriremote/hcifilter/peers"; UNPAIR_FEHLER=1 weg; soll "Entkoppeln misslingt: wird gemeldet" 'grep -q "^ENDE 1" $T/aus.txt && grep -q "^REST: Eine Siri" $T/aus.txt'
 
 for k in FILTER=kaputt FILTER=ungeladen FILTER=daneben DAEMON_TOT=1 APP_FEHLER=1; do neu; v=$(baum); (export "$k"; inst); soll "Rueckbau bei $k" 'grep -q "^FEHLER" $T/aus.txt && grep -q "^ENDE 1" $T/aus.txt && gleich'; done
-neu; rm "$W/dev/stpbt"; mkdir -p "$W/sys/class/bluetooth/hci0"; v=$(baum); inst; soll "C5-Weg ohne --ungeprueft: abgelehnt" 'grep -q UNGEPRUEFT $T/aus.txt && gleich'
+neu; rm "$W/dev/stpbt"; mkdir -p "$W/sys/class/bluetooth/hci0"; v=$(baum); inst; soll "HCI-Weg mit fremdem Treiber: abgelehnt" 'grep -q UNGEPRUEFT $T/aus.txt && gleich'
 inst --ungeprueft; soll "C5-Weg: installiert, Wecken aus" 'grep -q "^ENDE 0" $T/aus.txt && [ -e $W/home/root/siriremote/daemon/weckfilter-aus ]'; weg; soll "C5-Weg: entfernt" 'grep -q "^ENDE 0" $T/aus.txt && gleich'
+neu; rm "$W/dev/stpbt"; mkdir -p "$W/sys/class/bluetooth/hci0"; mv "$W/sys/module/btmtk_usb" "$W/sys/module/btmt7921_usb"; echo "Rockhopper release 10.3.1-3006 (test)" > "$W/etc/starfish-release"; v=$(baum); sh "$P/einrichtung/pruefen.sh" > "$T/aus.txt" 2>&1; c=$?; soll "OLED C5: PASST ohne Warnung" '[ $c = 0 ] && gleich'
 neu; rm "$W/dev/stpbt"; v=$(baum); inst --ungeprueft; soll "Kein MediaTek: abgelehnt, nichts veraendert" 'grep -q "PASST NICHT" $T/aus.txt && gleich'
 neu; echo "Rockhopper release 6.3.0-1 (test)" > "$W/etc/starfish-release"; v=$(baum); inst; soll "Andere webOS-Version: abgelehnt" 'grep -q UNGEPRUEFT $T/aus.txt && gleich'; inst --ungeprueft; soll "Andere webOS-Version mit --ungeprueft" 'grep -q "^ENDE 0" $T/aus.txt'
 neu; v=$(baum); MENUE_FEHLER=1; export MENUE_FEHLER; inst; unset MENUE_FEHLER; soll "Ohne eigenes Menue: Installation laeuft durch" 'grep -q "^Hinweis" $T/aus.txt && grep -q "^ENDE 0" $T/aus.txt'; weg; soll "Ohne eigenes Menue: entfernt" 'grep -q "^ENDE 0" $T/aus.txt && gleich'

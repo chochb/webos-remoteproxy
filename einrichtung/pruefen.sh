@@ -1,7 +1,7 @@
 #!/bin/sh
 # Prueft nur lesend, ob RemoteProxy auf diesem LG laufen kann. Aendert nichts und legt nichts an.
 # Aufruf vom Mac: tools/anderer_tv.sh pruefen <TV-IP>
-# Ergebnis (letzte Zeile, Code): PASST 0 | UNGEPRUEFT 1 (nichts spricht dagegen, aber anders als der belegte OLED55CX) | PASST NICHT 2
+# Ergebnis (letzte Zeile, Code): PASST 0 | UNGEPRUEFT 1 (nichts spricht dagegen, aber anders als bei OLED CX und OLED C5) | PASST NICHT 2
 # W: Wurzel fuer Tests. Seriennummern und Adressen werden nicht ausgegeben.
 W=${W:-}; PATH=$PATH:/usr/sbin:/sbin; export PATH
 nein=0; offen=0
@@ -18,21 +18,21 @@ feld() { sed -n "s/.*\"$1\" *: *\"\([^\"]*\)\".*/\1/p" | head -1; }
 rel=$(cat $W/etc/starfish-release 2>/dev/null); ver=$(echo "$rel" | cut -d' ' -f3)
 s=$(luna luna://com.webos.service.tv.systemproperty/getSystemInfo '{"keys":["modelName","firmwareVersion","sdkVersion","boardType"]}')
 info "Modell $(echo "$s" | feld modelName), webOS $(echo "$s" | feld sdkVersion), Firmware $(echo "$s" | feld firmwareVersion), Board $(echo "$s" | feld boardType), Kernel $(uname -m)"
-case "$ver" in 5.*) gut "webOS $ver" ;; "") frag "webOS-Version nicht lesbar" ;; *) frag "webOS $ver, belegt sind 5.6.0 (OLED CX) und 10.3 (OLED C5)" ;; esac
+case "$ver" in 5.*|10.3|10.3.*) gut "webOS $ver" ;; "") frag "webOS-Version nicht lesbar" ;; *) frag "webOS $ver, belegt sind 5.6.0 (OLED CX) und 10.3 (OLED C5)" ;; esac
 
 H=$W/media/developer/apps/usr/palm/services/org.webosbrew.hbchannel.service
 [ -f $H/run-js-service ] && gut "Homebrew Channel" || aus "Homebrew Channel (run-js-service)"
 [ -d $W/var/lib/webosbrew ] && gut "Autostart-Ordner von Homebrew" || frag "/var/lib/webosbrew fehlt, Autostart ungewiss"
 [ -d $W/var/luna-service2-dev/services.d ] && [ -d $W/var/luna-service2-dev/manifests.d ] && gut "Luna-Ordner fuer Dienste" || aus "/var/luna-service2-dev (Schlafdienst)"
 for b in node luna-send systemctl ls-control flock setsid run-parts awk; do hat $b || aus "Programm $b"; done
-if hat node; then v=$(node -v); case "$v" in v[0-7].*) aus "node $v ist zu alt" ;; v8.*) gut "node $v" ;; *) frag "node $v, belegt sind v8 und v16" ;; esac; fi
+if hat node; then v=$(node -v); case "$v" in v[0-7].*) aus "node $v ist zu alt" ;; v8.*|v16.*) gut "node $v" ;; *) frag "node $v, belegt sind v8 und v16" ;; esac; fi
 
 f=; for d in fluoride-mtk bluedroid-mtk; do [ -r $W/mnt/lg/cmn_data/btsvc/$d/rec/bluedroid/bt_config.conf ] && f=$d; done
 [ -n "$f" ] && gut "Schluesseldatei des LG gefunden ($f)" || aus "Schluesseldatei des LG nicht gefunden: Koppeln koennte nicht geprueft werden"
 # Bluetooth: Der Filter klinkt sich in /dev/stpbt (CX) oder in den HCI-Socket (C5) ein, beides MediaTek
 if [ -e $W/dev/stpbt ]; then gut "/dev/stpbt (MediaTek-Bluetooth, Weg wie am CX)"; tr=btmtk_usb
 elif [ -e $W/sys/class/bluetooth/hci0 ]; then
-  tr=btmt7921_usb; frag "Bluetooth ueber den HCI-Socket (hci0, Weg wie am C5): bisher nur auf einem OLED C5 (webOS 10.3) gelaufen"
+  tr=btmt7921_usb; gut "Bluetooth ueber den HCI-Socket (hci0, Weg wie am C5)"
 else tr=; aus "Weder /dev/stpbt noch hci0: kein passender Bluetooth-Chip, der Filter haette keine Wirkung"; fi
 t=$(ls $W/sys/module 2>/dev/null | grep -i '^btmt' | tr '\n' ' '); case " $t" in *" ${tr:-?} "*) gut "Treiber $t" ;; *) frag "Treiber ${t:-unbekannt}, bekannt sind btmtk_usb und btmt7921_usb" ;; esac
 c=$(for d in $W/sys/bus/usb/devices/*; do [ "$(cat $d/idVendor 2>/dev/null)" = 0e8d ] && cat $d/idProduct; done | sort -u | tr '\n' ' ')

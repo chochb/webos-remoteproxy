@@ -13,7 +13,7 @@ var fs = require('fs');
 var path = require('path');
 var spawn = require('child_process').spawn;
 
-var icons = require('./icons'), bildton = require('./bildton'), anschluss = require('./anschluss'), marken = require('./marken');
+var icons = require('./icons'), bildton = require('./bildton'), anschluss = require('./anschluss'), marken = require('./marken'), Mikrofontaste = require('./mikrofontaste').Mikrofontaste;
 var i18n = require('./i18n'), T = i18n.T, M = i18n.M;
 var remote = require('./remote');
 var lgkeys = require('./lgkeys');
@@ -29,7 +29,7 @@ var einrichten = require('./einrichten'), bericht = require('./bericht'), protok
 var akku = require('./akku'), namen = require('./namen'), Tastentest = require('./tastentest').Tastentest, Sperren = require('./sperren').Sperren, Start = require('./start').Start, nachts = require('./nacht');
 var Link = require('./companion/link').Link, Tasten = require('./companion/tasten').Tasten, Koppeln = require('./companion/koppeln').Koppeln, AtvApps = require('./companion/apps').Apps, Bilder = require('./bilder').Bilder, finger = require('./companion/finger');
 
-var VERSION = '1.1.0';
+var VERSION = '1.1.2';
 var PORT = parseInt(process.env.PORT || '8765', 10);
 var PUBLIC = path.join(__dirname, 'public');
 var REPORT_HISTORY = 300;
@@ -574,7 +574,7 @@ function settingsState() { var zg = zugang.liste(); var mitRing = setup.remotes(
 // Einrichtung (onboarding.html): Siri Remote koppeln, LG-Einstellungen; Verlauf als Ereignis "setup"
 var probe = new Tastentest({ log: log, lgAn: function () { return lgAn; } });
 var setup = new einrichten.Setup({ log: log, test: function (an) { probe.setze(an); }, vergessen: function (a) { sperren.vergiss(a); siri.vergiss(a); weck.vergiss(a); stand.vergiss(a); rufname.vergiss(a); eigeneWeg(a); if (aktiv === a) aktiv = null; if (swipes[a]) { swipes[a].end(); delete swipes[a]; } broadcast('remote-link', siri.state.link); melden(); }, emit: function (s) { broadcast('setup', s); if (!s.laeuft && weck) weck.nachholen(); }, luna: quickmenu.lunaOnce, dir: path.join(__dirname, '../hcifilter'), merk: path.join(__dirname, 'lg-werte-vorher.json') });
-new (require('./appweg').Appweg)({ log: log, entfernen: function () { setup.entfernen(); } }).start(); // App deinstalliert: auch der Rest geht
+new (require('./appweg').Appweg)({ log: log, sagen: function (t) { hinweis(T(t)); }, entfernen: function () { setup.entfernen(); } }).start(); // App deinstalliert: auch der Rest geht
 setup.anlauf();
 // Entkoppelt: ihre eigenen Einstellungen loeschen
 function eigeneWeg(a) { if (!conf.remotes[a]) return; delete conf.remotes[a]; applySettings(); try { settings.save(CONF_FILE, conf); } catch (e) { log('[einstellungen]', e.message); } }
@@ -609,6 +609,7 @@ function siriWeg(doppelt, addr) {
 // Offenes Textfeld fuers Diktat. Der LG meldet es selbst; seine Meldung kann den Inhalt des Feldes enthalten, deshalb nie ins Log
 var lgFeld = { offen: false, geheim: false };
 lunaSubscribe('tastatur', 'luna://com.webos.service.ime/registerRemoteKeyboard', { subscribe: true }, function (m) { var w = m.currentWidget; if (w) lgFeld = { offen: w.focus === true, geheim: w.hiddenText === true || w.contentType === 'password' }; }, true, 5);
+var mikrofontaste = new Mikrofontaste({ gefunden: function () { hinweis(T('Zum Diktieren die Siri-Taste halten und sprechen')); } });
 function textfeld(cb, addr) {
   if (settings.stumm(conf, addr, sprechOrt())) return cb(null); // fuer diese Remote eigens abgeschaltet: Dann hoert auch das Diktat nicht zu
   if (conf.diktat.lg && lgFeld.offen && sprechOrt() === 'lg') return cb({ geheim: lgFeld.geheim, bild: false, schreib: function (t) { return luna('luna://com.webos.service.ime/insertText', { text: t, replace: false }); } });
@@ -648,6 +649,7 @@ var siri = remote.connect(process.env.HCIFILTER_SOCK || '/tmp/hcifilter.sock', f
   if (type === 'button' && klingel.taste(addr, data.name, data.down)) { data.address = addr; log('[remote]', addr.slice(-5), data.name, data.down ? 'gedrueckt' : 'losgelassen', '(Klingel)'); if (data.down) benutzt(addr); return broadcast('remote-button', data); }
   if (type === 'button' && !(data.down && (probe.aktiv() || weck.zu)) && mitteilung.taste(addr, data.name, data.down)) { data.address = addr; log('[remote]', addr.slice(-5), data.name, data.down ? 'gedrueckt' : 'losgelassen', '(Mitteilung)'); if (data.down) benutzt(addr); return broadcast('remote-button', data); }
   if (type === 'button' && data.name === 'Siri' && !(data.down && (probe.aktiv() || weck.zu))) satellit.taste(addr, data.down);
+  if (type === 'button' && data.name === 'Select' && data.down && lgFeld.offen && !lgFeld.geheim && conf.diktat.lg && satellit.geraet.kunde && !settings.stumm(conf, addr, 'lg') && sprechOrt() === 'lg') mikrofontaste.ok();
   if (type === 'button' || type === 'touch') data.address = addr; // zum Erkennen, welche Remote man in der Hand hat
   if (type === 'button' && data.down) { benutzt(addr); if (lgAn && data.name !== 'Power') start.taste(); }
   // Nach "Bildschirm aus" holt jede Taste ausser Lautstaerke und Stumm das Bild zurueck

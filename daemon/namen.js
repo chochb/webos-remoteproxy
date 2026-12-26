@@ -3,7 +3,7 @@
 // Eigene Datei: "Auf Vorgaben zuruecksetzen" laesst die Namen stehen, Entkoppeln loescht den der Remote.
 var fs = require('fs'), akku = require('./akku'), i18n = require('./i18n'), T = i18n.T, M = i18n.M;
 var MAX = 24, ADR = /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/;
-var VORSCHLAG = [M('Wohnzimmer'), M('Schlafzimmer'), M('K\u00fcche'), M('Kinderzimmer'), M('G\u00e4ste')];
+var VORSCHLAG = [M('Eltern'), M('Kinder'), M('G\u00e4ste'), M('Couch'), M('Ersatz')];
 
 // o: file, log, addrs() bekannte Adressen, gen1() Adressen der 1. Gen als Objekt
 function Namen(o) {

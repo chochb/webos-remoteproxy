@@ -16,7 +16,7 @@ sleep 8
 ok=0
 for i in 1 2 3 4 5 6; do
   : > $D/status.out # sonst zaehlt eine alte Antwort
-  luna-send -i luna://com.webos.service.bluetooth2/adapter/getStatus '{}' >> $D/status.out 2>&1 & P=$!; sleep 2; kill $P 2>/dev/null
+  luna-send -i luna://com.webos.service.bluetooth2/adapter/getStatus '{}' >> $D/status.out 2>&1 & P=$!; sleep 2; kill -9 $P 2>/dev/null
   grep -q '"powered":true' $D/status.out && { ok=1; break; }
   sleep 3
 done

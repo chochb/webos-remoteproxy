@@ -65,9 +65,10 @@ Sprache.prototype.diktat = function (feld) {
   var self = this, d = this.dik = { token: require('crypto').randomBytes(8).toString('hex'), feld: feld, offen: false, los: false, puffer: [] };
   d.uhr = setTimeout(function () { self.o.log('[sprache] Fehler: Home Assistant fragt nicht nach dem Diktat'); self.diktatEnde(d, TX('Home Assistant nimmt das Diktat nicht an')); }, this.o.frageMs || FRAGE_MS);
   // Die Antwort kommt schon als Ereignis, hier zaehlt nur ein Fehler. Der Text soll nicht noch einmal ueber die Leitung
-  var ok = this.geraet.ruf('assist_satellite.ask_question', { question_media_id: ADRESSE + d.token, preannounce: 'false' }, function (gut, text) {
+  // preannounce als Vorlage: Direkte Werte kommen als Text an, Home Assistant verlangt hier aber einen Wahrheitswert
+  var ok = this.geraet.ruf('assist_satellite.ask_question', { question_media_id: ADRESSE + d.token }, function (gut, text) {
     if (gut || self.dik !== d || d.offen) return; self.o.log('[sprache] Fehler beim Diktat:', text); self.diktatEnde(d, TX('Home Assistant nimmt das Diktat nicht an'));
-  }, '{{ 1 }}', { vorlagen: { entity_id: satellit(this.o.mac) }, ms: MAX_MS + TEXT_MS });
+  }, '{{ 1 }}', { vorlagen: { entity_id: satellit(this.o.mac), preannounce: '{{ false }}' }, ms: MAX_MS + TEXT_MS });
   if (!ok) this.diktatEnde(d, TX('Home Assistant nimmt das Diktat nicht an')); return d;
 };
 Sprache.prototype.diktatLos = function (d) {

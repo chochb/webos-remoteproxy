@@ -58,7 +58,7 @@ echo "App"
 app() { # ID, Paket, appinfo.json
   luna-send -i luna://com.webos.appInstallService/dev/install "{\"id\":\"$1\",\"ipkUrl\":\"$2\",\"subscribe\":true}" > "$B/app.log" 2>&1 & P=$!
   i=0; while [ $i -lt "${WARTE:-30}" ]; do sleep 1; i=$((i+1)); [ -e "$3" ] && grep -q '"installed"' "$B/app.log" && break; grep -qE 'failed|errorCode' "$B/app.log" && break; done
-  kill $P 2>/dev/null; [ -e "$3" ]
+  kill -9 $P 2>/dev/null; [ -e "$3" ]
 }
 app siriremote.menu "$Q/menue.ipk" "$AM" || echo "Hinweis: Das eigene Shortcuts-Menue fehlt, es gilt der Dialog des LG"
 [ -n "$AUSAPP" ] || app io.github.chochb.remoteproxy "$Q/app.ipk" "$A"

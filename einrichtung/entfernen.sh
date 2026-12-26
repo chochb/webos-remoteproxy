@@ -43,7 +43,7 @@ for a in siriremote.menu siriremote.proxy io.github.chochb.remoteproxy; do   # s
   A=$APPS/$a; [ -e "$A" ] || continue
   [ $a != siriremote.menu ] && [ -e "$B/aus-app" ] && { echo "Die App selbst jetzt im Homebrew Channel deinstallieren"; continue; }
   luna-send -i luna://com.webos.appInstallService/dev/remove "{\"id\":\"$a\",\"subscribe\":true}" > "$B/app-weg.log" 2>&1 & P=$!
-  i=0; while [ -e "$A" ] && [ $i -lt "${WARTE:-20}" ]; do sleep 1; i=$((i+1)); done; sleep 1; kill $P 2>/dev/null
+  i=0; while [ -e "$A" ] && [ $i -lt "${WARTE:-20}" ]; do sleep 1; i=$((i+1)); done; sleep 1; kill -9 $P 2>/dev/null
   [ -e "$A" ] && { echo "REST: Die App $a ist noch da, im Homebrew Channel deinstallieren"; rest=1; }
 done
 [ -e "$B/initd.fehlte" ] && rmdir "$I" 2>/dev/null

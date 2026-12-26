@@ -212,7 +212,7 @@ T.seite();
       },
       pic: function () {
         var ph = laeuft() ? S.phase : '', k = .85, P = alt(model) ? POS.alt : POS.neu, by = 5 + P.Back[1] * k, vy = 5 + P.VolUp[1] * k;
-        if (ph === 'lauter') return svg(520, 400, remote(alt(model) ? model : 'g1', ['VolUp'], 192, 5, k) + '<path d="M370 ' + (5 + POS.alt.VolUp[1] * k) + ' H316" stroke="' + ACC + '" stroke-width="3"/>' + text(378, 11 + POS.alt.VolUp[1] * k, T('mehrmals'), { size: 20, anchor: 'start' }));
+        if (ph === 'lauter') return svg(520, 400, remote(model || 'g2', ['VolUp'], 192, 5, k) + '<path d="M370 ' + vy + ' H316" stroke="' + ACC + '" stroke-width="3"/>' + text(378, vy + 6, T('mehrmals'), { size: 20, anchor: 'start' }));
         if (ph !== 'suche') return svg(520, 400, tv(20, 90, 220, 140, kopp() ? '<path d="M80 72 L103 95 L146 46" fill="none" stroke="#3fbf7f" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>' : '') + '<path d="M255 160 H315" stroke="' + (kopp() ? '#3fbf7f' : '#59616d') + '" stroke-width="5"' + (kopp() ? '' : ' stroke-dasharray="9 9"') + '/>' + remote(model || 'g2', [], 330, 30, .75));
         return svg(520, 400, remote(model || 'g2', ['Back', 'VolUp'], 192, 5, k) + '<path d="M150 ' + by + ' H204 M370 ' + vy + ' H316" stroke="' + ACC + '" stroke-width="3"/>' + text(142, by + 6, alt(model) ? 'MENU' : T('Zur\u00fcck'), { size: 20, anchor: 'end' }) + text(378, vy + 6, T('Lauter'), { size: 20, anchor: 'start' }) + '<g transform="translate(378 ' + (vy + 28) + ')"><rect width="110" height="10" rx="5" fill="#05070a"/><rect class="hold" width="110" height="10" rx="5" fill="' + ACC + '"/>' + text(0, 34, T('5 s halten'), { anchor: 'start' }) + '</g>');
       },
