@@ -1,0 +1,28 @@
+<p><img src="https://raw.githubusercontent.com/chochb/webos-remoteproxy/main/docs/images/en/overview.webp" alt="Several Siri Remotes control the LG TV, an Apple TV and HDMI-CEC devices" width="900"></p>
+<p><b>Use your Apple Siri Remotes directly on your LG TV. No extra hardware.</b></p>
+<ul>
+<li><b>Several remotes:</b> Siri Remotes of every generation, each with its own name, battery level and settings</li>
+<li><b>One remote for everything:</b> the LG TV, an Apple TV over the network, and receivers, consoles or players over HDMI-CEC</li>
+<li><b>Voice:</b> hold the Siri button for Siri on the Apple TV and/or Home Assistant Voice</li>
+<li><b>Shortcuts and favorites:</b> a wheel and a menu on top of the picture</li>
+<li><b>Buttons and touchpad:</b> short, double and long press, swiping, areas to tap</li>
+<li><b>Home Assistant:</b> notifications with actions, video doorbell (experimental)</li>
+</ul>
+<h3>Before you install</h3>
+<ul>
+<li>A filter hooks into the TV's Bluetooth service. A bug there also disables the Magic Remote, so turn on SSH first.</li>
+<li>Tested on LG OLED CX (webOS 5.6) and LG OLED C5 (webOS 10.3). Other models need a MediaTek Bluetooth chip.</li>
+<li>Settings are also available in the browser on port 8765. Other devices have to be allowed on the TV first.</li>
+</ul>
+<h3>Setup</h3>
+<ol>
+<li>Install, then open RemoteProxy with the Magic Remote.</li>
+<li>Choose “Check”. It changes nothing on the TV.</li>
+<li>If the TV is suitable, choose “Set up” and pair your Siri Remotes.</li>
+</ol>
+<h3>Uninstalling</h3>
+<p>Delete the app and leave the TV on. After three minutes RemoteProxy starts to remove itself, the filter and all pairings. After about five minutes everything is gone.</p>
+<h3>Deutsch</h3>
+<p>Deine Apple Siri Remotes direkt am LG-Fernseher, ohne zusätzliche Hardware: LG, Apple TV und HDMI-CEC-Geräte steuern, mit Siri und/oder Home Assistant Voice sprechen. Nach der Installation RemoteProxy öffnen, „Prüfen“ und dann „Einrichten“ wählen. Die App gibt es in acht Sprachen.</p>
+<p><a href="https://github.com/chochb/webos-remoteproxy">Pictures, details and source code on GitHub</a></p>
+<p><small>Not a product of Apple or LG.</small></p>

@@ -8,7 +8,8 @@
       "manifestUrl": "https://github.com/chochb/webos-remoteproxy/releases/latest/download/io.github.chochb.remoteproxy.manifest.json",
       "category": "utility",
       "pool": "main",
-      "shortDescription": "Use an Apple Siri Remote directly on your LG TV, no extra hardware"
+      "shortDescription": "Use your Apple Siri Remotes directly on your LG TV, no extra hardware",
+      "fullDescriptionUrl": "https://raw.githubusercontent.com/chochb/webos-remoteproxy/main/homebrew.html"
     }
   ]
 }

@@ -104,7 +104,7 @@ Then uninstall the app in the Homebrew Channel. If the interface no longer start
 ```sh
 sh /home/root/siriremote-sicherung/entfernen.sh
 ```
-If you only uninstall the app, the daemon notices after about three minutes and removes itself, the filter and all pairings. All remotes are gone for a moment while Bluetooth restarts. If the TV is off, this happens after it is turned on again.
+If you only uninstall the app, the daemon notices this after three minutes and removes itself, the filter and all pairings. Until then the Siri Remotes keep working. After about five minutes everything is gone. All remotes are gone for a moment while Bluetooth restarts. If the TV is off, this happens after it is turned on again.
 
 To turn off only the filter: `/home/root/siriremote/hcifilter/hcifilter_off.sh`
 
