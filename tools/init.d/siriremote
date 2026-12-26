@@ -3,9 +3,16 @@
 # Homebrew wartet auf dieses Skript: nur anstossen, sofort zurueck, immer Code 0.
 # Kopie statt Verweis in den App-Ordner: Wurde die App geloescht, muss noch jemand den Bluetooth-Filter entfernen. Das macht der Daemon
 # (appweg.js) und bei abgeschaltetem Autostart dieses Skript. Danach ist auch diese Datei weg.
-D=/home/root/siriremote/daemon; B=/home/root/siriremote-sicherung; M=/media/developer/apps/usr/palm
+W=${W:-}; Z=$W/home/root/siriremote; D=$Z/daemon; B=$W/home/root/siriremote-sicherung; V=$B/vorher; M=$W/media/developer/apps/usr/palm
+# Strom weg mitten im Update: Der Stand ist gemischt, die Sicherung davor vollstaendig. Bricht auch das ab, beginnt der naechste Start von vorn
+heile() {
+  [ -e $B/unterbrochen ] && [ -s $V/daemon/server.js ] && [ -s $V/hcifilter/hcifilter.so ] || return 0
+  rm -rf $Z/daemon $Z/pairing && cp -a $V/daemon $V/pairing $Z/ && cp -p $V/hcifilter/*.sh $Z/hcifilter/ && cp -p $V/hcifilter/hcifilter.so $Z/hcifilter/hcifilter.so.neu && mv $Z/hcifilter/hcifilter.so.neu $Z/hcifilter/hcifilter.so || return 0
+  if [ -d $V/dienst ] && [ -d $M/services/siriremote.proxy.service ]; then cp -p $V/dienst/* $M/services/siriremote.proxy.service/; fi
+  sync; rm -f $B/unterbrochen
+}
 fehlt() { [ -e $B/aus-app ] && [ -e $M/services/org.webosbrew.hbchannel.service ] && [ ! -e $M/applications/io.github.chochb.remoteproxy ] && [ ! -e $M/applications/siriremote.proxy ]; }
-if [ -x $D/run.sh ] && [ ! -e $D/autostart-aus ]; then $D/run.sh start </dev/null >/dev/null 2>&1 &
+if [ -e $B/unterbrochen ] || [ -x $D/run.sh ] && [ ! -e $D/autostart-aus ]; then ( heile; [ -e $D/autostart-aus ] || $D/run.sh start ) </dev/null >/dev/null 2>&1 &
 elif fehlt; then ( sleep 180; fehlt && cp $B/entfernen.sh /tmp/siriremote-entfernen.sh && setsid sh /tmp/siriremote-entfernen.sh ) </dev/null >/tmp/siriremote-entfernen.log 2>&1 &
 fi
 exit 0

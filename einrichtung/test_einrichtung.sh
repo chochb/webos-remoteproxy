@@ -115,6 +115,19 @@ SD=$W/media/developer/apps/usr/palm/services/siriremote.proxy.service/service.js
 echo "// alt" >> "$SD"; akt; soll "Aktualisieren: Schlafdienst neu" 'grep -q "^ENDE 0" $T/aus.txt && cmp -s $P/daemon/schlaf/service.js $SD' 
 echo "// alt" >> "$SD"; DAEMON_TOT=1; export DAEMON_TOT; akt; unset DAEMON_TOT; soll "Rueckweg: alter Schlafdienst zurueck" 'grep -q "^FEHLER" $T/aus.txt && tail -1 $SD | grep -q alt' 
 
+# Aus Home Assistant (--app): auch die App; faellt sie dabei weg, darf der Daemon nicht alles entfernen
+aktapp() { sh "$P/einrichtung/aktualisieren.sh" --app "$P/app.ipk" > "$T/aus.txt" 2>&1; }
+AW=$W/media/developer/apps/usr/palm/applications/io.github.chochb.remoteproxy; BS=$W/home/root/siriremote-sicherung; : > "$BS/aus-app"; rm "$AW/appinfo.json"
+aktapp; soll "Mit --app: App erneuert, Marke bleibt" 'grep -q "^ENDE 0" $T/aus.txt && [ -e $AW/appinfo.json ] && [ -e $BS/aus-app ] && [ ! -e $BS/aus-app.wartet ] && [ ! -e $BS/unterbrochen ]'
+APP_FEHLER=1; export APP_FEHLER; aktapp; unset APP_FEHLER; soll "Mit --app: Tausch der App misslingt, Daemon neu, nichts wird entfernt" 'grep -q "^Hinweis: Die App" $T/aus.txt && grep -q "^ENDE 0" $T/aus.txt && [ ! -e $BS/aus-app ] && [ -e $BS/aus-app.wartet ]'
+rm "$BS/aus-app.wartet"
+printf '#!/bin/sh\nexit 1\n' | att flock; u=$(baum); akt; soll "Zweites Update zugleich: abgelehnt" 'grep -q "^Abbruch: Es laeuft schon" $T/aus.txt && [ "$(baum)" = "$u" ]'; printf '#!/bin/sh\nexit 0\n' | att flock
+# Strom weg mitten im Update: Autostart holt das Alte zurueck
+akt; echo '{"b":2}' > "$BS/vorher/daemon/einstellungen.json"; echo "// alt" >> "$BS/vorher/daemon/server.js"; echo altfilter > "$BS/vorher/hcifilter/hcifilter.so"; : > "$BS/unterbrochen"; rm "$Z/daemon/run.sh" "$Z/daemon/remote.js"
+akt; soll "Nach Abbruch ohne Neustart: abgelehnt" 'grep -q "^ENDE 1" $T/aus.txt'
+sh "$W/var/lib/webosbrew/init.d/siriremote"; /bin/sleep 1.5; soll "Strom weg im Update: Autostart stellt den alten Stand her" '[ ! -e $BS/unterbrochen ] && [ -x $Z/daemon/run.sh ] && [ -e $Z/daemon/remote.js ] && tail -1 $Z/daemon/server.js | grep -q alt && [ "$(cat $Z/hcifilter/hcifilter.so)" = altfilter ] && grep -q b $Z/daemon/einstellungen.json && tail -1 $T/run.log | grep -q start'
+akt; soll "Danach laesst es sich wieder aktualisieren" 'grep -q "^ENDE 0" $T/aus.txt && cmp -s $P/daemon/server.js $Z/daemon/server.js'
+
 unset UNPAIR_FEHLER   # "VAR=1 funktion" bleibt in sh sonst gesetzt
 # Umzug von der alten App-Kennung (bis 1.0.1): neue App ist daneben installiert und aktualisiert
 AP=media/developer/apps/usr/palm/applications; NEU=$AP/io.github.chochb.remoteproxy; ALT=$AP/siriremote.proxy; DS=media/developer/apps/usr/palm/services/siriremote.proxy.service

@@ -19,7 +19,7 @@ var remote = require('./remote');
 var lgkeys = require('./lgkeys');
 var atvkeys = require('./atvkeys'), cecmenue = require('./cecmenue');
 var quickmenu = require('./quickmenu');
-var eigenmenue = require('./eigenmenue'), klingeln = require('./klingel'), Tonweg = require('./tonweg').Tonweg, Pruefung = require('./klingelpruefung').Pruefung, Mitteilung = require('./mitteilung').Mitteilung;
+var eigenmenue = require('./eigenmenue'), klingeln = require('./klingel'), Tonweg = require('./tonweg').Tonweg, Pruefung = require('./klingelpruefung').Pruefung, Mitteilung = require('./mitteilung').Mitteilung, Update = require('./update').Update;
 var woble = require('./woble');
 var touch = require('./touch');
 var settings = require('./settings');
@@ -29,7 +29,7 @@ var einrichten = require('./einrichten'), bericht = require('./bericht'), protok
 var akku = require('./akku'), namen = require('./namen'), Tastentest = require('./tastentest').Tastentest, Sperren = require('./sperren').Sperren, Start = require('./start').Start, nachts = require('./nacht');
 var Link = require('./companion/link').Link, Tasten = require('./companion/tasten').Tasten, Koppeln = require('./companion/koppeln').Koppeln, AtvApps = require('./companion/apps').Apps, Bilder = require('./bilder').Bilder, finger = require('./companion/finger');
 
-var VERSION = '1.1.3';
+var VERSION = '1.2.0';
 var PORT = parseInt(process.env.PORT || '8765', 10);
 var PUBLIC = path.join(__dirname, 'public');
 var REPORT_HISTORY = 300;
@@ -626,14 +626,23 @@ function klingelSchalter(an) {
   if (an === conf.klingel.an) return; if (an && (!conf.klingel.sensor || !conf.klingel.kamera)) return log('[klingel] Einschalten aus Home Assistant: Sensor oder Kamera fehlt');
   var n = settings.clone(conf); n.klingel.an = an; try { saveSettings(n); log('[klingel] aus Home Assistant', an ? 'eingeschaltet' : 'ausgeschaltet'); } catch (e) { log('[klingel]', e.message); }
 }
-function klingelEigene() {
+// Eigene Entitaeten in Home Assistant, neue nur hinten anhaengen
+function haEigene() {
   return [{ id: 'video_klingel', name: 'Video-Klingel', icon: 'mdi:doorbell-video', an: function () { return conf.klingel.an; }, tu: klingelSchalter },
     { id: 'klingel_probe', name: 'Klingel Probe', icon: 'mdi:television-play', art: 2, tu: function () { log('[klingel] Probe aus Home Assistant', klingel.klingelt(true) ? '' : 'nicht moeglich'); } },
-    { id: 'klingel_testton', name: 'Klingel Testton', icon: 'mdi:volume-high', art: 2, tu: function () { log('[klingel] Testton aus Home Assistant', klingel.klingelt('ton') ? '' : 'nicht moeglich'); } }];
+    { id: 'klingel_testton', name: 'Klingel Testton', icon: 'mdi:volume-high', art: 2, tu: function () { log('[klingel] Testton aus Home Assistant', klingel.klingelt('ton') ? '' : 'nicht moeglich'); } },
+    { id: 'remoteproxy_update', name: 'RemoteProxy', icon: 'mdi:remote-tv', art: 1, stand: function () { return update.stand(); }, tu: function (los) { log('[update] Home Assistant:', los ? 'installieren' : 'nachsehen'); if (los) update.installiere(); else update.pruefe(); } }];
 }
-var satellit = new sprache.Sprache({ web: PORT, feld: textfeld, bild: sprechbild, stimme: function () { return conf.stimme; }, eigene: klingelEigene, aktionen: mitteilungAktionen, log: log, abos: function () { return (conf.klingel.an ? [conf.klingel.sensor] : []).concat(klingelPruefung.abos()); }, wert: function (e, z) { klingel.zustand(e, z); klingelPruefung.wert(e, z); }, wertWeg: function () { klingel.vergiss(); klingelPruefung.vergiss(); }, konf: path.join(__dirname, 'sprache.json'), ip: function () { return process.env.SPRACHE_IP || mdns.eigeneIp(); }, zustand: function () { broadcast('ha', satellit.geraet.zustand()); }, port: process.env.SPRACHE_PORT ? +process.env.SPRACHE_PORT : undefined,
+var update = new Update({ log: log, version: VERSION, datei: path.join(__dirname, 'update.json'), neu: function () { satellit.geraet.zeige(); }, gebraucht: function () { return satellit.geraet.hoert(); }, sagen: function (t) { if (lgAn) hinweis(t); },
+  darf: function () {
+    if (!lgAn) return T('Zum Installieren den Fernseher einschalten.');
+    if (setup.state().laeuft) return T('Gerade wird gekoppelt, versuche es danach noch einmal');
+    if (klingel.aktiv()) return T('Gerade klingelt es, versuche es danach noch einmal'); return '';
+  } });
+var satellit = new sprache.Sprache({ web: PORT, feld: textfeld, bild: sprechbild, stimme: function () { return conf.stimme; }, eigene: haEigene, staende: function () { update.faellig(); }, aktionen: mitteilungAktionen, log: log, abos: function () { return (conf.klingel.an ? [conf.klingel.sensor] : []).concat(klingelPruefung.abos()); }, wert: function (e, z) { klingel.zustand(e, z); klingelPruefung.wert(e, z); }, wertWeg: function () { klingel.vergiss(); klingelPruefung.vergiss(); }, konf: path.join(__dirname, 'sprache.json'), ip: function () { return process.env.SPRACHE_IP || mdns.eigeneIp(); }, zustand: function () { broadcast('ha', satellit.geraet.zustand()); }, port: process.env.SPRACHE_PORT ? +process.env.SPRACHE_PORT : undefined,
   name: 'siri-remote', anzeige: 'Siri Remote', mac: esphome.mac(), version: VERSION, datei: path.join(__dirname, 'esphome-schluessel.json'), dekoder: sprache.dekoder, kodierer: sprache.kodierer, weg: siriWeg, apple: function () { return apple; }, neuKodieren: function () { return fs.existsSync(path.join(__dirname, 'siri-neu-kodieren')); }, an: function () { return control.enabled && lgAn; },
   hinweis: function (t) { hinweis(t.slice(0, 200), function (m) { if (!m.returnValue) log('[sprache] Hinweis', m.errorText || ''); }); } });
+update.start();
 setTimeout(function () { satellit.vorab(); }, 8000);
 var weck = new woble.Arm({ log: log, off: path.join(__dirname, 'weckfilter-aus'), merk: path.join(__dirname, 'remote-adresse'),
   ein: function () { quickmenu.lunaOnce('luna://com.webos.service.tvpower/power/powerOn', { reason: 'remoteKey' }, function (m) { if (m.returnValue !== true) log('[weckfilter] powerOn', m.errorText || JSON.stringify(m)); }); }, handle: function (a) { return siri.handle(a); },

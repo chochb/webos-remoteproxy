@@ -946,5 +946,15 @@
  "Die Icons sind nicht erreichbar. Prüfe die Internetverbindung.": "The icons can't be reached. Check your internet connection.",
  "{0} Icons geladen": "{0} icons loaded",
  "Hersteller-Icons entfernt": "Brand icons removed",
- "Keine Icons erhalten": "No icons received"
+ "Keine Icons erhalten": "No icons received",
+ "Zum Installieren den Fernseher einschalten.": "Turn on the TV to install.",
+ "Gerade klingelt es, versuche es danach noch einmal": "The doorbell is ringing, try again afterwards",
+ "Kopplungen und Einstellungen bleiben erhalten. Der Fernseher muss eingeschaltet sein, die Fernbedienungen können kurz ausfallen.": "Pairings and settings are kept. The TV must be on, and the remotes may stop working briefly.",
+ "Die neue Version ist gerade nicht erreichbar. Es wurde nichts verändert.": "The new version can't be reached right now. Nothing was changed.",
+ "Das geladene Paket ist beschädigt. Es wurde nichts verändert.": "The downloaded package is damaged. Nothing was changed.",
+ "Das Update lässt sich nicht starten. Es wurde nichts verändert.": "The update can't be started. Nothing was changed.",
+ "RemoteProxy {0} wird installiert. Die Fernbedienungen können kurz ausfallen.": "RemoteProxy {0} is being installed. The remotes may stop working briefly.",
+ "RemoteProxy {0} ist installiert": "RemoteProxy {0} is installed",
+ "Das Update auf {0} hat nicht geklappt. Bitte den Fernseher neu starten.": "The update to {0} didn't work. Please restart the TV.",
+ "Das Update auf {0} hat nicht geklappt. Die bisherige Version läuft weiter.": "The update to {0} didn't work. The previous version keeps running."
 }

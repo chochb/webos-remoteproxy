@@ -36,6 +36,7 @@ Sprache.prototype.von = function (art, a, b, c) {
   var o = this.o, self = this, d = this.dik;
   if (art === 'verbunden') return o.log('[sprache] Home Assistant verbunden');
   if (art === 'zustand') { this.vorab(); return o.zustand(); }
+  if (art === 'staende') { if (o.staende) o.staende(); return; }
   if (art === 'wert') { if (o.wert) o.wert(a, b); return; }
   if (art === 'getrennt') { if (o.wertWeg) o.wertWeg(); o.log('[sprache] Home Assistant getrennt'); if (d) this.diktatEnde(d, TX('Home Assistant ist nicht verbunden')); if (this.jetzt && this.jetzt.an && !this.jetzt.apple) this.ende(); return; }
   if (art === 'ansage' && c && c.indexOf(ADRESSE) === 0) { if (d && !d.offen && c === ADRESSE + d.token) this.diktatLos(d);

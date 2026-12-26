@@ -946,5 +946,15 @@
  "Die Icons sind nicht erreichbar. Prüfe die Internetverbindung.": "De iconen zijn niet bereikbaar. Controleer de internetverbinding.",
  "{0} Icons geladen": "{0} iconen geladen",
  "Hersteller-Icons entfernt": "Merkiconen verwijderd",
- "Keine Icons erhalten": "Geen iconen ontvangen"
+ "Keine Icons erhalten": "Geen iconen ontvangen",
+ "Zum Installieren den Fernseher einschalten.": "Zet de tv aan om te installeren.",
+ "Gerade klingelt es, versuche es danach noch einmal": "Er wordt aangebeld, probeer het daarna opnieuw",
+ "Kopplungen und Einstellungen bleiben erhalten. Der Fernseher muss eingeschaltet sein, die Fernbedienungen können kurz ausfallen.": "Koppelingen en instellingen blijven behouden. De tv moet aan staan en de afstandsbedieningen kunnen even uitvallen.",
+ "Die neue Version ist gerade nicht erreichbar. Es wurde nichts verändert.": "De nieuwe versie is nu niet bereikbaar. Er is niets gewijzigd.",
+ "Das geladene Paket ist beschädigt. Es wurde nichts verändert.": "Het gedownloade pakket is beschadigd. Er is niets gewijzigd.",
+ "Das Update lässt sich nicht starten. Es wurde nichts verändert.": "De update kan niet worden gestart. Er is niets gewijzigd.",
+ "RemoteProxy {0} wird installiert. Die Fernbedienungen können kurz ausfallen.": "RemoteProxy {0} wordt geïnstalleerd. De afstandsbedieningen kunnen even uitvallen.",
+ "RemoteProxy {0} ist installiert": "RemoteProxy {0} is geïnstalleerd",
+ "Das Update auf {0} hat nicht geklappt. Bitte den Fernseher neu starten.": "De update naar {0} is mislukt. Start de tv opnieuw op.",
+ "Das Update auf {0} hat nicht geklappt. Die bisherige Version läuft weiter.": "De update naar {0} is mislukt. De vorige versie blijft actief."
 }

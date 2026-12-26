@@ -117,6 +117,8 @@ The [script](install.sh) downloads the latest release, compares the checksum and
 ### Updating
 Install the newer version over the old one in the same way and open the app, it then offers “Update”. Up to 1.0.1 the app had a different ID: install the new one next to it and choose “Update” there. Pairings and settings are kept, and the old app is removed.
 
+If the TV is connected to Home Assistant, the update also shows up there, as the entity “RemoteProxy” with an “Install” button. One press updates everything, app included. The TV has to be on. The TV checks GitHub twice a day while Home Assistant is connected, compares the SHA-256 checksum of the package and never installs an older version. If the new version does not start, the previous one comes back, also after a power cut during the update. This never touches LG's firmware.
+
 ## Uninstalling
 In the app, open “Setup and system”, choose “Remove from this TV” and wait for the notification.
 Then uninstall the app in the Homebrew Channel. If the interface no longer starts, the same works over SSH:

@@ -27,8 +27,11 @@ def norm(ti):
 
 def add_data(t):
     base = 'usr/palm/applications/' + app_id  # ohne ./ davor, wie bei LGs Werkzeug: Das Verzeichnis von webosbrew sucht genau diese Namen
-    for d in ('usr', 'usr/palm', 'usr/palm/applications', base):
+    pak = 'usr/palm/packages/' + app_id  # packageinfo.json wie von ares-package, ohne sie liest die Vertraeglichkeitspruefung von webosbrew das Paket nicht
+    for d in ('usr', 'usr/palm', 'usr/palm/applications', base, 'usr/palm/packages', pak):
         ti = tarfile.TarInfo(d); ti.type = tarfile.DIRTYPE; ti.mtime = int(time.time()); t.addfile(norm(ti))
+    pi = json.dumps({'app': app_id, 'id': app_id, 'loc_name': info.get('title', app_id), 'package_format_version': 2, 'vendor': info.get('vendor', ''), 'version': ver}, indent=4, ensure_ascii=False).encode() + b'\n'
+    ti = tarfile.TarInfo(pak + '/packageinfo.json'); ti.size = len(pi); ti.mtime = int(time.time()); t.addfile(norm(ti), io.BytesIO(pi))
     for root, dirs, files in os.walk(app_dir):
         dirs.sort()
         rel = os.path.relpath(root, app_dir)

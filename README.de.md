@@ -117,6 +117,8 @@ Das [Skript](install.sh) lädt das neueste Release, vergleicht die Prüfsumme un
 ### Aktualisieren
 Eine neuere Version auf demselben Weg darüber installieren und die App öffnen, sie bietet dann „Aktualisieren“ an. Bis 1.0.1 hatte die App eine andere Kennung: die neue daneben installieren und dort „Aktualisieren“ wählen. Kopplungen und Einstellungen bleiben, die alte App wird entfernt.
 
+Ist der Fernseher mit Home Assistant verbunden, erscheint das Update auch dort, als Entität „RemoteProxy“ mit dem Knopf „Installieren“. Ein Druck erneuert alles samt App. Der Fernseher muss dafür eingeschaltet sein. Solange Home Assistant verbunden ist, sieht er zweimal am Tag bei GitHub nach, vergleicht die SHA-256-Prüfsumme des Pakets und installiert nie eine ältere Version. Startet die neue Version nicht, kommt die vorherige zurück, auch nach einem Stromausfall mitten im Update. Die Firmware von LG bleibt davon unberührt.
+
 ## Entfernen
 In der App unter „Einrichtung und System“ „Von diesem Fernseher entfernen“ wählen und die Mitteilung abwarten.
 Danach die App im Homebrew Channel deinstallieren. Startet die Oberfläche nicht mehr, geht dasselbe per SSH:

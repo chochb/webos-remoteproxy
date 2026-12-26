@@ -35,3 +35,5 @@ markenzeichen.js
 marken-geladen.json*
 daemon/bilder/
 protokoll.json
+
+daemon/update.json

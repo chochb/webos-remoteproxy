@@ -946,5 +946,15 @@
  "Die Icons sind nicht erreichbar. Prüfe die Internetverbindung.": "No se puede acceder a los iconos. Comprueba la conexión a internet.",
  "{0} Icons geladen": "{0} iconos cargados",
  "Hersteller-Icons entfernt": "Iconos de marcas quitados",
- "Keine Icons erhalten": "No se recibieron iconos"
+ "Keine Icons erhalten": "No se recibieron iconos",
+ "Zum Installieren den Fernseher einschalten.": "Enciende el televisor para instalar.",
+ "Gerade klingelt es, versuche es danach noch einmal": "Están llamando a la puerta, inténtalo después",
+ "Kopplungen und Einstellungen bleiben erhalten. Der Fernseher muss eingeschaltet sein, die Fernbedienungen können kurz ausfallen.": "Los emparejamientos y ajustes se conservan. El televisor debe estar encendido y los mandos pueden dejar de responder un momento.",
+ "Die neue Version ist gerade nicht erreichbar. Es wurde nichts verändert.": "La nueva versión no está disponible ahora. No se ha cambiado nada.",
+ "Das geladene Paket ist beschädigt. Es wurde nichts verändert.": "El paquete descargado está dañado. No se ha cambiado nada.",
+ "Das Update lässt sich nicht starten. Es wurde nichts verändert.": "No se puede iniciar la actualización. No se ha cambiado nada.",
+ "RemoteProxy {0} wird installiert. Die Fernbedienungen können kurz ausfallen.": "Se está instalando RemoteProxy {0}. Los mandos pueden dejar de responder un momento.",
+ "RemoteProxy {0} ist installiert": "RemoteProxy {0} está instalado",
+ "Das Update auf {0} hat nicht geklappt. Bitte den Fernseher neu starten.": "La actualización a {0} ha fallado. Reinicia el televisor.",
+ "Das Update auf {0} hat nicht geklappt. Die bisherige Version läuft weiter.": "La actualización a {0} ha fallado. La versión anterior sigue funcionando."
 }

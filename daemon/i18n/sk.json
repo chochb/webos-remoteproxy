@@ -946,5 +946,15 @@
  "Die Icons sind nicht erreichbar. Prüfe die Internetverbindung.": "Ikony nie sú dostupné. Skontrolujte internetové pripojenie.",
  "{0} Icons geladen": "Načítané ikony: {0}",
  "Hersteller-Icons entfernt": "Ikony značiek odstránené",
- "Keine Icons erhalten": "Neboli prijaté žiadne ikony"
+ "Keine Icons erhalten": "Neboli prijaté žiadne ikony",
+ "Zum Installieren den Fernseher einschalten.": "Na inštaláciu zapnite televízor.",
+ "Gerade klingelt es, versuche es danach noch einmal": "Niekto zvoní pri dverách, skúste to potom znova",
+ "Kopplungen und Einstellungen bleiben erhalten. Der Fernseher muss eingeschaltet sein, die Fernbedienungen können kurz ausfallen.": "Spárovania a nastavenia zostanú zachované. Televízor musí byť zapnutý a ovládače môžu nakrátko prestať fungovať.",
+ "Die neue Version ist gerade nicht erreichbar. Es wurde nichts verändert.": "Nová verzia je teraz nedostupná. Nič sa nezmenilo.",
+ "Das geladene Paket ist beschädigt. Es wurde nichts verändert.": "Stiahnutý balík je poškodený. Nič sa nezmenilo.",
+ "Das Update lässt sich nicht starten. Es wurde nichts verändert.": "Aktualizáciu sa nedá spustiť. Nič sa nezmenilo.",
+ "RemoteProxy {0} wird installiert. Die Fernbedienungen können kurz ausfallen.": "Inštaluje sa RemoteProxy {0}. Ovládače môžu nakrátko prestať fungovať.",
+ "RemoteProxy {0} ist installiert": "RemoteProxy {0} je nainštalovaný",
+ "Das Update auf {0} hat nicht geklappt. Bitte den Fernseher neu starten.": "Aktualizácia na {0} sa nepodarila. Reštartujte televízor.",
+ "Das Update auf {0} hat nicht geklappt. Die bisherige Version läuft weiter.": "Aktualizácia na {0} sa nepodarila. Predchádzajúca verzia beží ďalej."
 }

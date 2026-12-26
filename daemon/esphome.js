@@ -7,7 +7,7 @@ var net = require('net'), crypto = require('crypto'), fs = require('fs'), mdns =
 // Eigene Umsetzung statt crypto: node 8 (CX, webOS 5) kann weder X25519 noch ChaCha20-Poly1305. Wo es geht, nimmt aead selbst crypto
 var aead = require('./companion/chacha20poly1305'), x = require('./companion/curve25519');
 var PORT = 6053, NULL = Buffer.alloc(32), LEER = Buffer.alloc(0), RUHE_MS = 150000, MAX = 65535;
-var T = { hello: 1, helloR: 2, auth: 3, authR: 4, ende: 5, endeR: 6, ping: 7, pong: 8, info: 9, infoR: 10, liste: 11, listeSchalter: 17, listeR: 19, staende: 20, schalter: 26, schalte: 33, listeKnopf: 61, druecke: 62, listeAktion: 41, fuehre: 42, dienste: 34, dienst: 35, zustaende: 38, zustandAbo: 39, zustand: 40, dienstR: 130, abo: 89, start: 90, startR: 91, ereignis: 92, ton: 106, ansage: 119, fertig: 120, konfig: 121, konfigR: 122, schluessel: 124, schluesselR: 125 };
+var T = { hello: 1, helloR: 2, auth: 3, authR: 4, ende: 5, endeR: 6, ping: 7, pong: 8, info: 9, infoR: 10, liste: 11, listeSchalter: 17, listeUpdate: 116, update: 117, aktualisiere: 118, listeR: 19, staende: 20, schalter: 26, schalte: 33, listeKnopf: 61, druecke: 62, listeAktion: 41, fuehre: 42, dienste: 34, dienst: 35, zustaende: 38, zustandAbo: 39, zustand: 40, dienstR: 130, abo: 89, start: 90, startR: 91, ereignis: 92, ton: 106, ansage: 119, fertig: 120, konfig: 121, konfigR: 122, schluessel: 124, schluesselR: 125 };
 var KANN = 1 | 4 | 16 | 32; // Sprache, Ton ueber die API, Ansagen, Gespraech beginnen
 
 // Protobuf: [[Feld, Wert]], Zahl/Bool -> varint, { fix: n } -> fixed32, Text/Buffer -> Laenge + Daten; Vorgabewerte fallen weg
@@ -73,7 +73,7 @@ function rahmen(b) { return Buffer.concat([Buffer.from([1, b.length >> 8, b.leng
 // Zum Sprecher (kunde) wird nur eine verschluesselte Verbindung.
 // o: log, port, name, anzeige, mac, version, datei (Schluessel), konf, ip(), ereignis(art, daten), fensterMs
 // abos() -> Entitaeten, deren Zustand Home Assistant melden soll
-// ereignis: 'wert' (Entitaet, Zustand), 'verbunden', 'getrennt', 'zustand', 'lauf' (nr, { name: wert }), 'ansage' (text, weiter, Adresse des Tons)
+// ereignis: 'wert' (Entitaet, Zustand), 'verbunden', 'getrennt', 'zustand', 'lauf' (nr, { name: wert }), 'ansage' (text, weiter, Adresse des Tons), 'staende' (Home Assistant hoert auf die eigenen Entitaeten)
 var FENSTER_MS = 5 * 60000;
 function privat(ip) { return /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip); }
 function schreibe(datei, o) { fs.writeFileSync(datei + '.neu', JSON.stringify(o), { mode: 384 }); fs.renameSync(datei + '.neu', datei); }
@@ -156,10 +156,11 @@ Geraet.prototype.von = function (k, t, b) {
   else if (t === T.ping) this.an(k, T.pong);
   else if (t === T.ende) { this.an(k, T.endeR); k.zu = true; k.s.end(); }
   else if (t === T.info) this.an(k, T.infoR, [[2, this.name], [3, o.mac], [4, '2026.12.0'], [6, 'Siri Remote am LG'], [8, 'siriremote.proxy'], [9, o.version], [10, o.web || 0], [12, 'RemoteProxy'], [13, o.anzeige], [17, KANN], [19, true], [26, !this.psk]]);
-  else if (t === T.liste) { this.eigene().forEach(function (e, i) { var s = !!e.an; self.an(k, s ? T.listeSchalter : T.listeKnopf, [[1, e.id], [2, { fix: i + 1 }], [3, e.name], [5, e.icon], [s ? 8 : 7, e.art || 0]]); }); this.aktionen().forEach(function (a, i) { self.an(k, T.listeAktion, [[1, a.name], [2, { fix: 1001 + i }]].concat(a.felder.map(function (f) { return [3, pb([[1, f[0]], [2, ART[f[1]]]])]; }))); }); this.an(k, T.listeR); }
+  else if (t === T.liste) { this.eigene().forEach(function (e, i) { var s = !!e.an; self.an(k, e.stand ? T.listeUpdate : s ? T.listeSchalter : T.listeKnopf, [[1, e.id], [2, { fix: i + 1 }], [3, e.name], [5, e.icon], [s ? 8 : 7, e.art || 0], [8, e.stand ? 'firmware' : 0]]); }); this.aktionen().forEach(function (a, i) { self.an(k, T.listeAktion, [[1, a.name], [2, { fix: 1001 + i }]].concat(a.felder.map(function (f) { return [3, pb([[1, f[0]], [2, ART[f[1]]]])]; }))); }); this.an(k, T.listeR); }
   else if (t === T.fuehre) { if (k.stand !== 2 || k.null_) return; m = lies(b); var a = this.aktionen()[(m[1] ? m[1][0].readUInt32LE(0) : 0) - 1001]; if (a) a.tu(werte(a.felder, m[2] || [])); }
-  else if (t === T.staende) { if (k.stand !== 2 || k.null_) return; k.staende = {}; this.zeige(); }
-  else if (t === T.schalte || t === T.druecke) { if (k.stand !== 2 || k.null_) return; m = lies(b); var e = this.eigene()[(m[1] ? m[1][0].readUInt32LE(0) : 0) - 1]; if (!e || !!e.an !== (t === T.schalte)) return; e.tu(!!(m[2] && m[2][0])); k.staende = k.staende && {}; this.zeige(); }
+  else if (t === T.staende) { if (k.stand !== 2 || k.null_) return; k.staende = {}; this.zeige(); o.ereignis('staende'); }
+  else if (t === T.aktualisiere) { if (k.stand !== 2 || k.null_) return; m = lies(b); var u = this.eigene()[(m[1] ? m[1][0].readUInt32LE(0) : 0) - 1], w = m[2] ? m[2][0] : 0; if (u && u.stand && (w === 1 || w === 2)) u.tu(w === 1); } // 1 = installieren, 2 = nachsehen
+  else if (t === T.schalte || t === T.druecke) { if (k.stand !== 2 || k.null_) return; m = lies(b); var e = this.eigene()[(m[1] ? m[1][0].readUInt32LE(0) : 0) - 1]; if (!e || e.stand || !!e.an !== (t === T.schalte)) return; e.tu(!!(m[2] && m[2][0])); k.staende = k.staende && {}; this.zeige(); }
   else if (t === T.konfig) this.an(k, T.konfigR);
   else if (t === T.zustaende || t === T.dienste) { if (k.stand !== 2 || k.null_) return; if (t === T.dienste) k.dienste = true; else { k.zustaende = {}; this.abonniere(); } }
   else if (t === T.zustand) { if (!k.zustaende) return; m = lies(b); if (!m[3]) o.ereignis('wert', text(m, 1), text(m, 2)); }
@@ -182,14 +183,21 @@ Geraet.prototype.melde = function (name, daten) {
   var k = this.alle.filter(function (x) { return x.dienste && !x.s.destroyed && !x.zu; }).pop(); if (!k) return false;
   this.an(k, T.dienst, [[1, name]].concat(Object.keys(daten).map(function (n) { return [2, pb([[1, n], [2, daten[n]]])]; }), [[5, true]])); return true;
 };
-// Eigene Entitaeten in Home Assistant: o.eigene() -> [{ id, name, icon, art, an()->bool nur beim Schalter, tu(an) }]. Name und Reihenfolge nicht aendern,
+// Eigene Entitaeten in Home Assistant: o.eigene() -> [{ id, name, icon, art, an()->bool nur beim Schalter, tu(an) }], mit stand() statt an() eine Update-Entitaet, tu(true) installiert, tu(false) sieht nach. Name und Reihenfolge nicht aendern,
 // Home Assistant erkennt sie daran wieder. art 1 = Konfiguration, 2 = Diagnose
 Geraet.prototype.eigene = function () { return this.o.eigene ? this.o.eigene() : []; };
 // Geaenderte Schalter melden
 Geraet.prototype.zeige = function () {
   var self = this, l = this.eigene();
-  this.alle.forEach(function (k) { if (k.staende) l.forEach(function (e, i) { if (!e.an) return; var an = e.an(); if (k.staende[i] === an) return; k.staende[i] = an; self.an(k, T.schalter, [[1, { fix: i + 1 }], [2, an]]); }); });
+  this.alle.forEach(function (k) { if (k.staende) l.forEach(function (e, i) { if (e.stand) return self.zeigeUpdate(k, e.stand(), i); if (!e.an) return; var an = e.an(); if (k.staende[i] === an) return; k.staende[i] = an; self.an(k, T.schalter, [[1, { fix: i + 1 }], [2, an]]); }); });
 };
+// Update-Entitaet: s ist update.js, stand(). Ohne bekannte Version bleibt sie in Home Assistant unbekannt
+Geraet.prototype.zeigeUpdate = function (k, s, i) {
+  var j = JSON.stringify(s); if (k.staende[i] === j) return; k.staende[i] = j;
+  this.an(k, T.update, [[1, { fix: i + 1 }]].concat(s.neueste ? [[3, s.laeuft], [6, s.version], [7, s.neueste], [8, 'RemoteProxy'], [9, s.text], [10, s.url]] : [[2, true]]));
+};
+// Hoert Home Assistant auf die eigenen Entitaeten?
+Geraet.prototype.hoert = function () { return this.alle.some(function (k) { return k.staende && !k.s.destroyed && !k.zu; }); };
 // Zustaende anfordern, jeden je Verbindung einmal; auch nach geaenderten Einstellungen
 Geraet.prototype.abonniere = function () {
   var self = this, l = this.o.abos ? this.o.abos() : [];
