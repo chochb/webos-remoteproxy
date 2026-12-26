@@ -53,7 +53,7 @@ Mitteilung.prototype.starte = function (m) {
   var self = this, n = m.n, los = Date.now(); clearTimeout(m.tDa); m.los = los;
   function nein(warum) { if (self.m !== m || m.seite || m.lg) return; self.o.log('[mitteilung] Ansicht geht nicht auf:', warum); m.lg = true; if (m.phase === 'offen') self.dialog(m); else self.toast(m); }
   m.tDa = setTimeout(function () { nein('keine Meldung'); }, this.Z.da);
-  this.o.luna(LAUNCH, { id: APP, params: { mitteilung: true, token: m.token, port: this.o.port, ton: this.o.farbe(), design: this.o.konf().design, titel: n.titel, text: n.text, symbol: n.symbol, aktionen: n.aktionen.map(function (a) { return a.titel; }),
+  this.o.luna(LAUNCH, { id: APP, params: { mitteilung: true, token: m.token, port: this.o.port, ton: this.o.farbe(), design: this.o.konf().design, groesse: this.o.konf().groesse, titel: n.titel, text: n.text, symbol: n.symbol, aktionen: n.aktionen.map(function (a) { return a.titel; }),
     tipp: n.aktionen.length ? TX('Siri-Taste: Aktionen') : '', von: 'Home Assistant \u00b7 ' + TX('jetzt'), offen: m.phase === 'offen' } }, function (r) { if (!r.returnValue) nein(r.errorText || 'Start'); });
 };
 Mitteilung.prototype.toast = function (m) {

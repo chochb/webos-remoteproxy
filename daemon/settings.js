@@ -47,7 +47,7 @@ var DEFAULTS = {
   // Video-Klingel (klingel.js): Sensor in Home Assistant, der beim Klingeln an geht, RTSP-Adresse der Kamera und Button zum Oeffnen (leer = kein Oeffnen)
   klingel: { an: false, sensor: '', kamera: '', oeffner: '', pause: true, tonweg: true, tonStart: 'aus' }, // tonStart: Wert, auf dem der Tonausgang bei jedem Start stehen soll ('aus' = nicht pruefen); pause: Apple TV beim Rangehen anhalten; tonweg: Tonausgang ueber HDMI solange auf PCM
   // Mitteilungen aus Home Assistant (mitteilung.js). design: siri = wie die Menues, ha = Karte wie in der Companion App, lg = Hinweis und Dialog des LG; dauer: Sekunden, die der Hinweis bleibt
-  mitteilungen: { an: true, design: 'siri', dauer: 20 },
+  mitteilungen: { an: true, design: 'siri', dauer: 20, groesse: 3 }, // groesse: 1 klein bis 3 gross (Stufen in app-menue/index.html), nicht bei lg
   sprache: 'auto', // Oberflaeche und Mitteilungen: auto = wie der LG, sonst ein Code aus i18n.js
   prozent: true, // Akkustand oben in den Shortcuts auch als Zahl
   einzeln: true, // touch und keys in remotes enthalten nur, was abweicht. Dateien bis 0.52 haben den Schalter nicht, dort waren es ganze Kopien
@@ -158,7 +158,7 @@ function check(s, ok) {
   if (s.diktat !== undefined) { if (!s.diktat || typeof s.diktat !== 'object') throw new Error('diktat ungültig'); r.diktat = { lg: bool(s.diktat.lg, r.diktat.lg, 'diktat.lg'), atv: bool(s.diktat.atv, r.diktat.atv, 'diktat.atv') }; }
   r.stimme = bool(s.stimme, r.stimme, 'stimme');
   if (s.mitteilungen !== undefined) {
-    var mi = s.mitteilungen; if (!mi || typeof mi !== 'object') throw new Error('mitteilungen ungültig'); r.mitteilungen.an = bool(mi.an, true, 'mitteilungen.an'); r.mitteilungen.dauer = int(mi.dauer, 20, 5, 300, 'mitteilungen.dauer');
+    var mi = s.mitteilungen; if (!mi || typeof mi !== 'object') throw new Error('mitteilungen ungültig'); r.mitteilungen.an = bool(mi.an, true, 'mitteilungen.an'); r.mitteilungen.dauer = int(mi.dauer, 20, 5, 300, 'mitteilungen.dauer'); r.mitteilungen.groesse = int(mi.groesse, 3, 1, 3, 'mitteilungen.groesse');
     if (mi.design !== undefined) { if (['siri', 'ha', 'lg'].indexOf(mi.design) < 0) throw new Error('mitteilungen.design ungültig'); r.mitteilungen.design = mi.design; }
   }
   if (s.klingel !== undefined) {

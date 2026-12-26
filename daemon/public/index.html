@@ -415,7 +415,7 @@ try { if (Date.now() - localStorage.getItem('einrichtung') < 300000) location.re
     'f-taste': 'remote', zeig: 'auge', pin: 'schloss', unpin: 'muell', setup: 'remote', tour: 'auge', hilfe: 'lupe', diag: 'lupe', entfernen: 'muell', atv: 'eingang', 'atv-koppeln': 'kette', 'atv-loesen': 'trennen', 'atv-netz': 'internet', 'atv-ton': 'ton', 'atv-ton-immer': 'lautsprecher', 'atv-apps': 'apps', 'zu-siri': 'mikrofon', 'zu-atv': 'bild',
     start: 'aus', nacht: 'mond', 'akku-warn': 'glocke', 'akku-an': 'aus', 'akku-laden': 'blitz', prozent: 'akku', 'ha-stand': 'kette', 'ha-an': 'kette', 'ha-weg': 'trennen', 'ha-stimme': 'lautsprecher', 'zu-sprechen': 'mikrofon', 'dik-lg': 'tastatur', 'dik-atv': 'tastatur', 'siri-ab': 'beenden', 'siri-an': 'kette', 'siri-stand': 'kette', 'siri-weg': 'trennen',
     'zu-klingel': 'zahnrad', 'kl-an': 'glocke', 'kl-b0': 'hoerer', 'kl-b1': 'mikrofon', 'kl-b2': 'schloss', 'kl-pause': 'pause', 'kl-tonweg': 'lautsprecher', 'kl-tonstart': 'lautsprecher', 'kle-weiter': 'los', 'kle-probe': 'bild', 'kle-ton': 'ton', 'kle-an': 'glocke', 'kle-ohne': 'beenden', 'kle-selbst': 'liste', 'kle-suchen': 'lupe', 'kle-sensor': 'glocke', 'kle-kamera': 'kamera', 'kle-oeffner': 'schloss',
-    mitteilungen: 'nachrichten', 'mi-an': 'nachrichten', 'mi-dauer': 'timer', 'mi-probe': 'bild', 'mi-ha': 'haus',
+    mitteilungen: 'nachrichten', 'mi-an': 'nachrichten', 'mi-dauer': 'timer', 'mi-groesse': 'groesse', 'mi-probe': 'bild', 'mi-ha': 'haus',
     rad: 'rad', 'rad-groesse': 'groesse', 'rad-platz': 'bild', 'rad-ring': 'rad', 'rad-klick': 'finger', 'rad-los': 'finger', fuss: 'stern', ton: 'licht', 'zu-symbole': 'palette', 'zu-aussehen': 'palette', 'zu-tippen': 'finger' };
   var KNOPF = { TV: 'bild', Back: 'zurueck', Siri: 'mikrofon', PlayPause: 'pause', Mute: 'stumm', Select: 'finger' };
   function zeilenSym(id) {
@@ -557,7 +557,7 @@ try { if (Date.now() - localStorage.getItem('einrichtung') < 300000) location.re
   // Bildschirm mit dem Rad an Platz i, zugleich die Vorschau in der Auswahl
   function platzBild(i) { return 'M3 4h18a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM' + (4 + i % 3 * 5.5) + ' ' + (8.5 + Math.floor(i / 3) * 3.5) + 'a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0'; }
   function aussehen(m) {
-    var s = D.settings, GROESSE = [T('Klein'), T('Mittel'), T('Gro\u00df'), T('Sehr gro\u00df')], PLATZ = [T('Oben links'), T('Oben'), T('Oben rechts'), T('Mitte links'), T('Mitte'), T('Mitte rechts'), T('Unten links'), T('Unten'), T('Unten rechts')], r;
+    var s = D.settings, PLATZ = [T('Oben links'), T('Oben'), T('Oben rechts'), T('Mitte links'), T('Mitte'), T('Mitte rechts'), T('Unten links'), T('Unten'), T('Unten rechts')], r;
     function um(k) { return function () { var n = copy(); n[k] = !s[k]; save(n); }; }
     r = rows(m, T('Shortcuts'), s.rad && s.radRing ? T('Kreise mit dem Finger auf dem \u00e4u\u00dferen Ring, die Auswahl dreht sich mit. Wischen aus der Mitte geht direkt dorthin. Die Mitte schlie\u00dft das Rad, die Pfeile w\u00e4hlen nichts aus. Schwarze Siri Remotes haben keinen Ring, dort wischst du weiter in die Richtung.') : T('Zeigt die Shortcuts als Rad mit Symbolen. Wische auf dem Touchpad in die Richtung eines Shortcuts, die Auswahl springt direkt dorthin.')); schalter(r, 'rad', T('Shortcuts als Rad'), s.rad, um('rad'));
     if (s.rad) row(r, 'rad-groesse', T('Gr\u00f6\u00dfe'), GROESSE[s.radGroesse - 1], function () { choose(T('Gr\u00f6\u00dfe des Rads'), GROESSE.map(function (x, i) { return { id: i + 1, label: x }; }), s.radGroesse, function (v) { var n = copy(); n.radGroesse = v; save(n); }); });
@@ -823,6 +823,7 @@ try { if (Date.now() - localStorage.getItem('einrichtung') < 300000) location.re
     r = rows(m, T('Beim Einschalten'), T('Steht der digitale Tonausgang der HDMI-Eing\u00e4nge beim Einschalten nicht auf diesem Wert, stellt der Fernseher ihn zur\u00fcck.'));
     row(r, 'kl-tonstart', tn, tw.filter(function (x) { return x[0] === k.tonStart; })[0][1], function () { overlay(tn); tw.forEach(function (x) { var b = button(x[1], function () { close(); setze('tonStart', x[0]); }); if (x[0] === k.tonStart) b.focus(); }); });
   }
+  var GROESSE = [T('Klein'), T('Mittel'), T('Gro\u00df'), T('Sehr gro\u00df')]; // Rad und Mitteilungen, dort nur die ersten drei
   // Mitteilungen aus Home Assistant (mitteilung.js), Aussehen als Kacheln
   function miDesigns() { return [['siri', 'Siri Remote', 'remote'], ['ha', 'Home Assistant', 'haus'], ['lg', T('LG-Standard'), 'bild']]; }
   function miName(d) { return miDesigns().filter(function (x) { return x[0] === d; })[0][1]; }
@@ -832,6 +833,7 @@ try { if (Date.now() - localStorage.getItem('einrichtung') < 300000) location.re
     m.appendChild(el('p', 'hint', T('Home Assistant schickt eine Mitteilung mit bis zu vier Aktionen. Die Siri-Taste \u00f6ffnet sie, OK f\u00fchrt aus. Bis dahin steuert die Remote weiter den Film.'))); r = rows(m);
     schalter(r, 'mi-an', T('Mitteilungen anzeigen'), k.an, function () { setze('an', !k.an); });
     row(r, 'mi-dauer', T('Hinweis bleibt'), T('{0} Sekunden', k.dauer), function () { choose(T('Hinweis bleibt'), [10, 20, 30, 60].map(function (n) { return { id: n, label: T('{0} Sekunden', n) }; }), k.dauer, function (v) { setze('dauer', v); }); });
+    if (k.design !== 'lg') row(r, 'mi-groesse', T('Gr\u00f6\u00dfe'), GROESSE[k.groesse - 1], function () { choose(T('Gr\u00f6\u00dfe'), GROESSE.slice(0, 3).map(function (x, i) { return { id: i + 1, label: x }; }), k.groesse, function (v) { setze('groesse', v); }); });
     rows(m, T('Aussehen')); m.removeChild(m.lastChild); r = el('div', 'kacheln'); m.appendChild(r);
     miDesigns().forEach(function (x) { kachel(r, 'mi-' + x[0], { id: '', label: x[1], pfad: icon(x[2]).pfad }, 0, function () { setze('design', x[0]); }); var b = r.lastChild; b.setAttribute('aria-pressed', String(k.design === x[0])); if (k.design === x[0]) b.classList.add('gewaehlt'); });
     r = rows(m, ''); row(r, 'mi-probe', T('Beispiel am Fernseher zeigen'), '', function () { post('/api/mitteilung/probe', {}).catch(function (e) { if (e.pin) return askPin(); say(e.message); }); });

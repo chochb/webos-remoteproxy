@@ -2,9 +2,9 @@
 // Mitteilungen aus Home Assistant: Hinweis, Siri-Taste, Wahl, Warteschlange, LGs Dialog als Ersatz, Einstellungen, Nummern im ESPHome-Protokoll
 var assert = require('assert'), http = require('http'), M = require('./mitteilung'), E = require('./esphome'), S = require('./settings'), keys = require('./lgkeys');
 function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-function ja() { return true; } var A = 'a', C = { an: true, design: 'siri', dauer: 20 };
-assert.deepStrictEqual(S.check({}, ja).mitteilungen, C); assert.deepStrictEqual(S.check({ mitteilungen: { an: false, design: 'ha', dauer: 60 } }, ja).mitteilungen, { an: false, design: 'ha', dauer: 60 });
-[{ design: 'x' }, { dauer: 1 }, { an: 1 }, null].forEach(function (x) { assert.throws(function () { S.check({ mitteilungen: x }, ja); }); });
+function ja() { return true; } var A = 'a', C = { an: true, design: 'siri', dauer: 20, groesse: 3 };
+assert.deepStrictEqual(S.check({}, ja).mitteilungen, C); assert.deepStrictEqual(S.check({ mitteilungen: { an: false, design: 'ha', dauer: 60, groesse: 1 } }, ja).mitteilungen, { an: false, design: 'ha', dauer: 60, groesse: 1 });
+[{ design: 'x' }, { dauer: 1 }, { groesse: 0 }, { groesse: 4 }, { groesse: '2' }, { an: 1 }, null].forEach(function (x) { assert.throws(function () { S.check({ mitteilungen: x }, ja); }); });
 Object.keys(M.CODES).forEach(function (k) { assert(keys.ALLOWED.indexOf(M.CODES[k]) >= 0); });
 (async function () {
   var luna = [], ev = [], tasten = [], an = true, frei = true, konf = Object.assign({}, C), logs = [], toastOk = true;
@@ -15,7 +15,7 @@ Object.keys(M.CODES).forEach(function (k) { assert(keys.ALLOWED.indexOf(M.CODES[
   function letzt() { return ev[ev.length - 1]; }
   var X = { titel: 'Garage <b>', text: 'offen', kennung: 'g', aktionen: ['ZU|Garage zu', 'Lassen', '', '|x', 'c', 'd', 'e'], symbol: 'haus' };
   // Weg bis zur Wahl
-  assert.strictEqual(m.taste(A, 'Siri', true), false, 'ohne Mitteilung gehoert Siri den anderen'); assert(m.neu(X)); var p = luna[0][1].params; assert.strictEqual(p.aktionen.length, 4); assert.deepStrictEqual(p.aktionen.slice(0, 2), ['Garage zu', 'Lassen']); assert(p.symbol && !p.offen && p.design === 'siri');
+  assert.strictEqual(m.taste(A, 'Siri', true), false, 'ohne Mitteilung gehoert Siri den anderen'); assert(m.neu(X)); var p = luna[0][1].params; assert.strictEqual(p.aktionen.length, 4); assert.deepStrictEqual(p.aktionen.slice(0, 2), ['Garage zu', 'Lassen']); assert(p.symbol && !p.offen && p.design === 'siri' && p.groesse === 3);
   assert(!m.nurHinweis(), 'erst mit der Ansicht'); var s = await seite(); await wait(20); assert.deepStrictEqual(s.l, [{ offen: false }]); assert(m.nurHinweis() && !m.offen());
   m.meldung({ token: s.token, was: 'wahl', i: 0 }); assert(m.aktiv(), 'ohne Oeffnen keine Wahl'); assert.strictEqual(m.meldung({ token: 'x', was: 'wahl', i: 0 }), false);
   assert.strictEqual(m.taste(A, 'Select', true), false); assert.strictEqual(m.taste(A, 'Siri', false), false, 'Druck von vorher'); assert(m.taste(A, 'Siri', true)); assert(m.offen() && !m.nurHinweis()); assert(m.taste(A, 'Siri', false)); await wait(20); assert.deepStrictEqual(s.l[1], { offen: true });
