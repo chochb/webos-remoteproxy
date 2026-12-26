@@ -3,14 +3,19 @@
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/chochb)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/chochb)
 
-**Use an Apple Siri Remote directly on your LG TV, no extra hardware.**
+**Use your Apple Siri Remotes directly on your LG TV. No extra hardware.**
 
 [Deutsch](README.de.md) · [Download](https://github.com/chochb/webos-remoteproxy/releases/latest) · [Installation](#installation) · [Warning](#warning)
 
-![Slideshow: shortcut wheel, favorites, notifications, voice, video doorbell, settings, pairing](docs/images/gallery-en.webp)
+![Several Siri Remotes connect to the LG TV over Bluetooth and control the TV, an Apple TV and HDMI-CEC devices. Hold the Siri button to talk to Siri and/or Home Assistant Voice.](docs/images/en/overview.webp)
 
-RemoteProxy runs on rooted LG TVs with webOS and works with the Siri Remote. The TV connects to the remote over Bluetooth.
-A daemon on the TV turns its buttons into LG keys or passes them on to an Apple TV over the network.
+- **Several remotes:** pair Siri Remotes of every generation, each with its own name, battery level and settings.
+- **One remote for everything:** control the LG TV, an Apple TV and HDMI-CEC devices such as a receiver, console or player. The buttons follow what is on screen.
+- **Siri and/or Home Assistant Voice:** hold the Siri button and speak. You choose who listens, per input and gesture.
+
+RemoteProxy runs on rooted LG TVs with webOS. The remotes connect to the TV over Bluetooth, and a daemon on the TV passes the buttons on: to the LG itself, to the Apple TV over your network, or to other devices over HDMI-CEC.
+
+![Slideshow: shortcut wheel, favorites, notifications, voice, video doorbell, settings, pairing](docs/images/gallery-en.webp)
 
 **Every Siri Remote generation works on both tested TVs, from webOS 5 to webOS 10. See [Devices](#devices).**
 

@@ -3,15 +3,19 @@
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/chochb)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/chochb)
 
-**Die Apple Siri Remote direkt am LG-Fernseher, ohne zusätzliche Hardware.**
+**Deine Apple Siri Remotes direkt am LG-Fernseher. Ohne zusätzliche Hardware.**
 
 [English](README.md) · [Download](https://github.com/chochb/webos-remoteproxy/releases/latest) · [Einrichten](#einrichten) · [Warnung](#warnung)
 
-![Diashow: Shortcuts-Rad, Favoriten, Mitteilungen, Sprache, Video-Klingel, Einstellungen, Koppeln](docs/images/gallery-de.webp)
+![Mehrere Siri Remotes sind per Bluetooth mit dem LG-Fernseher verbunden und steuern den TV, einen Apple TV und HDMI-CEC-Geräte. Siri-Taste halten, um mit Siri und/oder Home Assistant Voice zu sprechen.](docs/images/de/overview.webp)
 
-RemoteProxy läuft auf gerooteten LG-TVs mit webOS und funktioniert mit der Siri Remote.
-Der Fernseher verbindet sich per Bluetooth mit der Remote. Ein Daemon auf dem TV setzt die Tasten in LG-Tasten um
-oder reicht sie über das Netz an einen Apple TV weiter.
+- **Mehrere Remotes:** Siri Remotes jeder Generation koppeln, jede mit eigenem Namen, Akkustand und eigenen Einstellungen.
+- **Eine Remote für alles:** LG-TV, Apple TV und HDMI-CEC-Geräte wie Receiver, Konsole oder Player steuern. Die Tasten richten sich nach dem, was gerade im Bild ist.
+- **Siri und/oder Home Assistant Voice:** Siri-Taste halten und sprechen. Wer zuhört, legst du je Eingang und Geste fest.
+
+RemoteProxy läuft auf gerooteten LG-TVs mit webOS. Die Remotes verbinden sich per Bluetooth mit dem Fernseher. Ein Daemon auf dem TV gibt die Tasten weiter: an den LG selbst, über das Netz an den Apple TV oder über HDMI-CEC an andere Geräte.
+
+![Diashow: Shortcuts-Rad, Favoriten, Mitteilungen, Sprache, Video-Klingel, Einstellungen, Koppeln](docs/images/gallery-de.webp)
 
 **Jede Generation der Siri Remote läuft an beiden getesteten Fernsehern, von webOS 5 bis webOS 10. Siehe [Geräte](#geräte).**
 
