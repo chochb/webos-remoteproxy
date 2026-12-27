@@ -3,8 +3,9 @@
 // Dazu auf Wunsch die gesprochene Antwort: Home Assistant nennt die Adresse des Tons, der Daemon holt ihn, die Seite spielt ihn ab.
 // Nicht beim Diktat in eine Tastatur des LG: Ein Fenster darueber naehme dem Textfeld den Fokus.
 var http = require('http'), https = require('https'), crypto = require('crypto'), APP = require('./eigenmenue').APP, T = require('./i18n').T, LAUNCH = 'luna://com.webos.applicationManager/launch';
-var Z = { frist: 2500, denkt: 20000, spricht: 60000, nach: 1500, pegel: 100, ton: 8 * 1024 * 1024 };
-// o: log, luna, port, darf()->bool, vorher(), farbe(), hinweis(text), tonAn()->Funktion oder null (Tonausgang, siehe tonweg.js), tonBereit()->Promise; fuer Tests: zeit
+var Z = { frist: 2500, denkt: 20000, spricht: 60000, nach: 1500, pegel: 100, lang: 5, tonFrist: 3000, ton: 8 * 1024 * 1024 };
+// o: log, luna, port, darf()->bool, vorher(), farbe(), hinweis(text), tonAn()->Funktion oder null (Tonausgang, siehe tonweg.js), tonBereit()->Promise,
+//    pause() haelt den Film fuer eine lange Antwort an -> Funktion, die ihn weiterlaufen laesst, oder null; fuer Tests: zeit
 function Sprechbild(o) { this.o = o; this.Z = Object.assign({}, Z, o.zeit); this.s = null; }
 Sprechbild.prototype.auf = function () {
   var self = this, o = this.o; if (this.s) this.weg(this.s, true); if (!o.darf()) return false; o.vorher();
@@ -31,7 +32,9 @@ Sprechbild.prototype.sprich = function (adresse, fertig) {
 };
 // Tonausgang schon umstellen, waehrend Home Assistant die Antwort noch spricht
 Sprechbild.prototype.tonVorab = function () { var s = this.s; if (!s || s.ersatz || s.gestellt) return; s.gestellt = true; s.tonAus = this.o.tonAn(); };
-Sprechbild.prototype.gesprochen = function (s) { var f = s.fertig, a = s.tonAus; s.spricht = false; s.fertig = s.tonAus = null; if (a) a(); if (f) f(); };
+Sprechbild.prototype.gesprochen = function (s) { var f = s.fertig, a = s.tonAus, w = s.film, t, ms = this.Z.tonFrist; s.spricht = false; s.fertig = s.tonAus = s.film = null; t = a && a(); if (f) f(); if (!w) return;
+  // Erst den Tonausgang zurueck, sonst fehlt der Anfang des Films
+  if (t && t.then) Promise.race([t, new Promise(function (r) { setTimeout(r, ms); })]).then(w, w); else w(); };
 Sprechbild.prototype.weg = function (s, bleib) {
   clearTimeout(s.uhr); clearTimeout(s.frist); if (this.s === s) this.s = null; this.gesprochen(s);
   if (s.strom) { if (!bleib) this.schreib(s, { zu: true }); s.strom.end(); s.strom = null; }
@@ -53,10 +56,14 @@ Sprechbild.prototype.ton = function (token, res) {
     r.on('data', function (d) { n += d.length; if (n > self.Z.ton) q.abort(); }); r.on('aborted', function () { res.destroy(); }); r.pipe(res);
   }); q.setTimeout(10000, function () { q.abort(); }); q.on('error', function (e) { nein(e.code || 'Verbindung'); }); return true;
 };
-// Meldung der Seite { token, was: zu | gespielt | fehler }
+// Meldung der Seite { token, was: zu | dauer | gespielt | fehler }, bei dauer dazu s: Laenge der Antwort in Sekunden, kurz bevor sie beginnt
 Sprechbild.prototype.meldung = function (m) {
   var s = this.s, self = this; if (!s || !m || m.token !== s.token) return false;
   if (m.was === 'zu') this.weg(s);
+  else if (m.was === 'dauer') {
+    if (!s.spricht || !(m.s >= this.Z.lang)) return true; if (!s.film && this.o.pause) s.film = this.o.pause();
+    if (m.s * 1000 + 5000 > this.Z.spricht) { clearTimeout(s.uhr); s.uhr = setTimeout(function () { self.weg(s); }, Math.min(300, m.s) * 1000 + 5000); } // sehr lange Antworten nicht abschneiden
+  } // kurze Antworten: Der LG macht den Film nur leiser
   else if ((m.was === 'gespielt' || m.was === 'fehler') && s.spricht) { if (m.was === 'fehler') this.o.log('[sprache] Fehler beim Abspielen'); this.gesprochen(s); clearTimeout(s.uhr); s.uhr = setTimeout(function () { self.weg(s); }, m.was === 'fehler' ? 5000 : this.Z.nach); }
   return true;
 };

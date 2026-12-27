@@ -29,7 +29,7 @@ var einrichten = require('./einrichten'), bericht = require('./bericht'), protok
 var akku = require('./akku'), namen = require('./namen'), Tastentest = require('./tastentest').Tastentest, Sperren = require('./sperren').Sperren, Start = require('./start').Start, nachts = require('./nacht');
 var Link = require('./companion/link').Link, Tasten = require('./companion/tasten').Tasten, Koppeln = require('./companion/koppeln').Koppeln, AtvApps = require('./companion/apps').Apps, Bilder = require('./bilder').Bilder, finger = require('./companion/finger');
 
-var VERSION = '1.3.0';
+var VERSION = '1.4.0';
 var PORT = parseInt(process.env.PORT || '8765', 10);
 var PUBLIC = path.join(__dirname, 'public');
 var REPORT_HISTORY = 300;
@@ -217,7 +217,7 @@ lunaSubscribe('bildton', 'luna://com.webos.settingsservice/getSystemSettings', O
 var menu = new eigenmenue.Menue({ ruhe: function () { return conf.menueZeit; }, belegt: function () { return klingel.aktiv() || mitteilung.offen(); }, wach: function () { return lgAn; }, bilder: function () { return settings.benutzt(conf).map(function (a) { var p = anschluss.port(a); return p ? hdmiBild(p).logo : a; }).filter(function (a) { return /^(APP|ATV|LOGO|EIGEN):/.test(a); }); }, ton: function () { setTimeout(function () { quickmenu.lunaOnce('luna://com.webos.settingsservice/getSystemSettings', bildton.ABO, bildGelesen); }, 1000); return bildton.ton(bild, conf.menueTon); }, log: log, luna: quickmenu.lunaOnce, dialog: new quickmenu.QuickMenu(log), port: PORT, starte: function (p) { ausfuehren(p, function (e) { if (e) log('[menue] Start', e); }); } });
 // Video-Klingel, siehe klingel.js. Siri-Taste und TV-Taste gehoeren ihr, solange sie zu sehen ist
 var klingel = new klingeln.Klingel({ log: log, luna: quickmenu.lunaOnce, port: PORT, konf: function () { return conf.klingel; }, darf: function () { return control.enabled && lgAn && !bildAus; }, vorher: function () { menu.raus(); mitteilung.unterbrich(); }, farbe: function () { return bildton.ton(bild, conf.menueTon); },
-  ruf: function (d, x, cb) { return satellit.geraet.ruf(d, x, cb); }, dekoder: sprache.dekoder, hinweis: function (t) { satellit.o.hinweis(t); }, pause: filmPause, tonAn: tonAn });
+  ruf: function (d, x, cb) { return satellit.geraet.ruf(d, x, cb); }, dekoder: sprache.dekoder, hinweis: function (t) { satellit.o.hinweis(t); }, pause: function () { return conf.klingel.pause ? filmPause('[klingel]') : null; }, tonAn: tonAn });
 // Mitteilungen aus Home Assistant, siehe mitteilung.js. Solange nur der Hinweis zu sehen ist, gehen die Tasten weiter an den Film (ohneHinweis)
 var mitteilung = new Mitteilung({ log: log, luna: quickmenu.lunaOnce, port: PORT, konf: function () { return conf.mitteilungen; }, darf: function () { return control.enabled && lgAn && !bildAus; }, farbe: function () { return bildton.ton(bild, conf.menueTon); },
   // Kein anderes Fenster von uns, kein Dialog und keine Tastatur des LG
@@ -235,15 +235,15 @@ var tonweg = new Tonweg({ log: log, luna: quickmenu.lunaOnce, file: path.join(__
 function tonPruefen() { [5000, 45000].forEach(function (ms) { setTimeout(function () { if (!lgAn) return; tonweg.nachholen(); tonweg.pruefe(conf.klingel.tonStart); }, ms); }); }
 tonPruefen();
 function tonAn() { var m = /^com\.webos\.app\.(hdmi[1-4])$/.exec(state.foreground || ''); return conf.klingel.tonweg && m ? tonweg.an(m[1]) : null; }
-// Film auf dem Apple TV anhalten, wenn er hinter der Klingelansicht liegt -> Funktion zum Weiterlaufen; null, wenn er vorher sicher stand
+// Film auf dem Apple TV anhalten, wenn er hinter der Klingelansicht oder Sprachanzeige liegt -> Funktion zum Weiterlaufen; null, wenn er vorher sicher stand
 function atvDahinter() { return !!conf.atvPort && (windows || []).some(function (w) { return w.appId === 'com.webos.app.hdmi' + conf.atvPort; }); }
-function filmPause() {
-  if (!conf.klingel.pause || !conf.atvNetz || !atvDahinter()) return null;
-  if (!netz || !netz.ready) { log('[klingel] Film: Apple TV nicht verbunden'); return null; }
-  var lief = netz.spielt(); log('[klingel] Film', lief === null ? 'unklar' : lief ? 'laeuft' : 'steht', 'Angebot', netz.medien); if (lief === false) return null;
-  netz.spiele(false).then(function () { log('[klingel] Film angehalten'); }, function (e) { log('[klingel] Film anhalten:', e.message); });
+function filmPause(wer) {
+  if (!conf.atvNetz || !atvDahinter()) return null;
+  if (!netz || !netz.ready) { log(wer, 'Film: Apple TV nicht verbunden'); return null; }
+  var lief = netz.spielt(); log(wer, 'Film', lief === null ? 'unklar' : lief ? 'laeuft' : 'steht', 'Angebot', netz.medien); if (lief === false) return null;
+  netz.spiele(false).then(function () { log(wer, 'Film angehalten'); }, function (e) { log(wer, 'Film anhalten:', e.message); });
   // Manche Apps bieten immer Play und Pause an, dann ist unklar, ob der Film lief. Weiterlaufen ist dort das Erwartete
-  return function () { if (!lgAn || bildAus || !atvDahinter() || !netz) return; netz.spiele(true).then(function () { log('[klingel] Film laeuft weiter'); }, function (e) { log('[klingel] Film weiter:', e.message); }); };
+  return function () { if (!lgAn || bildAus || !atvDahinter() || !netz) return; netz.spiele(true).then(function () { log(wer, 'Film laeuft weiter'); }, function (e) { log(wer, 'Film weiter:', e.message); }); };
 }
 // ruf: siehe settings.aufruf; cb(Fehlertext oder null)
 function ausfuehren(ruf, cb) {
@@ -349,7 +349,7 @@ function netzLoesen() {
   koppeln.vergiss(); try { fs.unlinkSync(NETZ_FILE); } catch (e) { if (e.code !== 'ENOENT') throw e; }
   if (netz) netz.want(false, true); netz = null; atvApps.leer(); log('[companion] Verbindung geloest, Zugangsdaten geloescht'); melden();
 }
-function netzWunsch() { if (netz && conf) netz.want(lgAn && (conf.atvNetz && (istAppleTv() || klingel && klingel.aktiv() && conf.klingel.pause && atvDahinter()) || tonHier())); }
+function netzWunsch() { if (netz && conf) netz.want(lgAn && (conf.atvNetz && (istAppleTv() || klingel && klingel.aktiv() && conf.klingel.pause && atvDahinter() || sprechbild && sprechbild.s && conf.antwortPause && atvDahinter()) || tonHier())); }
 try { netzStart(JSON.parse(fs.readFileSync(NETZ_FILE, 'utf8'))); } catch (e) { log('[companion]', e.code === 'ENOENT' ? 'nicht gekoppelt, Apple TV nur per CEC' : 'Zugangsdaten nicht lesbar'); }
 var koppeln = new Koppeln({ log: log, emit: function (s) { broadcast('atv', s); }, done: function (creds) {
   if (!netz || netz.creds.atv_id !== creds.atv_id) atvApps.leer();
@@ -618,7 +618,9 @@ function textfeld(cb, addr) {
 }
 // Sprachanzeige und gesprochene Antwort. Nach dem Umstellen auf PCM braucht ein Verstaerker einen Moment, bis er wieder spielt
 var sprechbild = new Sprechbild({ log: log, luna: quickmenu.lunaOnce, port: PORT, darf: function () { return control.enabled && lgAn && !bildAus && !klingel.aktiv(); }, vorher: function () { menu.raus(); }, farbe: function () { return bildton.ton(bild, conf.menueTon); },
-  hinweis: function (t) { satellit.o.hinweis(t); }, tonAn: tonAn, tonBereit: function (warten) { return !warten ? Promise.resolve() : tonweg.kette.then(function () { return new Promise(function (r) { setTimeout(r, 500); }); }); } });
+  hinweis: function (t) { satellit.o.hinweis(t); }, tonAn: tonAn,
+  // Bietet der Apple TV weder Play noch Pause an, laeuft nichts: Play danach koennte sonst etwas starten
+  pause: function () { return conf.antwortPause && netz && netz.medien & 3 ? filmPause('[sprache]') : null; }, tonBereit: function (warten) { return !warten ? Promise.resolve() : tonweg.kette.then(function () { return new Promise(function (r) { setTimeout(r, 500); }); }); } });
 // Siri halten = Sprache an den Apple TV oder an Home Assistant, siehe sprache.js. Aus, bis eines davon in der App verbunden wurde
 var klingelPruefung = new Pruefung({ log: log, verbunden: function () { return satellit.geraet.zustand().verbunden; }, ruf: function (d, x, cb, v) { return satellit.geraet.ruf(d, x, cb, v); }, abonniere: function () { satellit.geraet.abonniere(); } });
 // Klingel in Home Assistant: Schalter und zwei Knoepfe. Einschalten geht erst, wenn Sensor und Kamera eingetragen sind

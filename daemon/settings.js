@@ -44,6 +44,7 @@ var DEFAULTS = {
   // Ist beim Halten der Siri-Taste ein Textfeld offen: den Satz als Text hineinschreiben, erkannt von Home Assistant. lg = Tastatur des LG, atv = die des Apple TV (sonst Apples Diktat ueber Siri)
   diktat: { lg: true, atv: false },
   stimme: false, // Antworten von Home Assistant auch sprechen
+  antwortPause: true, // bei langen gesprochenen Antworten den Film am Apple TV anhalten, siehe sprechbild.js
   // Video-Klingel (klingel.js): Sensor in Home Assistant, der beim Klingeln an geht, RTSP-Adresse der Kamera und Button zum Oeffnen (leer = kein Oeffnen)
   klingel: { an: false, sensor: '', kamera: '', oeffner: '', pause: true, tonweg: true, tonStart: 'aus' }, // tonStart: Wert, auf dem der Tonausgang bei jedem Start stehen soll ('aus' = nicht pruefen); pause: Apple TV beim Rangehen anhalten; tonweg: Tonausgang ueber HDMI solange auf PCM
   // Mitteilungen aus Home Assistant (mitteilung.js). design: siri = wie die Menues, ha = Karte wie in der Companion App, lg = Hinweis und Dialog des LG; dauer: Sekunden, die der Hinweis bleibt
@@ -156,7 +157,7 @@ function check(s, ok) {
     Object.keys(r.sprechen).forEach(function (o) { var x = s.sprechen[o] || {}; ['halt', 'doppelt'].forEach(function (g) { if (x[g] === undefined) return; if (SPRECHER.indexOf(x[g]) < 0) throw new Error('sprechen ungültig'); r.sprechen[o][g] = x[g]; }); });
   } else if (s.siri === 'apple' || s.siri === 'ha') Object.keys(r.sprechen).forEach(function (o) { r.sprechen[o].halt = s.siri; }); // Datei aus 0.44
   if (s.diktat !== undefined) { if (!s.diktat || typeof s.diktat !== 'object') throw new Error('diktat ungültig'); r.diktat = { lg: bool(s.diktat.lg, r.diktat.lg, 'diktat.lg'), atv: bool(s.diktat.atv, r.diktat.atv, 'diktat.atv') }; }
-  r.stimme = bool(s.stimme, r.stimme, 'stimme');
+  r.stimme = bool(s.stimme, r.stimme, 'stimme'); r.antwortPause = bool(s.antwortPause, r.antwortPause, 'antwortPause');
   if (s.mitteilungen !== undefined) {
     var mi = s.mitteilungen; if (!mi || typeof mi !== 'object') throw new Error('mitteilungen ungültig'); r.mitteilungen.an = bool(mi.an, true, 'mitteilungen.an'); r.mitteilungen.dauer = int(mi.dauer, 20, 5, 300, 'mitteilungen.dauer'); r.mitteilungen.groesse = int(mi.groesse, 3, 1, 3, 'mitteilungen.groesse');
     if (mi.design !== undefined) { if (['siri', 'ha', 'lg'].indexOf(mi.design) < 0) throw new Error('mitteilungen.design ungültig'); r.mitteilungen.design = mi.design; }

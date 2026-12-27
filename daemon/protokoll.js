@@ -3,7 +3,7 @@
 var fs = require('fs'), FEHLER = require('./bericht').FEHLER, DAUER = 24 * 3600 * 1000;
 // Je Bereich: was auch normal bleibt. Bereiche, die hier nicht stehen, bleiben ganz (Verbindungen, Einrichtung, Akku ...)
 var NORMAL = { remote: /^\{/, touch: /^(an|aus|Mess)/, lg: /^(Tasten-Socket|Halten|Steuerung)/, atv: /^(Halten|cechalten)/, 'atv-apps': /^(Liste|\d+ Apps)/, menue: /^(bereit|vom LG|vorab)/, bildton: /$^/, cec: /^abgelehnte/, start: /$^/,
-  mitteilung: /^(Ansicht|Dialog|Hinweis|Home|nicht gezeigt)/, klingel: /^(Aktionen|Liste|Kamera|Dekoder|Sprechen|H\.264|aus Home|Einschalten|Tuer nicht|Film anhalten:|Film weiter:)/, siri: /^(Apple TV in|Apple TV nimmt|Sprachweg|kein|Apple TV hat beendet)/, sprache: /^(Home|Fehler|Dekoder|Kodierer|Hinweis|[a-z]{2}$)/, tastentest: /$^/, tonweg: /$^/ };
+  mitteilung: /^(Ansicht|Dialog|Hinweis|Home|nicht gezeigt)/, klingel: /^(Aktionen|Liste|Kamera|Dekoder|Sprechen|H\.264|aus Home|Einschalten|Tuer nicht|Film anhalten:|Film weiter:)/, siri: /^(Apple TV in|Apple TV nimmt|Sprachweg|kein|Apple TV hat beendet)/, sprache: /^(Film anhalten:|Film weiter:|Home|Fehler|Dekoder|Kodierer|Hinweis|[a-z]{2}$)/, tastentest: /$^/, tonweg: /$^/ };
 
 // Zeile ohne Zeit; null = nicht schreiben. Von Fehlern bleibt alles ausser Taste und App
 function normal(z) {

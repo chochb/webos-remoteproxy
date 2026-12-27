@@ -57,5 +57,14 @@ function feld(davor) { return R.baue({ $version: 100000, $top: { sessionUUID: ne
   // Seite geschlossen waehrend der Antwort: alles zurueck. Seite meldet sich nicht: Hinweise des LG
   b.auf(); tk = b.s.token; b.sag('antwort', 'x'); b.sprich('http://127.0.0.1:1/', function () { f1++; }); b.meldung({ token: tk, was: 'zu' }); assert(f1 === 2 && um.join() === 'an,zurueck,an,zurueck' && !b.s);
   hin = []; b.auf(); await wait(700); b.sag('denkt'); b.sag('antwort', 'Ja'); b.sprich('http://x/', function () { f1++; }); assert(hin.length === 2 && hin[1] === 'Ja' && f1 === 3); b.zu(); gut = false; hin = []; b.auf(); assert.strictEqual(hin.length, 1); b.zu();
+  // Lange Antwort haelt den Film an, danach erst der Tonausgang zurueck, dann weiter; kurze nicht. Auch beim Schliessen und beim naechsten Satz
+  gut = true; var film = [], zurueck; b.o.pause = function () { film.push('halt'); return function () { film.push('weiter'); }; }; b.o.tonAn = function () { return function () { film.push('ton'); return new Promise(function (r) { zurueck = r; }); }; };
+  function rede(sek) { film = []; b.auf(); tk = b.s.token; b.verbinde(tk, { writeHead: function () {}, write: function () {}, end: function () {}, on: function () {} }); b.meldung({ token: tk, was: 'dauer', s: 60 }); assert(!film.length, 'spricht noch nicht'); b.sag('antwort', 'x'); b.sprich('http://127.0.0.1:1/', function () {}); b.meldung({ token: tk, was: 'dauer', s: sek }); }
+  rede(4.9); b.meldung({ token: tk, was: 'gespielt' }); zurueck(); await wait(5); assert.deepStrictEqual(film, ['ton']); b.zu();
+  rede(9); b.meldung({ token: tk, was: 'dauer', s: 9 }); assert.deepStrictEqual(film, ['halt']); b.meldung({ token: tk, was: 'gespielt' }); await wait(5); assert.deepStrictEqual(film, ['halt', 'ton'], 'wartet auf den Tonausgang'); zurueck(); await wait(5); b.zu(); await wait(5); assert.deepStrictEqual(film, ['halt', 'ton', 'weiter'], 'genau einmal');
+  rede(9); b.meldung({ token: tk, was: 'zu' }); zurueck(); await wait(5); assert.deepStrictEqual(film, ['halt', 'ton', 'weiter']);
+  rede(9); b.auf(); zurueck(); await wait(5); assert.deepStrictEqual(film, ['halt', 'ton', 'weiter'], 'naechster Satz'); b.zu();
+  b.Z.tonFrist = 20; rede(9); b.zu(); await wait(60); assert.deepStrictEqual(film, ['halt', 'ton', 'weiter'], 'Tonausgang haengt');
+  b.o.pause = function () { return null; }; rede(9); b.zu(); assert.deepStrictEqual(film, ['ton']);
   console.log('OK diktat'); process.exit(0);
 })().catch(function (e) { console.error(e); process.exit(1); });

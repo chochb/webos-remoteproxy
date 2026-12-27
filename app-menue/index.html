@@ -258,7 +258,7 @@ function kTon(k, t) {
 }
 // ---- Sprachanzeige (sprechbild.js im Daemon): { art, text } = Stand, { p } = Lautstaerke, { ton } = Antwort abspielen, { zu }
 var sp = null;
-function sMelde(s, was) { var x = new XMLHttpRequest(); x.open('POST', 'http://127.0.0.1:' + s.port + '/api/menue/meldung'); x.send(JSON.stringify({ token: s.token, was: was })); }
+function sMelde(s, was, sek) { var x = new XMLHttpRequest(); x.open('POST', 'http://127.0.0.1:' + s.port + '/api/menue/meldung'); x.send(JSON.stringify({ token: s.token, was: was, s: sek })); }
 function sZu(bleib) { if (!sp) return; var s = sp; sp = null; s.strom.close(); if (s.ac) s.ac.close(); $('sp').className = ''; if (!bleib && !d && !kl && !mt) weg(); }
 function sAuf(x) {
   stromAus(); clearTimeout(uhr); d = null; $('m').classList.remove('an', 'vor'); kZu(true); sZu(true); faerbe(x.ton);
@@ -277,7 +277,7 @@ function sTon(s) {
   r.open('GET', 'http://127.0.0.1:' + s.port + '/api/sprache/ton?token=' + s.token); r.responseType = 'arraybuffer'; r.onerror = nein;
   r.onload = function () {
     if (sp !== s) return; if (r.status !== 200) return nein();
-    try { s.ac = new A(); if (s.ac.state === 'suspended') s.ac.resume(); s.ac.decodeAudioData(r.response, function (b) { if (sp !== s) return; var q = s.ac.createBufferSource(); q.buffer = b; q.connect(s.ac.destination); q.onended = function () { if (sp === s) sMelde(s, 'gespielt'); }; q.start(); }, nein); } catch (e) { nein(); }
+    try { s.ac = new A(); if (s.ac.state === 'suspended') s.ac.resume(); s.ac.decodeAudioData(r.response, function (b) { if (sp !== s) return; var q = s.ac.createBufferSource(); q.buffer = b; q.connect(s.ac.destination); q.onended = function () { if (sp === s) sMelde(s, 'gespielt'); }; sMelde(s, 'dauer', b.duration); q.start(); }, nein); } catch (e) { nein(); }
   }; r.send();
 }
 // ---- Mitteilung (mitteilung.js im Daemon). Als Hinweis ohne Tasten: Bekommt die Seite trotzdem eine (App des LG im Bild), geht sie aus dem Weg und der Daemon gibt die Taste weiter. { offen } = Aktionen zeigen, { zu }

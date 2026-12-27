@@ -746,6 +746,7 @@
  "Antworten": "Answers",
  "Gesprochen wird zusätzlich zum Text. Bei einem HDMI-Gerät im Bild stellt der LG dafür den Tonausgang kurz auf PCM, die Stimme kommt dann etwa eine Sekunde später.": "Spoken in addition to the text. With an HDMI device on screen, the LG briefly switches the audio output to PCM, so the voice comes about a second later.",
  "Antworten sprechen": "Speak answers",
+ "Bei Antworten ab 5 Sekunden. Nur Apple TV mit Steuerung übers Netz, danach läuft er weiter.": "For answers of 5 seconds or more. Apple TV with network control only, it resumes afterwards.",
  "Wie alle: {0}": "Same as all: {0}",
  "Wischgeschwindigkeit": "Swipe speed",
  "{0} eigene": "{0} custom",

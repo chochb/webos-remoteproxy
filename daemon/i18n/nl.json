@@ -746,6 +746,7 @@
  "Antworten": "Antwoorden",
  "Gesprochen wird zusätzlich zum Text. Bei einem HDMI-Gerät im Bild stellt der LG dafür den Tonausgang kurz auf PCM, die Stimme kommt dann etwa eine Sekunde später.": "Gesproken naast de tekst. Met een HDMI-apparaat in beeld zet de LG de audio-uitgang kort op PCM; de stem komt dan ongeveer een seconde later.",
  "Antworten sprechen": "Antwoorden uitspreken",
+ "Bei Antworten ab 5 Sekunden. Nur Apple TV mit Steuerung übers Netz, danach läuft er weiter.": "Bij antwoorden vanaf 5 seconden. Alleen Apple TV met bediening via het netwerk, daarna gaat hij verder.",
  "Wie alle: {0}": "Zoals alle: {0}",
  "Wischgeschwindigkeit": "Veegsnelheid",
  "{0} eigene": "{0} eigen",
