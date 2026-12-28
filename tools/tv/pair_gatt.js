@@ -14,6 +14,31 @@ var WTYPE = process.argv[5] || 'default';
 var NACH = +process.env.NACH || 35, GESAMT = +process.env.GESAMT || WAIT + NACH + 5; // auch bei einem Fund in letzter Sekunde bleiben die vollen NACH s
 var LS = 'luna://com.webos.service.bluetooth2';
 var suche = require('./suchsignal'), BEKANNT = (process.env.BEKANNT || '').toLowerCase().split(','), AUSGABE = process.env.AUSGABE, neu = null;
+// webOS 4 (OLED C9): le/startScan meldet nichts. Dort sucht adapter/internal/startDiscovery, die Funde stehen in device/getStatus und die Werbedaten
+// in manufacturerData (scanRecord = Firma + Daten), gemessen 28.12.2026
+var versuch = 0, neuSuchen = false;
+var WEBOS4 = process.env.WEBOS4 ? process.env.WEBOS4 === '1' : fs.existsSync(__dirname + '/../webos4');
+function daten4(d) {
+  var m = d.manufacturerData || {}, x = m.data || []; if (suche.parse(m.scanRecord)) return m.scanRecord;
+  return x.length ? [0x4c, 0].concat(x) : [];
+}
+// Wie luna(LS + '/le/startScan'), liefert dieselbe Form. LGs Suche endet von selbst, darum bis zum Fund alle 15 s neu starten
+function scan4(onMsg) {
+  var alt = null, start = 0, laeuft = false;
+  var uhr = setInterval(function () {
+    if (finished) return clearInterval(uhr); if (addr || laeuft || !neuSuchen && Date.now() - start < 15000) return;
+    laeuft = true; neuSuchen = false;
+    (start ? call(LS + '/adapter/cancelDiscovery', {}, 3000) : Promise.resolve()).then(function () {
+      return addr || finished ? {} : call(LS + '/adapter/internal/startDiscovery', { typeOfDevice: 'ble' }, 3000);
+    }).then(function (r) { start = Date.now(); laeuft = false; if (r.returnValue === false) log('[Suche]', r.errorText); });
+  }, 500);
+  return luna(LS + '/device/getStatus', { subscribe: true }, function (m, p) {
+    var l = m.devices || [];
+    // Die erste Antwort nennt auch, was der Dienst von frueher kennt: erst beachten, wenn sich die Feldstaerke aendert
+    if (!alt) { alt = {}; l.forEach(function (d) { alt[d.address] = d.rssi; }); return; }
+    onMsg({ returnValue: true, devices: l.filter(function (d) { return !d.paired && alt[d.address] !== d.rssi; }).map(function (d) { return { address: d.address, rssi: (d.rssi & 255) - 256, scanRecord: daten4(d) }; }) }, p);
+  });
+}
 function uuid16(x) { return '0000' + x + '-0000-1000-8000-00805f9b34fb'; }
 var HID = uuid16('1812'), REPORT = uuid16('2a4d'), BAS = uuid16('180f'), BATT = uuid16('2a19');
 
@@ -151,8 +176,9 @@ var syslog = spawnLines('tail', ['-n', '0', '-f', '/var/log/messages'], function
   if (r) log('unpair', OLD, '->', JSON.stringify(r));
   log('Scan – Remote-Taste druecken');
   var ts = Date.now();
-  var scan = luna(LS + '/le/startScan', { subscribe: true }, function (m, proc) {
-    if (addr || Date.now() - ts < 2000) return; // Cache-Eintraege der ersten Meldungen ignorieren
+  var scan = WEBOS4 ? scan4(treffer) : luna(LS + '/le/startScan', { subscribe: true }, treffer);
+  function treffer(m) {
+    if (addr || !WEBOS4 && Date.now() - ts < 2000) return; // Cache-Eintraege der ersten Meldungen ignorieren
     (m.devices || []).forEach(function (d) {
       var s = suche.parse(d.scanRecord);
       if (addr || !s || d.address.toLowerCase() === OLD || BEKANNT.indexOf(s.address) >= 0) return;
@@ -163,18 +189,24 @@ var syslog = spawnLines('tail', ['-n', '0', '-f', '/var/log/messages'], function
       // 22.12.2026 abstuerzen (notifySubscriberLeDevicesChanged, SIGSEGV), das Koppeln schlug dadurch fehl
       function koppeln() {
         gestartet = true;
-        luna(LS + '/adapter/pair', { address: addr, subscribe: true }, function (m) {
+        versuch++; var schluss = false;
+        luna(LS + '/adapter/pair', { address: addr, subscribe: true }, function (m, p) {
+          if (schluss || finished) return;
           log('[pair]', JSON.stringify(m));
-          if (m.returnValue === false) finish('pair fehlgeschlagen');
+          // webOS 4 brach nach 0,1 s ab, obwohl die Verbindung stand (28.12.2026). Die Remote wechselt alle 20 s ihre Adresse, darum neu suchen statt nur neu koppeln
+          if (m.returnValue === false && WEBOS4 && versuch < 8) { schluss = true; kill(p); log('Versuch', versuch, 'gescheitert, noch einmal'); addr = null; neuSuchen = true; }
+          else if (m.returnValue === false) finish('pair fehlgeschlagen');
           else if (WTYPE === 'none' && JSON.stringify(m).indexOf('endPairing') >= 0) startGatt('endPairing');
         });
-        if (WTYPE === 'none') warteAufSchluessel();
+        if (WTYPE === 'none' && versuch === 1) warteAufSchluessel();
       }
       if (WTYPE !== 'none') return setTimeout(koppeln, 300);
       // Nach dem Fund hoechstens NACH s, und die Suche insgesamt nie laenger als GESAMT s: Lange Suchen blockieren den Bluetooth-Dienst
-      setTimeout(function () { finish('nach dem Fund nicht fertig geworden'); }, Math.max(1000, Math.min(NACH * 1000, ts + GESAMT * 1000 - Date.now())));
+      if (!versuch) setTimeout(function () { finish('nach dem Fund nicht fertig geworden'); }, Math.max(1000, Math.min(NACH * 1000, ts + GESAMT * 1000 - Date.now())));
+      // webOS 4: Die laufende Suche des Adapters vorher beenden
+      if (WEBOS4) return call(LS + '/adapter/cancelDiscovery', {}, 4000).then(function () { setTimeout(function () { aufraeumen(koppeln); }, 500); });
       setTimeout(function () { aufraeumen(koppeln); }, 300);
     });
-  });
-  setTimeout(function () { if (!addr) { kill(scan); finish('keine Remote in ' + WAIT + ' s'); } }, WAIT * 1000);
+  }
+  setTimeout(function () { if (!addr && !versuch) { kill(scan); finish('keine Remote in ' + WAIT + ' s'); } }, WAIT * 1000);
 });

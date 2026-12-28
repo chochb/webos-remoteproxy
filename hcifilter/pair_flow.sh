@@ -65,9 +65,10 @@ if [ $c = 0 ] && [ -s $NEU ]; then
   trap - INT TERM; env_ohne; cp $MARKE.env $ENV; $D/hcifilter_on.sh; rm -f $MARKE   # traegt beide Adressen ein, startet neu
   # 1. Gen: Erst hid/connect legt den HID-Eintrag an, mit dem der LG sie nach jedem Start selbst zulaesst. Das Ende des Aufrufs
   # trennt sie und nimmt sie aus der Filterliste, darum danach noch ein Neustart (gemessen 22.12.2026).
+  # webOS 4 (Ordner webos4) ebenso, gemessen 28.12.2026.
   # C5 (kein /dev/stpbt): dort fehlt der HID-Eintrag auch der 2. Gen (gemessen 22.12.2026), der LG kennt sie unter der Adresse aus der Suche.
   lg=$adr; hid=; [ "$modell" = g1 ] && hid=1
-  if [ -z "$hid" ] && [ ! -e ${STPBT:-/dev/stpbt} ]; then hid=1; [ -s $NEU.lg ] && lg=$(cat $NEU.lg); fi
+  if [ -z "$hid" ] && { [ ! -e ${STPBT:-/dev/stpbt} ] || [ -d "$D/../webos4" ]; }; then hid=1; [ -s $NEU.lg ] && lg=$(cat $NEU.lg); fi
   if [ -n "$hid" ]; then
     echo "Jetzt an der Remote mehrmals Lauter druecken"
     luna-send -i luna://com.webos.service.bluetooth2/hid/connect "{\"address\":\"$lg\",\"subscribe\":true}" > $MARKE.hid 2>&1 & P=$!

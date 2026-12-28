@@ -3,7 +3,8 @@
 # Aufruf vom Mac: tools/anderer_tv.sh pruefen <TV-IP>
 # Ergebnis (letzte Zeile, Code): PASST 0 | UNGEPRUEFT 1 (nichts spricht dagegen, aber anders als bei OLED CX und OLED C5) | PASST NICHT 2
 # W: Wurzel fuer Tests. Seriennummern und Adressen werden nicht ausgegeben.
-W=${W:-}; PATH=$PATH:/usr/sbin:/sbin; export PATH
+W=${W:-}; PATH=$PATH:/usr/sbin:/sbin; WEBOS4=$(cd "$(dirname "$0")/../webos4" 2>/dev/null && pwd)
+[ -n "$WEBOS4" ] && grep -q "release 4\." $W/etc/starfish-release 2>/dev/null && PATH=$WEBOS4:$PATH || WEBOS4=; export PATH
 nein=0; offen=0
 gut() { echo "ok       $*"; }
 frag() { echo "ANDERS   $*"; offen=1; }
@@ -18,7 +19,7 @@ feld() { sed -n "s/.*\"$1\" *: *\"\([^\"]*\)\".*/\1/p" | head -1; }
 rel=$(cat $W/etc/starfish-release 2>/dev/null); ver=$(echo "$rel" | cut -d' ' -f3)
 s=$(luna luna://com.webos.service.tv.systemproperty/getSystemInfo '{"keys":["modelName","firmwareVersion","sdkVersion","boardType"]}')
 info "Modell $(echo "$s" | feld modelName), webOS $(echo "$s" | feld sdkVersion), Firmware $(echo "$s" | feld firmwareVersion), Board $(echo "$s" | feld boardType), Kernel $(uname -m)"
-case "$ver" in 5.*|10.3|10.3.*) gut "webOS $ver" ;; "") frag "webOS-Version nicht lesbar" ;; *) frag "webOS $ver, belegt sind 5.6.0 (OLED CX) und 10.3 (OLED C5)" ;; esac
+case "$ver" in 4.10.*) [ -n "$WEBOS4" ] && gut "webOS $ver (OLED C9, eigene Anpassung)" || frag "webOS $ver" ;; 5.*|10.3|10.3.*) gut "webOS $ver" ;; "") frag "webOS-Version nicht lesbar" ;; *) frag "webOS $ver, belegt sind 5.6.0 (OLED CX) und 10.3 (OLED C5)" ;; esac
 
 H=$W/media/developer/apps/usr/palm/services/org.webosbrew.hbchannel.service
 [ -f $H/run-js-service ] && gut "Homebrew Channel" || aus "Homebrew Channel (run-js-service)"
@@ -37,7 +38,7 @@ else tr=; aus "Weder /dev/stpbt noch hci0: kein passender Bluetooth-Chip, der Fi
 t=$(ls $W/sys/module 2>/dev/null | grep -i '^btmt' | tr '\n' ' '); case " $t" in *" ${tr:-?} "*) gut "Treiber $t" ;; *) frag "Treiber ${t:-unbekannt}, bekannt sind btmtk_usb und btmt7921_usb" ;; esac
 c=$(for d in $W/sys/bus/usb/devices/*; do [ "$(cat $d/idVendor 2>/dev/null)" = 0e8d ] && cat $d/idProduct; done | sort -u | tr '\n' ' ')
 info "MediaTek am USB: ${c:-nichts gefunden}; Weck-Firmware: $(ls $W/lib/firmware 2>/dev/null | grep -i woble | tr '\n' ' ')"
-[ -e $W/lib/firmware/woble_setting_7668.bin ] && gut "Weck-Firmware 7668 vorhanden" || frag "Weck-Firmware 7668 fehlt: Einschalten per Siri Remote ungewiss"
+[ -e $W/lib/firmware/woble_setting_7668.bin ] || [ -n "$WEBOS4" -a -e $W/lib/firmware/woble_setting.bin ] && gut "Weck-Firmware 7668 vorhanden" || frag "Weck-Firmware 7668 fehlt: Einschalten per Siri Remote ungewiss"
 p=$(pidof webos-bluetooth-service | cut -d' ' -f1)
 [ -n "$p" ] && gut "webos-bluetooth-service laeuft" || aus "webos-bluetooth-service laeuft nicht"
 systemctl cat webos-bluetooth-service 2>/dev/null | grep -q '/var/systemd/system/env' && gut "Dienst liest /var/systemd/system/env" || frag "Dienst nennt /var/systemd/system/env nicht: Der Filter wird vielleicht nicht geladen"

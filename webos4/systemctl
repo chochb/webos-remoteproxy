@@ -1,0 +1,22 @@
+#!/bin/sh
+# webOS 4 hat kein systemd, sondern Upstart. Uebersetzt die zwei Aufrufe, die RemoteProxy braucht:
+#   systemctl restart webos-bluetooth-service   Dienst neu starten, mit den Zeilen der Env-Datei als Umgebung
+#   systemctl cat webos-bluetooth-service       nur damit pruefen.sh den Weg der Env-Datei erkennt
+J=webos-bluetooth-service; ENV=${ENV:-/var/systemd/system/env/$J.env}
+[ "$2" = $J ] || { echo "systemctl (webOS 4): unbekannt: $*" >&2; exit 1; }
+blau() { initctl list 2>/dev/null | grep -i blue | grep 'start/running' | sed 's/ .*//' | sort; }
+case "$1" in
+  cat) echo "EnvironmentFile=-/var/systemd/system/env/%p.env" ;;
+  restart)
+    vorher=$(blau)
+    initctl stop $J >/dev/null 2>&1
+    i=0; while pidof $J >/dev/null && [ $i -lt 15 ]; do sleep 1; i=$((i+1)); done
+    p=$(pidof $J) && kill -9 $p 2>/dev/null; sleep 1
+    set --
+    if [ -s "$ENV" ]; then while IFS= read -r z || [ -n "$z" ]; do case "$z" in [A-Z]*=*) set -- "$@" "$z" ;; esac; done < "$ENV"; fi
+    initctl start $J "$@" >/dev/null 2>&1; r=$?
+    # Dienste, die mit dem Bluetooth-Dienst angehalten wurden, wieder starten
+    for b in $vorher; do blau | grep -qx "$b" || initctl start "$b" >/dev/null 2>&1; done
+    exit $r ;;
+  *) echo "systemctl (webOS 4): unbekannt: $*" >&2; exit 1 ;;
+esac

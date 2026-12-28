@@ -4,7 +4,7 @@
 # W: Wurzel fuer Tests, auf dem TV leer. Geloescht werden nur die hier ausgeschriebenen Pfade.
 set -u
 W=${W:-}; PATH=$PATH:/usr/sbin:/sbin; export PATH
-Z=$W/home/root/siriremote; B=$W/home/root/siriremote-sicherung
+Z=$W/home/root/siriremote; [ -d "$Z/webos4" ] && PATH=$Z/webos4:$PATH; B=$W/home/root/siriremote-sicherung
 ENV=$W/var/systemd/system/env/webos-bluetooth-service.env
 L=$W/var/luna-service2-dev; I=$W/var/lib/webosbrew/init.d
 DIENST=$W/media/developer/apps/usr/palm/services/siriremote.proxy.service

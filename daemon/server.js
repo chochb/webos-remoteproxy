@@ -112,10 +112,25 @@ lunaSubscribe('devices', 'luna://com.webos.service.bluetooth2/device/getStatus',
   broadcast('devices', state.devices);
 });
 
+// webOS 4 (OLED C9): getForegroundWindowInfo gibt es nicht. Ersatz: die App im Vordergrund, dazu ein offener Dialog des LG
+var WEBOS4 = fs.existsSync(path.join(__dirname, '../webos4')), dialoge4 = {};
+function fenster4() {
+  if (!WEBOS4 || state.foreground === undefined || state.foreground === null) return;
+  var l = state.foreground ? [{ appId: state.foreground, windowType: '_WEBOS_WINDOW_TYPE_CARD' }] : [];
+  if (Object.keys(dialoge4).length) l.push({ appId: 'com.webos.app.notification', windowType: '_WEBOS_WINDOW_TYPE_ALERT' });
+  fenster({ windows: l });
+}
+function dialog4(m) {
+  if (!WEBOS4) return; var a = m.alertInfo || {}, id = a.alertId || a.timestamp || 1;
+  // Die Kennung beim Schliessen kann eine andere sein als beim Oeffnen (alertId oder nur timestamp). Es ist immer nur ein Dialog zu sehen: Schliessen raeumt alle ab
+  if (/close/i.test(m.alertAction || '')) dialoge4 = {}; else if (/open/i.test(m.alertAction || '')) dialoge4[id] = 1; else return;
+  fenster4();
+}
 lunaSubscribe('foreground', 'luna://com.webos.applicationManager/getForegroundAppInfo', { subscribe: true }, function (m) {
   if (m.appId === undefined) return;
+  if (m.appId !== state.foreground) dialoge4 = {}; // ein Dialog ueberlebt den Wechsel der App nicht, sonst blieben die Tasten beim LG
   state.foreground = m.appId;
-  start.fg(m.appId); broadcast('foreground', { appId: m.appId });
+  setImmediate(fenster4); start.fg(m.appId); broadcast('foreground', { appId: m.appId });
   log('[fg]', m.appId);
 });
 
@@ -203,7 +218,7 @@ setInterval(scanHidraw, 2000);
 // Abschalten: Datei "steuerung-aus" neben server.js anlegen (wirkt sofort)
 var OFF_FILE = path.join(__dirname, 'steuerung-aus');
 var control = { enabled: true, ready: false, playState: null, last: null, sent: 0 };
-lunaSubscribe('media', 'luna://com.webos.media/getForegroundAppInfo', { subscribe: true }, function (m) {
+if (!WEBOS4) lunaSubscribe('media', 'luna://com.webos.media/getForegroundAppInfo', { subscribe: true }, function (m) {
   var f = (m.foregroundAppInfo || [])[0];
   // HDMI/Live-TV melden immer 'playing' -> nicht auswertbar, dann wechselt der Mapper selbst ab
   control.playState = f && f.type === 'media' ? f.playState || null : null;
@@ -270,7 +285,7 @@ var start = new Start({ log: log, ziel: function () { return conf && control.ena
   grund: function (cb) { quickmenu.lunaOnce('luna://com.webos.service.tvpower/power/getPowerOnReason', {}, function (m) { cb(m.reason); }); },
   frisch: function () { try { if (fs.existsSync(START_MARKE)) return false; fs.writeFileSync(START_MARKE, ''); return parseFloat(fs.readFileSync('/proc/uptime', 'utf8')) < 120; } catch (e) { return false; } } });
 function sent(key, ok) { control.last = { key: key, ok: ok, t: Date.now() }; broadcast('sent', control.last); }
-lunaSubscribe('alerts', 'luna://com.webos.notification/getAlertNotification', { subscribe: true }, function (m) { menu.onAlert(m); pinDialog.onAlert(m); freigaben.onAlert(m); mitteilung.onAlert(m); });
+lunaSubscribe('alerts', 'luna://com.webos.notification/getAlertNotification', { subscribe: true }, function (m) { dialog4(m); menu.onAlert(m); pinDialog.onAlert(m); freigaben.onAlert(m); mitteilung.onAlert(m); });
 var mapper = new lgkeys.Mapper({
   frueh: function (a, addr, ja) { if (!ja) return menu.verwirf(); if (control.enabled && lgAn && !bildAus && (a === 'FAV' || a === 'MENU')) menu.bereit(a === 'FAV' ? favSeite(addr) : menuSeite(addr)); },
   mapFor: function (ev) { var m = belegung[ev.address] || belegung.alle; return ev.name === 'Siri' && siriWeg(true, ev.address) ? Object.assign({}, m, { Siri: Object.assign({ warten: true }, m.Siri) }) : m; },
@@ -302,13 +317,14 @@ var windows = null;
 function cecPort() { for (var i = 1; i <= 4; i++) if (conf && conf.cec[i - 1] && atvkeys.onlyApp(ohneHinweis(windows), 'com.webos.app.hdmi' + i)) return i; return 0; }
 function atvActive() { return cecPort() > 0; }
 function istAppleTv() { var p = cecPort(); return p > 0 && p === conf.atvPort; }
-lunaSubscribe('fenster', 'luna://com.webos.surfacemanager/getForegroundWindowInfo', { subscribe: true }, function (m) {
+if (!WEBOS4) lunaSubscribe('fenster', 'luna://com.webos.surfacemanager/getForegroundWindowInfo', { subscribe: true }, fenster);
+function fenster(m) {
   if (!m.windows) return;
   var a = windows ? cecPort() : null; windows = m.windows;
   var b = cecPort();
   if (a !== b) log('[ziel]', b ? 'HDMI ' + b : 'LG', windows.map(function (w) { return w.appId; }).join(' + '));
   netzWunsch(); if (pinDialog) pinZeigen();
-});
+}
 var atvSender = new atvkeys.Sender(quickmenu.lunaOnce, log, new atvkeys.Helper(path.join(__dirname, 'cechalten'), log));
 var umschalter = new atvkeys.Switcher(log);
 var atvMapper = new lgkeys.Mapper({

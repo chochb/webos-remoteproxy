@@ -13,15 +13,20 @@ function lauf(name, o, cb) {
     var fs = require('fs'), u = process.argv[3], p = JSON.parse(process.argv[4]); function sag(m) { process.stdout.write(JSON.stringify(m) + '\n'); }
     fs.appendFileSync(d + '/rufe', u.split('/').pop() + ' ' + (p.address || '') + '\n');
     if (/startScan/.test(u)) { fs.writeFileSync(d + '/scanpid', String(process.pid)); var t0 = Date.now(); if (!o.leer) setInterval(function () { if (Date.now() - t0 > (o.spaet || 0)) sag({ returnValue: true, devices: [{ address: A, rssi: -60, scanRecord: REC }] }); }, 300); else setInterval(function () {}, 1e6); }
+    else if (o.w4 && /startDiscovery/.test(u)) { fs.writeFileSync(d + '/sucht', ''); setTimeout(function () { try { fs.unlinkSync(d + '/sucht'); } catch (e) {} }, 1500); sag({ returnValue: true }); }
+    else if (o.w4 && /cancelDiscovery/.test(u)) { try { fs.unlinkSync(d + '/sucht'); } catch (e) {} sag({ returnValue: true }); }
+    else if (o.w4 && /device\/getStatus/.test(u) && p.subscribe) { fs.writeFileSync(d + '/scanpid', String(process.pid)); var t1 = Date.now(), M = { companyId: [76, 0], data: REC.slice(11), scanRecord: REC.slice(9) };
+      sag({ returnValue: true, devices: [{ address: '02:09:09:09:09:09', rssi: 11455, paired: false, scanRecord: [], manufacturerData: M }] }); // von frueher bekannt
+      setInterval(function () { if (!o.leer && fs.existsSync(d + '/sucht') && Date.now() - t1 > (o.spaet || 0)) sag({ returnValue: true, devices: [{ address: '02:09:09:09:09:09', rssi: 11455, paired: false, scanRecord: [], manufacturerData: M }, { address: A, rssi: 11460, paired: false, scanRecord: [], manufacturerData: M }] }); }, 300); }
     else if (/getStatus/.test(u)) sag({ returnValue: true, devices: [] });
     else if (/unpair/.test(u)) { if (!o.fest) fs.writeFileSync(conf, fs.readFileSync(conf, 'utf8').split(/^(?=\[)/m).filter(function (s) { return s.indexOf(p.address) !== 1; }).join('')); sag({ returnValue: true }); setTimeout(function () {}, 500); }
-    else if (o.nein) sag({ returnValue: false, errorText: 'x' });
+    else if (o.nein || o.erst && !fs.existsSync(d + '/einmal')) { fs.writeFileSync(d + '/einmal', ''); sag({ returnValue: true, subscribed: true }); setTimeout(function () { sag({ returnValue: false, request: 'endPairing', errorText: 'x' }); }, 100); setInterval(function () {}, 1e6); }
     else { sag({ returnValue: true, subscribed: true });
       setTimeout(function () { if (o.log) fs.appendFileSync(d + '/syslog', 'BT_BOND_STATE_BONDED\n'); if (o.ende) sag({ returnValue: true, request: 'endPairing' }); }, 200);
       if (o.nach) setTimeout(function () { fs.appendFileSync(conf, SEK); fs.writeFileSync(d + '/zeit', String(Date.now())); }, o.nach); setInterval(function () {}, 1e6); }
   }.toString() + ')(' + [d, conf, A, REC, sek(A, 'neu'), o].map(function (x) { return JSON.stringify(x); }).join(',') + ');\n', { mode: 493 });
   fs.writeFileSync(d + '/tail', '#!/bin/sh\nexec /usr/bin/tail -n 0 -f ' + d + '/syslog\n', { mode: 493 });
-  var t0 = Date.now(), out = '', p = cp.spawn(process.execPath, [d + '/pair_gatt.js', '-', '4', '5', 'none'], { env: Object.assign({}, process.env, { PATH: d + ':' + process.env.PATH, BT_CONFIG: conf, AUSGABE: d + '/neu', BEKANNT: K, NACH: '6', GESAMT: String(o.gesamt || ''), TAKT: '100' }) });
+  var t0 = Date.now(), out = '', p = cp.spawn(process.execPath, [d + '/pair_gatt.js', '-', '4', '5', 'none'], { env: Object.assign({}, process.env, { PATH: d + ':' + process.env.PATH, BT_CONFIG: conf, WEBOS4: o.w4 ? '1' : '0', AUSGABE: d + '/neu', BEKANNT: K, NACH: '6', GESAMT: String(o.gesamt || ''), TAKT: '100' }) });
   function lies(f) { try { return fs.readFileSync(d + '/' + f, 'utf8'); } catch (e) { return ''; } }
   p.stdout.on('data', function (x) { out += x; }); p.stderr.on('data', function (x) { out += x; });
   p.on('exit', function () { var ende = Date.now(); setTimeout(function () {
@@ -32,7 +37,7 @@ function lauf(name, o, cb) {
     cp.execFileSync('rm', ['-r', d]); console.log('ok', name); if (!--offen) console.log('test_pair_gatt OK');
   }, 300); });
 }
-var GUT = A + ' g1\n', offen = 0; function fall(n, o, cb) { offen++; lauf(n, o, cb); }
+var GUT = A + ' g1\n', offen = 0; function fall(n, o, cb) { offen += 2; lauf(n, o, cb); lauf('webOS 4: ' + n, Object.assign({ w4: true }, o), cb); }
 function gut(r) { assert.strictEqual(r.neu, GUT); assert(r.zeit && r.ende > r.zeit); } function schlecht(r) { assert.strictEqual(r.neu, ''); }
 fall('Protokoll und Schluessel', { log: true, nach: 3000 }, gut);
 fall('ohne Protokoll, mit endPairing (14:03)', { ende: true, nach: 3000 }, gut);
@@ -45,4 +50,5 @@ fall('Rest unter derselben Adresse', { rest: A, ende: true, nach: 1500 }, functi
 fall('Rest unter verschleierter Adresse', { rest: V, nach: 1500 }, function (r) { gut(r); assert(r.rufe.indexOf('unpair ' + V) >= 0); assert(!/= alt/.test(r.conf)); });
 fall('Rest laesst sich nicht loeschen', { rest: A, fest: true, ende: true }, function (r) { schlecht(r); assert(!/^pair /m.test(r.rufe)); });
 fall('abgelehnt', { nein: true }, schlecht);
+offen++; lauf('webOS 4: erst abgelehnt, dann gekoppelt', { w4: true, erst: true, nach: 1500 }, function (r) { gut(r); assert(r.rufe.split('\npair ').length === 3); });
 fall('keine Remote', { leer: true }, function (r) { schlecht(r); assert(/keine Remote in 4 s/.test(r.out)); });

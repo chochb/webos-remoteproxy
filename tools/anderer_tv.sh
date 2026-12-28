@@ -13,6 +13,7 @@ packen() {
   cp daemon/i18n/*.json "$1/daemon/i18n/"; cp daemon/public/*.html daemon/public/*.js daemon/public/icon.png "$1/daemon/public/"; cp daemon/schlaf/* "$1/daemon/schlaf/"; cp -R daemon/opus/* "$1/daemon/opus/"; cp daemon/speex/* "$1/daemon/speex/"; cp daemon/h264/* "$1/daemon/h264/"
   cp hcifilter/hcifilter.so hcifilter/hcifilter_on.sh hcifilter/hcifilter_off.sh hcifilter/pair_flow.sh hcifilter/unpair_flow.sh "$1/hcifilter/"
   cp tools/tv/pair_gatt.js tools/tv/unpair.js tools/tv/suchsignal.js "$1/pairing/"; cp tools/init.d/siriremote "$1/init.d/"; cp einrichtung/*.sh "$1/einrichtung/"
+  cp -R webos4 "$1/"
   cp "$(python3 tools/mkipk.py "$TMPD/ipk")" "$1/app.ipk"; cp "$(python3 tools/mkipk.py "$TMPD/ipk" app-menue)" "$1/menue.ipk"
 }
 [ -n "$2" ] || { sed -n 2,6p "$0"; exit 2; }

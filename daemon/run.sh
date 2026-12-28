@@ -4,6 +4,7 @@
 # Autostart abschalten: leere Datei "autostart-aus" neben diesem Skript anlegen.
 PATH=/usr/sbin:/usr/bin:/sbin:/bin:$PATH; export PATH
 D=$(cd "$(dirname "$0")" && pwd)
+[ -d "$D/../webos4" ] && PATH=$(cd "$D/../webos4" && pwd):$PATH
 RUN=${RUN:-/tmp}; LOCK=$RUN/siriremote.lock; PIDF=$RUN/siriremote.pid
 LOG=$D/daemon.log; MAX=${MAX:-524288}; TAKT=${TAKT:-10}   # hoechstens etwa 2 x 512 KB
 NODE=${NODE:-node}

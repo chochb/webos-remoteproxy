@@ -53,10 +53,13 @@ Sender.prototype.next = function () {
   });
 };
 
+var path4 = require('path').join(__dirname, '../webos4');
 // Hilfsprogramm cechalten: eine Zeile hin, eine Antwort zurueck
 function Helper(bin, log) {
   var self = this; this.ready = false; this.cb = null; this.buf = '';
   if (!fs.existsSync(bin)) { log('[atv] Halten nicht moeglich: cechalten fehlt'); return; }
+  // webOS 4: keine CEC-Schnittstelle, das Programm endete sonst alle 10 s
+  if (fs.existsSync(path4) && !fs.existsSync(process.env.CEC0 || '/dev/cec0')) { log('[atv] ohne /dev/cec0, HDMI-CEC geht hier nicht'); return; }
   (function start() {
     var p = self.p = spawn(bin, [], { stdio: ['pipe', 'pipe', 'ignore'] }), over = false; self.ready = true; self.buf = '';
     function end(why) { if (over) return; over = true; self.ready = false; log('[atv] cechalten beendet', why); self.done('beendet'); setTimeout(start, 10000); }

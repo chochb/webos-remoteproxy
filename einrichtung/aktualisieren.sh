@@ -9,6 +9,7 @@ Q=$(cd "$(dirname "$0")/.." && pwd); Z=$W/home/root/siriremote; B=$W/home/root/s
 ENV=$W/var/systemd/system/env/webos-bluetooth-service.env; N=siriremote.proxy.service
 S=$W/media/developer/apps/usr/palm/services; I=$W/var/lib/webosbrew/init.d
 URL=${URL:-http://127.0.0.1:8765/api/status}
+[ -d "$Z/webos4" ] && PATH=$Z/webos4:$PATH
 nichts() { echo "Abbruch: $*. Nichts veraendert"; echo "ENDE 1"; exit 1; }
 version() { sed -n "s/^var VERSION = '\(.*\)';/\1/p" "$1/daemon/server.js" 2>/dev/null; }
 [ -x "$Z/daemon/run.sh" ] && [ -d "$B" ] || nichts "Keine Installation gefunden"
@@ -53,6 +54,7 @@ echo "Daemon"
 "$Z/daemon/run.sh" stop || zurueck "Der Daemon laesst sich nicht beenden"
 rm -f "$Z/daemon/cechalten"   # laeuft es noch einen Moment, liesse es sich nicht ueberschreiben (Text file busy)
 cp -R "$Q/daemon" "$Q/pairing" "$Z/" || zurueck "Kopieren"
+if [ -d "$Z/webos4" ]; then cp -R "$Q/webos4" "$Z/" && chmod 755 "$Z"/webos4/* || zurueck "Kopieren"; fi
 for f in "$Q"/hcifilter/*.sh; do cp "$f" "$Z/hcifilter/" || zurueck "Kopieren"; done
 chmod 755 "$Z/daemon/run.sh" "$Z/daemon/cechalten" "$Z"/hcifilter/*.sh
 if ! cmp -s "$Q/hcifilter/hcifilter.so" "$Z/hcifilter/hcifilter.so"; then

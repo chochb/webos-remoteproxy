@@ -20,6 +20,8 @@ sh "$Q/einrichtung/pruefen.sh"; c=$?
 [ $c = 0 ] || { [ $c = 1 ] && [ -n "$UNGEPRUEFT" ]; } || nichts "Das Geraet passt nicht oder ist ungeprueft"
 # Laesst sich der Filter hier ueberhaupt laden? An einem harmlosen Programm versuchen
 m=$(LD_PRELOAD=$Q/hcifilter/hcifilter.so ${PROBE:-/bin/true} 2>&1) && [ -z "$m" ] || nichts "Der Filter laesst sich nicht laden: $m"
+WEBOS4=; grep -q "release 4\." $W/etc/starfish-release 2>/dev/null && [ -d "$Q/webos4" ] && WEBOS4=1
+[ -n "$WEBOS4" ] && PATH=$Q/webos4:$PATH
 mkdir -p "$B" && cp "$Q/einrichtung/entfernen.sh" "$B/" || nichts "Sicherung nicht moeglich"
 if [ -e "$ENV" ]; then cp "$ENV" "$B/env" || nichts "Sicherung nicht moeglich"; else : > "$B/env.fehlte"; fi
 [ -d "$I" ] || : > "$B/initd.fehlte"
@@ -30,6 +32,7 @@ trap 'zurueck abgebrochen' INT TERM; trap '' HUP
 
 echo "Dateien"
 mkdir -p "$Z" && cp -R "$Q/daemon" "$Q/hcifilter" "$Q/pairing" "$Z/" || zurueck "Kopieren"
+if [ -n "$WEBOS4" ]; then cp -R "$Q/webos4" "$Z/" && chmod 755 "$Z"/webos4/* || zurueck "Kopieren"; PATH=$Z/webos4:$PATH; fi
 chmod 755 "$Z/daemon/run.sh" "$Z/daemon/cechalten" "$Z"/hcifilter/*.sh
 # Weg wie am C5: Wecken per Siri Remote ist dort ungeprueft und bleibt vorerst aus. Einschalten: diese Datei loeschen
 [ -e "$W/dev/stpbt" ] || : > "$Z/daemon/weckfilter-aus"
@@ -60,7 +63,7 @@ app() { # ID, Paket, appinfo.json
   i=0; while [ $i -lt "${WARTE:-30}" ]; do sleep 1; i=$((i+1)); [ -e "$3" ] && grep -q '"installed"' "$B/app.log" && break; grep -qE 'failed|errorCode' "$B/app.log" && break; done
   kill -9 $P 2>/dev/null; [ -e "$3" ]
 }
-app siriremote.menu "$Q/menue.ipk" "$AM" || echo "Hinweis: Das eigene Shortcuts-Menue fehlt, es gilt der Dialog des LG"
+[ -n "$WEBOS4" ] || app siriremote.menu "$Q/menue.ipk" "$AM" || echo "Hinweis: Das eigene Shortcuts-Menue fehlt, es gilt der Dialog des LG"
 [ -n "$AUSAPP" ] || app io.github.chochb.remoteproxy "$Q/app.ipk" "$A"
 [ -e "$A" ] || zurueck "App nicht installiert: $(tail -c 300 "$B/app.log")"
 [ -f "$S/$N/service.js" ] && [ -f "$L/services.d/$N.service" ] || zurueck "Der Schlafdienst hat die App-Installation nicht ueberstanden"

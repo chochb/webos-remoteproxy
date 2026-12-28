@@ -37,3 +37,4 @@ daemon/bilder/
 protokoll.json
 
 daemon/update.json
+.venv-node4

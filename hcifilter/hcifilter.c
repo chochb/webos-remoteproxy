@@ -802,6 +802,19 @@ static int mik_sammeln(const uint8_t *p, int n, uint8_t **aus) {
     c->teil[3] = (soll - 5) & 0xff; c->teil[4] = (soll - 5) >> 8; c->teil_n = 0; *aus = c->teil;
     return soll;
 }
+/* Nur waehrend des Koppelns (HCIFILTER_NORPA): Der Stack von webOS 4 meldet in der Suche nur Geraete, deren Werbung die Kennung "sichtbar"
+ * (Flags, 0x01) traegt. Der Siri Remote fehlt sie, darum wird sie hier vorangestellt. 1 = ersetzt, Original nicht weitergeben */
+static int koppel_werbung(const uint8_t *p, int n) {
+    if (!g_norpa || p[0] != 0x04 || n < 20 || p[1] != 0x3e || p[3] != 0x02 || p[4] != 1 || p[5] > 2) return 0;
+    int L = p[13], siri = 0; const uint8_t *a = p + 14; if (15 + L > n || L > 28) return 0;
+    for (int i = 0; i + 1 < L && a[i] && i + a[i] < L; i += a[i] + 1) {
+        if (a[i + 1] == 0x01) return 0;
+        if (a[i + 1] == 0xff && a[i] >= 8 && a[i + 2] == 0x4c && !a[i + 3] && ((a[i + 4] == 7 && a[i + 5] == 0x0d && a[i + 6] == 2) || (a[i + 4] == 0x8a && a[i + 5] == 7))) siri = 1;
+    }
+    if (!siri) return 0;
+    uint8_t b[64]; memcpy(b, p, 14); b[2] += 3; b[13] += 3; b[14] = 2; b[15] = 1; b[16] = 6; memcpy(b + 17, a, L + 1);
+    inject_to_app(b, 18 + L); return 1;
+}
 static void pump(struct dirbuf *d, int to_ctrl) {
     int off = 0;
     if (g_paket && h4_len(d->b, d->n, to_ctrl) != d->n) { /* kein vollstaendiges einzelnes Paket: unveraendert weiter, Grenzen wahren */
@@ -814,6 +827,7 @@ static void pump(struct dirbuf *d, int to_ctrl) {
         if (L == 0 || L > d->n - off) break;
         uint8_t *p = d->b + off; int G = L; /* G: Laenge des Pakets, nach dem Zusammensetzen groesser als L */
         if (!to_ctrl && p[0] == 0x02 && (G = mik_sammeln(p, L, &p)) < 2) { if (G) { off += L; continue; } G = L; }
+        if (!to_ctrl && koppel_werbung(p, G)) { off += L; continue; }
         int drop = to_ctrl ? filter_cmd(p, L) : filter_evt(p, L), S = G; /* S: Laenge beim Weitergeben */
         if (to_ctrl) drop |= inj_up(p, L);
         else if (p[0] == 0x02) { tap_acl(p, G); drop |= inj_down(p, G); if (!drop) S = mtu_kuerzen(p, G); }

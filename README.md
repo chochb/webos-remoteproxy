@@ -114,6 +114,14 @@ The [script](install.sh) downloads the latest release, compares the checksum and
 2. Choose “Check”. If the TV is suitable, “Set up” follows. If something fails, the previous state is restored.
 3. Then pair the Siri Remote in the app. If it was paired with an Apple TV, follow the instructions exactly, otherwise the Apple TV takes it back.
 
+### webOS 4 (experimental)
+Tested on an OLED C9 (webOS 4.10, MT7668) with a 2nd generation remote. webOS 4 comes with node 0.12, which is too old, so a separate Node 16 has to be on the TV before you choose “Check”:
+```sh
+tools/build_node4.sh
+ssh root@<TV-IP> 'tar -xzf - -C /media/developer' < dist/c9-node.tar.gz
+```
+The Apple TV is controlled over the network only, because this webOS version offers no way to send HDMI-CEC keys. The shortcuts appear in LG's own dialog. Turn on Quick Start+ so the remote can wake the TV.
+
 ### Updating
 Install the newer version over the old one in the same way and open the app, it then offers “Update”. Up to 1.0.1 the app had a different ID: install the new one next to it and choose “Update” there. Pairings and settings are kept, and the old app is removed.
 
@@ -137,6 +145,7 @@ Needs node, python3 and clang. zig is installed through pip into `.venv-zig`.
 ```sh
 tools/build_filter.sh      # filter for ARM, including simulation tests
 tools/build_cec.sh
+tools/build_node4.sh       # only for webOS 4: Node 16 for the TV
 tools/test_alle.sh         # all tests on the computer
 tools/paket.sh             # dist/*.ipk and manifest
 ```

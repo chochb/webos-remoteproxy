@@ -12,7 +12,7 @@ heile() {
   sync; rm -f $B/unterbrochen
 }
 fehlt() { [ -e $B/aus-app ] && [ -e $M/services/org.webosbrew.hbchannel.service ] && [ ! -e $M/applications/io.github.chochb.remoteproxy ] && [ ! -e $M/applications/siriremote.proxy ]; }
-if [ -e $B/unterbrochen ] || [ -x $D/run.sh ] && [ ! -e $D/autostart-aus ]; then ( heile; [ -e $D/autostart-aus ] || $D/run.sh start ) </dev/null >/dev/null 2>&1 &
+if [ -e $B/unterbrochen ] || [ -x $D/run.sh ] && [ ! -e $D/autostart-aus ]; then ( heile; [ -e $D/autostart-aus ] || if [ -x $Z/webos4/start.sh ]; then setsid $Z/webos4/start.sh; else $D/run.sh start; fi ) </dev/null >/dev/null 2>&1 &
 elif fehlt; then ( sleep 180; fehlt && cp $B/entfernen.sh /tmp/siriremote-entfernen.sh && setsid sh /tmp/siriremote-entfernen.sh ) </dev/null >/tmp/siriremote-entfernen.log 2>&1 &
 fi
 exit 0
