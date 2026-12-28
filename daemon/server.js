@@ -29,7 +29,7 @@ var einrichten = require('./einrichten'), bericht = require('./bericht'), protok
 var akku = require('./akku'), namen = require('./namen'), Tastentest = require('./tastentest').Tastentest, Sperren = require('./sperren').Sperren, Start = require('./start').Start, nachts = require('./nacht');
 var Link = require('./companion/link').Link, Tasten = require('./companion/tasten').Tasten, Koppeln = require('./companion/koppeln').Koppeln, AtvApps = require('./companion/apps').Apps, Bilder = require('./bilder').Bilder, finger = require('./companion/finger');
 
-var VERSION = '1.4.0';
+var VERSION = '1.4.1';
 var PORT = parseInt(process.env.PORT || '8765', 10);
 var PUBLIC = path.join(__dirname, 'public');
 var REPORT_HISTORY = 300;
@@ -121,9 +121,8 @@ lunaSubscribe('foreground', 'luna://com.webos.applicationManager/getForegroundAp
 
 // Auswahl fuer die Einstellungen: installierte Apps und Namen der Eingaenge
 var apps = [], inputs = [], cecNein = new cecmenue.Merker({ file: path.join(__dirname, 'cec-abgelehnt.json'), log: log });
-lunaSubscribe('apps', 'luna://com.webos.applicationManager/listLaunchPoints', { subscribe: true }, function (m) {
-  if (Array.isArray(m.launchPoints)) { apps = m.launchPoints.map(function (a) { return { id: a.id, title: a.title, farbe: /^#[0-9a-f]{6}$/i.test(a.iconColor) ? a.iconColor : '', bilder: [a.extraLargeIcon, a.largeIcon, a.mediumLargeIcon, a.icon] }; }); applySettings(); }
-});
+var lgApps = new (require('./lgapps').LgApps)({ luna: quickmenu.lunaOnce, neu: function (l) { apps = l; log('[apps]', l.length, 'auf dem LG'); applySettings(); melden(); } });
+lunaSubscribe('apps', require('./lgapps').URL, { subscribe: true }, function (m) { lgApps.meldung(m); });
 // Geraete, die sich an diesem Anschluss per CEC gemeldet haben. Der LG merkt sie sich, auch wenn sie nicht mehr stecken
 function cecNamen(d) { return (Array.isArray(d.subList) ? d.subList : []).filter(function (x) { return x && x.id === 'SIMPLINK'; }).map(function (x) { return String(x.osdName || '').slice(0, 40); }); }
 function simplink(d) { return (Array.isArray(d.subList) ? d.subList : []).filter(function (y) { return y && y.id === 'SIMPLINK'; })[0] || {}; }
@@ -755,7 +754,7 @@ var server = http.createServer(function (req, res) {
     return sendJson(res, h ? h.history : []);
   }
   if (url === '/api/settings') {
-    if (req.method === 'GET') { var st = settingsState(); st.access = zugang.local(req) ? 'tv' : 'ok'; st.ich = (zugang.liste().filter(function (x) { var e = zugang.eintrag(req); return e && e.hash.indexOf(x.id) === 0; })[0] || {}).id; return sendJson(res, st); }
+    if (req.method === 'GET') { lgApps.auffrischen(); var st = settingsState(); st.access = zugang.local(req) ? 'tv' : 'ok'; st.ich = (zugang.liste().filter(function (x) { var e = zugang.eintrag(req); return e && e.hash.indexOf(x.id) === 0; })[0] || {}).id; return sendJson(res, st); }
     return post(req, res, function (o) {
       saveSettings(o); answer(res, 200, settingsState());
     });
