@@ -118,6 +118,16 @@
 <script>
 // Shortcuts, Favoriten und CEC-Befehle (mit art als Kacheln, dazu kacheln: [{ unter, farbe, bild, plus, pfad, matt }]) ueber dem laufenden Bild. Der Daemon startet die Seite mit { token, port, titel, punkte, name, pct, farbe, prozent, fuss: [{ label, pfad }] } und fuehrt die Wahl aus.
 // Mit symbole: [Pfad je Punkt] stehen sie wie im Kontrollzentrum, mit rad: [Pfad je Punkt] die Punkte im Kreis; wohin die Auswahl beim Wischen springt, meldet der Daemon ueber /api/menue/rad.
+// webOS 4 (kein grid): Dort behaelt manchmal die App darunter den Fokus (Glasshouse, 28.12.2026). Dann schickt der Daemon die Tasten ueber den Strom,
+// und die Auswahl zeigt eine eigene Klasse, denn :focus und onfocus gibt es ohne Fokus des Fensters nicht
+var ALT = !CSS.supports('display', 'grid');
+if (ALT) (function () {
+  var c = document.querySelector('style'), s = document.createElement('style'), f = HTMLElement.prototype.focus; s.textContent = c.textContent.replace(/:focus/g, '.fokus'); document.head.appendChild(s);
+  HTMLElement.prototype.focus = function () {
+    var ohne = !document.hasFocus(), a = document.querySelector('.fokus'); f.call(this); if (a === this) return;
+    if (a) { a.classList.remove('fokus'); if (ohne && a.onblur) a.onblur(); } this.classList.add('fokus'); if (ohne && this.onfocus) this.onfocus();
+  };
+})();
 var strom = null, d = null, uhr = null, spalten = 0, gebaut = '', logos = {}, S = window.webOSSystem || window.PalmSystem || {};
 function $(i) { return document.getElementById(i); }
 // ton: 'rgb(r,g,b)' aus bildton.js oder '' = unveraendert
@@ -337,7 +347,7 @@ function zeige() {
   // Gleicher Inhalt wie beim letzten Mal: die fertigen Knoepfe bleiben stehen (C5: der Neubau der Favoriten kostet rund 0,1 s)
   var neu = JSON.stringify([d.titel, d.art, d.punkte, d.kacheln, d.fuss, d.rad, d.groesse, d.platz, d.symbole, d.aktiv]), p = $('punkte');
   if (neu !== gebaut) { baue(); gebaut = neu; }
-  wach(); if (d.rad) horche(x);
+  wach(); if (d.rad || ALT) horche(x);
   wennFertig(function () {
     if (d !== x) return; if (!x.still) return an(x);
     // Die Taste ist noch gedrueckt: alles fertig zeichnen, aber erst auf Zuruf zeigen
@@ -353,7 +363,7 @@ function zeige() {
 // Auswahl vom Daemon; kommt sie, bevor das Rad zu sehen ist, beginnt es dort
 function horche(x) {
   strom = new EventSource('http://127.0.0.1:' + x.port + '/api/menue/rad?token=' + x.token);
-  strom.onmessage = function (e) { var ok = /^ok /.test(e.data), i = +e.data.replace('ok ', ''), b = i < 0 ? $('mitte') : $('punkte').children[i]; if (d !== x || !b) return; if (ok) return i < 0 ? ende('zu') : ende('wahl', i); x.i = i; wach(); if ($('m').classList.contains('an')) b.focus(); };
+  strom.onmessage = function (e) { var t = /^taste (\d+)/.exec(e.data); if (t) return d === x && !x.still && taste(+t[1]); var ok = /^ok /.test(e.data), i = +e.data.replace('ok ', ''), b = i < 0 ? $('mitte') : $('punkte').children[i]; if (d !== x || !b) return; if (ok) return i < 0 ? ende('zu') : ende('wahl', i); x.i = i; wach(); if ($('m').classList.contains('an')) b.focus(); };
 }
 function steht(i) { melde('steht', i); }
 // Rad zeichnen: je Eintrag ein Feld, so breit, wie es die Anzahl zulaesst. Die 34 breite Linie rundet die Ecken, das Feld ist deshalb ringsum 17 kleiner
@@ -411,7 +421,9 @@ function baue() {
   fusszeile(fav && d.fuss || [], n); if (!fav && !d.rad && n > 6) $('fuss').className = 'an';
   $('m').className = fav ? 'fav glas' : d.rad ? 'rad glas g' + (d.groesse || 2) + platz(d.platz || 5) : n > 6 ? n === 7 ? 'kz drei zwei' : 'kz drei' : 'kz';
 }
-document.addEventListener('keydown', function (e) {
+function taste(k) { var a = document.querySelector('.fokus'); if (k !== 13) return tasten({ keyCode: k, preventDefault: function () {} }); if (a) a.click(); }
+document.addEventListener('keydown', tasten);
+function tasten(e) {
   if (kl) return kTaste(e); if (mt) return mTaste(e); if (sp) { e.preventDefault(); if (sp.art !== 'hoert') { sMelde(sp, 'zu'); sZu(); } return; } // jede Taste schliesst die Antwort
   if (!d) return; if (d.still) return e.preventDefault(); wach();
   var kn = [].slice.call($('punkte').children), f = [].slice.call($('kurz').children), unten = f.indexOf(document.activeElement) >= 0, l = unten ? f : kn, i = l.indexOf(document.activeElement), k = e.keyCode;
@@ -423,7 +435,7 @@ document.addEventListener('keydown', function (e) {
   else if (spalten && k === 40 && f.length && (i >= spalten || kn.length <= spalten)) { e.preventDefault(); naechster(kn[Math.max(0, i)], f).focus(); }
   else if (spalten && (k === 38 || k === 40)) { e.preventDefault(); i = Math.max(0, i); if (k === 38 && i >= spalten) l[i - spalten].focus(); if (k === 40 && i < spalten && l.length > spalten) l[Math.min(l.length - 1, i + spalten)].focus(); }
   if (k === 13 && e.repeat) e.preventDefault(); // gehaltene Taste waehlt nicht mehrfach
-});
+}
 document.addEventListener('webOSRelaunch', zeige);
 zeige();
 </script>

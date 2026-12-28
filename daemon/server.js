@@ -234,7 +234,13 @@ lunaSubscribe('bildton', 'luna://com.webos.settingsservice/getSystemSettings', O
 var menu = new eigenmenue.Menue({ ruhe: function () { return conf.menueZeit; }, belegt: function () { return klingel.aktiv() || mitteilung.offen(); }, wach: function () { return lgAn; }, bilder: function () { return settings.benutzt(conf).map(function (a) { var p = anschluss.port(a); return p ? hdmiBild(p).logo : a; }).filter(function (a) { return /^(APP|ATV|LOGO|EIGEN):/.test(a); }); }, ton: function () { setTimeout(function () { quickmenu.lunaOnce('luna://com.webos.settingsservice/getSystemSettings', bildton.ABO, bildGelesen); }, 1000); return bildton.ton(bild, conf.menueTon); }, log: log, luna: quickmenu.lunaOnce, dialog: new quickmenu.QuickMenu(log), port: PORT, starte: function (p) { ausfuehren(p, function (e) { if (e) log('[menue] Start', e); }); } });
 // webOS 4: Eine vorab geladene oder versteckte Seite behaelt dort die Tasten, der LG wirkt eingefroren (C9, 28.12.2026). Darum erst beim Oeffnen starten und danach beenden
 if (WEBOS4) {
-  menu.erst = menu.frist = 6000; menu.laden = menu.nachladen = function () { menu.laedt = false; };
+  menu.tasten = true; menu.erst = menu.frist = 6000; menu.laden = menu.nachladen = function () { menu.laedt = false; };
+  // Das Ende der vorigen Seite meldet der LG manchmal erst, wenn die naechste schon offen ist. Haelt sie ihre Verbindung, lebt sie noch
+  menu.leben = function (ev) {
+    var o = menu.offen; function ende() { eigenmenue.Menue.prototype.leben.call(menu, ev); fenster4(); }
+    if (!ev || ev.appId !== MENUE4 || ev.event !== 'stop' || !o || !o.da) return ende();
+    setTimeout(function () { if (menu.offen !== o || !o.strom) { if (menu.offen === o) ende(); } }, 400);
+  };
   menu.zu = function (cb) { eigenmenue.Menue.prototype.zu.call(menu, cb || function () {}); setImmediate(fenster4); };
 }
 // Video-Klingel, siehe klingel.js. Siri-Taste und TV-Taste gehoeren ihr, solange sie zu sehen ist
@@ -690,7 +696,7 @@ var siri = remote.connect(process.env.HCIFILTER_SOCK || '/tmp/hcifilter.sock', f
   if (type === 'button' && data.down) { benutzt(addr); if (lgAn && data.name !== 'Power') start.taste(); }
   // Nach "Bildschirm aus" holt jede Taste ausser Lautstaerke und Stumm das Bild zurueck
   if (type === 'button' && data.down && bildAus && !/^(Vol|Mute|Power)/.test(data.name)) quickmenu.lunaOnce('luna://com.webos.service.tvpower/power/turnOnScreen', {}, function (m) { if (!m.returnValue) log('[bild] an', m.errorText || ''); });
-  if (type === 'button') { log('[remote]', addr.slice(-5), data.name, data.down ? 'gedrueckt' : 'losgelassen'); tipp.button(addr, data); wischen(addr).button(data); menu.finger.button(addr, data); if (!ringTaste(addr, data) && !probe.schluckt(addr, data) && !weck.taste(data)) merge.button(addr, data); }
+  if (type === 'button') { log('[remote]', addr.slice(-5), data.name, data.down ? 'gedrueckt' : 'losgelassen'); tipp.button(addr, data); wischen(addr).button(data); menu.finger.button(addr, data); if (!ringTaste(addr, data) && !menu.taste(addr, data.name, data.down) && !probe.schluckt(addr, data) && !weck.taste(data)) merge.button(addr, data); }
   if (type === 'touch') {
     var frei = touchOn && !weck.zu && !probe.aktiv(), rad = frei && radTouch(addr, data); // weck.zu: LG ist aus
     tippTouch(addr, data, frei && !rad);
