@@ -315,7 +315,8 @@ var mapper = new lgkeys.Mapper({
 var windows = null;
 // Anschluss, der gerade gesteuert wird, 0 = keiner (Tasten an den LG)
 function cecPort() { for (var i = 1; i <= 4; i++) if (conf && conf.cec[i - 1] && atvkeys.onlyApp(ohneHinweis(windows), 'com.webos.app.hdmi' + i)) return i; return 0; }
-function atvActive() { return cecPort() > 0; }
+// webOS 4 laesst uns keine CEC-Tasten senden. Ohne Netzverbindung gehen sie darum an den LG, der sie per SIMPLINK selbst weitergibt
+function atvActive() { return cecPort() > 0 && (!WEBOS4 || atvDirekt() && !!netz && netz.ready); }
 function istAppleTv() { var p = cecPort(); return p > 0 && p === conf.atvPort; }
 if (!WEBOS4) lunaSubscribe('fenster', 'luna://com.webos.surfacemanager/getForegroundWindowInfo', { subscribe: true }, fenster);
 function fenster(m) {
