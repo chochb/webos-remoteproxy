@@ -63,7 +63,7 @@ app() { # ID, Paket, appinfo.json
   i=0; while [ $i -lt "${WARTE:-30}" ]; do sleep 1; i=$((i+1)); [ -e "$3" ] && grep -q '"installed"' "$B/app.log" && break; grep -qE 'failed|errorCode' "$B/app.log" && break; done
   kill -9 $P 2>/dev/null; [ -e "$3" ]
 }
-[ -n "$WEBOS4" ] || app siriremote.menu "$Q/menue.ipk" "$AM" || echo "Hinweis: Das eigene Shortcuts-Menue fehlt, es gilt der Dialog des LG"
+app siriremote.menu "$Q/menue.ipk" "$AM" || echo "Hinweis: Das eigene Shortcuts-Menue fehlt, es gilt der Dialog des LG"
 [ -n "$AUSAPP" ] || app io.github.chochb.remoteproxy "$Q/app.ipk" "$A"
 [ -e "$A" ] || zurueck "App nicht installiert: $(tail -c 300 "$B/app.log")"
 [ -f "$S/$N/service.js" ] && [ -f "$L/services.d/$N.service" ] || zurueck "Der Schlafdienst hat die App-Installation nicht ueberstanden"

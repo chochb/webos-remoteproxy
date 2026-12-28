@@ -113,10 +113,12 @@ lunaSubscribe('devices', 'luna://com.webos.service.bluetooth2/device/getStatus',
 });
 
 // webOS 4 (OLED C9): getForegroundWindowInfo gibt es nicht. Ersatz: die App im Vordergrund, dazu ein offener Dialog des LG
-var WEBOS4 = fs.existsSync(path.join(__dirname, '../webos4')), dialoge4 = {};
+var WEBOS4 = fs.existsSync(path.join(__dirname, '../webos4')), dialoge4 = {}, unten4 = '', MENUE4 = 'siriremote.menu';
 function fenster4() {
   if (!WEBOS4 || state.foreground === undefined || state.foreground === null) return;
-  var l = state.foreground ? [{ appId: state.foreground, windowType: '_WEBOS_WINDOW_TYPE_CARD' }] : [];
+  if (state.foreground !== MENUE4) unten4 = state.foreground; // unser Menue liegt darueber, das Bild dahinter bleibt
+  var l = unten4 ? [{ appId: unten4, windowType: '_WEBOS_WINDOW_TYPE_CARD' }] : [];
+  if (state.foreground === MENUE4 || menu.offen && menu.offen.da) l.push({ appId: MENUE4, windowType: '_WEBOS_WINDOW_TYPE_OVERLAY' });
   if (Object.keys(dialoge4).length) l.push({ appId: 'com.webos.app.notification', windowType: '_WEBOS_WINDOW_TYPE_ALERT' });
   fenster({ windows: l });
 }
@@ -230,6 +232,11 @@ var bild = {};
 function bildGelesen(m) { if (m.returnValue !== false && bildton.lies(bild, m)) log('[bildton]', bild.bereich, bild.farbton, bild.licht); }
 lunaSubscribe('bildton', 'luna://com.webos.settingsservice/getSystemSettings', Object.assign({ subscribe: true }, bildton.ABO), bildGelesen);
 var menu = new eigenmenue.Menue({ ruhe: function () { return conf.menueZeit; }, belegt: function () { return klingel.aktiv() || mitteilung.offen(); }, wach: function () { return lgAn; }, bilder: function () { return settings.benutzt(conf).map(function (a) { var p = anschluss.port(a); return p ? hdmiBild(p).logo : a; }).filter(function (a) { return /^(APP|ATV|LOGO|EIGEN):/.test(a); }); }, ton: function () { setTimeout(function () { quickmenu.lunaOnce('luna://com.webos.settingsservice/getSystemSettings', bildton.ABO, bildGelesen); }, 1000); return bildton.ton(bild, conf.menueTon); }, log: log, luna: quickmenu.lunaOnce, dialog: new quickmenu.QuickMenu(log), port: PORT, starte: function (p) { ausfuehren(p, function (e) { if (e) log('[menue] Start', e); }); } });
+// webOS 4: Eine vorab geladene oder versteckte Seite behaelt dort die Tasten, der LG wirkt eingefroren (C9, 28.12.2026). Darum erst beim Oeffnen starten und danach beenden
+if (WEBOS4) {
+  menu.erst = menu.frist = 6000; menu.laden = menu.nachladen = function () { menu.laedt = false; };
+  menu.zu = function (cb) { eigenmenue.Menue.prototype.zu.call(menu, cb || function () {}); setImmediate(fenster4); };
+}
 // Video-Klingel, siehe klingel.js. Siri-Taste und TV-Taste gehoeren ihr, solange sie zu sehen ist
 var klingel = new klingeln.Klingel({ log: log, luna: quickmenu.lunaOnce, port: PORT, konf: function () { return conf.klingel; }, darf: function () { return control.enabled && lgAn && !bildAus; }, vorher: function () { menu.raus(); mitteilung.unterbrich(); }, farbe: function () { return bildton.ton(bild, conf.menueTon); },
   ruf: function (d, x, cb) { return satellit.geraet.ruf(d, x, cb); }, dekoder: sprache.dekoder, hinweis: function (t) { satellit.o.hinweis(t); }, pause: function () { return conf.klingel.pause ? filmPause('[klingel]') : null; }, tonAn: tonAn });
@@ -666,6 +673,7 @@ setTimeout(function () { satellit.vorab(); }, 8000);
 var weck = new woble.Arm({ log: log, off: path.join(__dirname, 'weckfilter-aus'), merk: path.join(__dirname, 'remote-adresse'),
   ein: function () { quickmenu.lunaOnce('luna://com.webos.service.tvpower/power/powerOn', { reason: 'remoteKey' }, function (m) { if (m.returnValue !== true) log('[weckfilter] powerOn', m.errorText || JSON.stringify(m)); }); }, handle: function (a) { return siri.handle(a); },
   dauer: function (a) { return sperren.ist(a); }, pause: function () { return setup.state().laeuft; } });
+
 var siri = remote.connect(process.env.HCIFILTER_SOCK || '/tmp/hcifilter.sock', function (type, data, addr) { // addr: welche Remote, null = nur der Socket
   if (type === 'link') { log('[remote]', JSON.stringify(data)); var vorher = weck.addrs.join(); weck.link(data); var lud = addr && stand.verbunden(addr, data.connected); if (lud || weck.addrs.join() !== vorher) melden(); if (addr && !data.connected) { wischen(addr).end(); tipp.weg(addr); } return broadcast('remote-link', siri.state.link); }
   if (type === 'kabel') { stand.kabel(addr, data.an, data.roh, rufname.name(addr)); return melden(); }
@@ -822,7 +830,7 @@ var server = http.createServer(function (req, res) {
   if (url === '/api/menue/meldung') { // vom eigenen Menue, nur am TV; ausgewiesen durch das Token aus dem Start
     if (req.method !== 'POST' || !zugang.local(req)) return answer(res, 403, { error: M('nur am TV') });
     var text = ''; req.on('data', function (d) { text += d; if (text.length > 1000) req.destroy(); });
-    return req.on('end', function () { var ok = false; try { var mm = JSON.parse(text); ok = klingel.meldung(mm) || mitteilung.meldung(mm) || sprechbild.meldung(mm) || menu.meldung(mm); } catch (e) {} answer(res, ok ? 200 : 403, {}); });
+    return req.on('end', function () { var ok = false; try { var mm = JSON.parse(text); ok = klingel.meldung(mm) || mitteilung.meldung(mm) || sprechbild.meldung(mm) || menu.meldung(mm); if (ok) setImmediate(fenster4); } catch (e) {} answer(res, ok ? 200 : 403, {}); });
   }
   if (url === '/api/mitteilung/strom') { // Stand fuer die Ansicht der Mitteilung
     if (!zugang.local(req) || !mitteilung.verbinde((/[?&]token=([0-9a-f]+)/.exec(req.url) || [])[1], res)) return answer(res, 403, { error: M('nur am TV') });

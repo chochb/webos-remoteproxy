@@ -50,6 +50,13 @@
   .kz #punkte button.gross { grid-row:span 2; flex-direction:column; justify-content:center; height:228px; padding:0 20px; border-radius:56px; text-align:center; } .kz .gross .sym { width:110px; height:110px; margin:0 0 14px; stroke-width:1.5; } .kz .gross span { width:100%; }
   .kz #punkte button.breit { grid-column:span 6; justify-content:center; } .kz.zwei #punkte button.rund { grid-column:span 3; }
   .kz #punkte button.rund { grid-column:span 2; justify-self:center; justify-content:center; width:104px; padding:0; border-radius:50%; } .kz .rund .sym { margin:0; } .kz .rund span { display:none; } .kz.drei #fuss { display:block; margin-top:0; }
+  /* webOS 4 (Chrome 53) kennt kein grid */
+  @supports not (display:grid) {
+    .fav #punkte { display:flex; flex-wrap:wrap; justify-content:center; margin:-12px auto; } .fav #punkte button { flex:none; margin:12px 16px; }
+    .kz #punkte { display:block; margin-right:-20px; } .kz #punkte::after { content:""; display:block; clear:both; }
+    .kz #punkte button, .kz.zwei #punkte button { float:left; width:calc(50% - 20px); margin:0 20px 20px 0; } .kz #punkte button.breit { width:calc(100% - 20px); }
+    .kz #punkte button.rund { width:104px; margin:0 calc((33.33% - 84px) / 2) 20px calc((33.33% - 124px) / 2); } .kz.zwei #punkte button.rund { width:104px; margin:0 calc((50% - 84px) / 2) 20px calc((50% - 124px) / 2); }
+  }
   /* Rad: Eintrag 0 oben, weiter im Uhrzeigersinn; in der Mitte Name des gewaehlten, Remote und Akku */
   #rund, #mitte { display:none; }
   #m.rad { --s:.7; transform:translate(-50%,-50%) scale(var(--s)); width:720px; height:720px; border-radius:50%; }
@@ -159,7 +166,8 @@ function wennFertig(f) {
   nachLogos = los; fertig();
 }
 // Verstecken statt schliessen: Die Seite bleibt geladen, das naechste Oeffnen ist ein webOSRelaunch und spart den Neustart
-function weg() { if (S.hide) S.hide(); else window.close(); }
+// webOS 4 (kein grid): versteckt behielte sie die Tasten, darum beenden
+function weg() { if (S.hide && CSS.supports('display', 'grid')) S.hide(); else window.close(); }
 function sperre(b) { b.classList.add('aktiv'); b.setAttribute('aria-disabled', 'true'); }
 function kachel(b, t, k) {
   var q = document.createElement('div'), n = document.createElement('span'), u = document.createElement('small'), i;
@@ -393,7 +401,7 @@ function neben(l, i, k) {
 function platz(p) { return ['', ' pl', '', ' pr'][(p - 1) % 3 + 1] + [' po', '', ' pu'][Math.floor((p - 1) / 3)]; }
 function baue() {
   var p = $('punkte'), fav = !!d.art, n = d.punkte.length; p.textContent = '';
-  spalten = fav ? n <= 6 ? n : Math.ceil(n / 2) : 0; p.style.gridTemplateColumns = fav ? 'repeat(' + spalten + ', 200px)' : '';
+  spalten = fav ? n <= 6 ? n : Math.ceil(n / 2) : 0; p.style.gridTemplateColumns = fav ? 'repeat(' + spalten + ', 200px)' : ''; if (!CSS.supports('display', 'grid')) p.style.width = fav ? spalten * 232 + 'px' : '';
   $('titel').textContent = d.titel || (fav ? 'Favoriten' : 'Shortcuts'); $('m').setAttribute('aria-label', $('titel').textContent);
   if (d.rad) rad().forEach(function (b, i) { b.onclick = function () { ende('wahl', i); }; p.appendChild(b); });
   else d.punkte.forEach(function (t, i) {
