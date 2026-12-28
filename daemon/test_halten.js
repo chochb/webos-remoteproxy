@@ -11,14 +11,15 @@ function mk(map) { return new L.Mapper({ map: map, press: function (k, d) { got.
 });
 assert.strictEqual(L.findDevice('N: Name="LGE RCU"\nH: Handlers=kbd event1 \n\nN: Name="LGE Network Input"\nH: Handlers=kbd mouse6 event10 \nB: EV=f\n\n'), '/dev/input/event10');
 assert.strictEqual(L.findDevice('N: Name="LGE RCU"\nH: Handlers=kbd event1 \n'), null);
-assert.strictEqual(L.inputEvent(28, 1).toString('hex'), '000000000000000001001c0001000000' + '00000000000000000000000000000000');
+assert.strictEqual(L.inputEvent(28, 1, 'arm').toString('hex'), '000000000000000001001c0001000000' + '00000000000000000000000000000000');
+assert.strictEqual(L.inputEvent(28, 1, 'arm64').toString('hex'), '0000000000000000' + '000000000000000001001c0001000000' + '000000000000000000000000000000000000000000000000'); // 64-Bit-Node: 24 Byte je Ereignis
 var h = new L.Holder(function () {}, '/gibtsnicht'); assert.strictEqual(h.set('ENTER', true), false);
 h.fd = 99; assert.strictEqual(h.set('POWER', true), false); assert.strictEqual(h.set('constructor', true), false);
 // Wiederholung wie bei der Magic Remote, endet beim Loslassen
 var tf = path.join(os.tmpdir(), 'halten-ev-' + process.pid), h2 = new L.Holder(function () {}, '/gibtsnicht'); h2.fd = fs.openSync(tf, 'w');
 h2.set('ENTER', true); h2.set('ENTER', false); h2.set('ENTER', true);
 setTimeout(function () { h2.set('ENTER', false); }, 720);
-function werte() { var b = fs.readFileSync(tf), w = []; for (var i = 0; i < b.length; i += 32) w.push(b.readInt32LE(i + 12)); return w; }
+function werte() { var b = fs.readFileSync(tf), w = []; for (var n = L.inputEvent(28, 1).length, i = 0; i < b.length; i += n) w.push(b.readInt32LE(i + n / 2 - 4)); return w; }
 // Sender: Reihenfolge, Rueckfall
 var ev = [], fail = null, luna = [], help = { ready: true, run: function (c, cb) { ev.push(c); setTimeout(cb, 5, fail); } };
 var s = new A.Sender(function (u, p, cb) { ev.push(p.key); luna.push(cb); }, function () {}, help);

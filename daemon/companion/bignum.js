@@ -192,9 +192,21 @@ function lowBits(a, bits) {
   return norm(r);
 }
 
-// base^exp mod n ueber natives DH (OpenSSL BN_mod_exp), in node 8 vorhanden.
+// base^exp mod n. Mit BigInt (ab node 10.4) direkt gerechnet: createDiffieHellman prueft dort bei jedem Aufruf erst, ob n eine
+// sichere Primzahl ist. Am OLED C9 dauerte das Koppeln dadurch 37 s, so lange wartet der Apple TV nicht.
+// Ohne BigInt (node 8) ueber natives DH (OpenSSL BN_mod_exp).
 // base, exp, n als Buffer (big-endian). Ergebnis als Buffer mit Laenge von n.
 function modPow(baseBuf, expBuf, nBuf) {
+  if (typeof BigInt === 'function') return modPowBig(baseBuf, expBuf, nBuf);
+  return modPowDh(baseBuf, expBuf, nBuf);
+}
+function modPowBig(baseBuf, expBuf, nBuf) {
+  var gross = function (b) { return BigInt('0x' + (b.toString('hex') || '0')); }, n = gross(nBuf), b = gross(baseBuf) % n, r = BigInt(1), i, k, h;
+  for (i = 0; i < expBuf.length; i++) for (k = 7; k >= 0; k--) { r = r * r % n; if (expBuf[i] >> k & 1) r = r * b % n; }
+  h = r.toString(16); while (h.length < nBuf.length * 2) h = '0' + h;
+  return Buffer.from(h, 'hex');
+}
+function modPowDh(baseBuf, expBuf, nBuf) {
   var dh = crypto.createDiffieHellman(nBuf, Buffer.from([2]));
   dh.setPrivateKey(expBuf);
   var out = dh.computeSecret(baseBuf);
@@ -215,5 +227,6 @@ module.exports = {
   shr: shr,
   lowBits: lowBits,
   bitLength: bitLength,
-  modPow: modPow
+  modPow: modPow,
+  modPowDh: modPowDh
 };
