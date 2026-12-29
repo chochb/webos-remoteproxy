@@ -114,13 +114,14 @@ lunaSubscribe('devices', 'luna://com.webos.service.bluetooth2/device/getStatus',
 
 // webOS 4 (OLED C9): getForegroundWindowInfo gibt es nicht. Ersatz: die App im Vordergrund, dazu ein offener Dialog des LG
 var WEBOS4 = fs.existsSync(path.join(__dirname, '../webos4')), dialoge4 = {}, unten4 = '', MENUE4 = 'siriremote.menu';
+var ueber4 = WEBOS4 && new (require('./ueberlagerung').Ueberlagerung)(function () { fenster4(); });
 function fenster4() {
   if (!WEBOS4 || state.foreground === undefined || state.foreground === null) return;
   if (state.foreground !== MENUE4) unten4 = state.foreground; // unser Menue liegt darueber, das Bild dahinter bleibt
   var l = unten4 ? [{ appId: unten4, windowType: '_WEBOS_WINDOW_TYPE_CARD' }] : [];
   if (state.foreground === MENUE4 || menu.offen && menu.offen.da) l.push({ appId: MENUE4, windowType: '_WEBOS_WINDOW_TYPE_OVERLAY' });
   if (Object.keys(dialoge4).length) l.push({ appId: 'com.webos.app.notification', windowType: '_WEBOS_WINDOW_TYPE_ALERT' });
-  fenster({ windows: l });
+  fenster({ windows: l.concat(ueber4.fenster()) });
 }
 function dialog4(m) {
   if (!WEBOS4) return; var a = m.alertInfo || {}, id = a.alertId || a.timestamp || 1;
@@ -977,5 +978,5 @@ server.on('error', function (e) { log('HTTP', e.message); process.exit(1); });
 server.listen(PORT, '0.0.0.0', function () { log('RemoteProxy', VERSION, 'lauscht auf', PORT); });
 // Menue bereithalten; etwas spaeter, damit die App-Liste fuer die Logos da ist
 setTimeout(function () { menu.vorab(); }, 4000);
-lunaSubscribe('menue', 'luna://com.webos.applicationManager/getAppLifeEvents', { subscribe: true }, function (m) { menu.leben(m); });
+lunaSubscribe('menue', 'luna://com.webos.applicationManager/getAppLifeEvents', { subscribe: true }, function (m) { menu.leben(m); if (ueber4) ueber4.ereignis(m); });
 process.on('uncaughtException', function (e) { log('uncaught', e.stack || e); });
