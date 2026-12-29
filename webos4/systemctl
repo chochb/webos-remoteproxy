@@ -2,21 +2,36 @@
 # webOS 4 hat kein systemd, sondern Upstart. Uebersetzt die zwei Aufrufe, die RemoteProxy braucht:
 #   systemctl restart webos-bluetooth-service   Dienst neu starten, mit den Zeilen der Env-Datei als Umgebung
 #   systemctl cat webos-bluetooth-service       nur damit pruefen.sh den Weg der Env-Datei erkennt
-J=webos-bluetooth-service; ENV=${ENV:-/var/systemd/system/env/$J.env}
+# Jeder Schritt ist zeitlich begrenzt, nie laufen zwei Neustarts zugleich. Kommt der Dienst mit der Env-Datei nicht hoch, startet er ohne
+# LD_PRELOAD wie ab Werk (Code 1): An ihm haengt auch die Magic Remote.
+J=webos-bluetooth-service; ENV=${ENV:-/var/systemd/system/env/$J.env}; SPERRE=${SPERRE:-/tmp/siriremote-bluetooth.lock}
 [ "$2" = $J ] || { echo "systemctl (webOS 4): unbekannt: $*" >&2; exit 1; }
-blau() { initctl list 2>/dev/null | grep -i blue | grep 'start/running' | sed 's/ .*//' | sort; }
+sagt() { echo "systemctl (webOS 4): $*" >&2; }
+# begrenzt <s> <Befehl>: danach abbrechen, Code 124. 9 ist die Sperre, die darf niemand erben
+begrenzt() {
+  n=$1; shift; "$@" >/dev/null 2>&1 9>&- & q=$!; k=0
+  while kill -0 $q 2>/dev/null; do [ $k -ge $n ] && { kill -9 $q 2>/dev/null; wait $q 2>/dev/null; return 124; }; sleep 1; k=$((k+1)); done; wait $q
+}
+laeuft() { pidof $J >/dev/null; }
+warte() { k=0; until "$@"; do [ $k -ge 10 ] && return 1; sleep 1; k=$((k+1)); done; }
+steht() { ! laeuft; }
+blau() { initctl list 2>/dev/null 9>&- | grep -i blue | grep 'start/running' | sed 's/ .*//' | grep -vx $J | sort; }
 case "$1" in
-  cat) echo "EnvironmentFile=-/var/systemd/system/env/%p.env" ;;
+  cat) begrenzt 5 initctl status $J || { sagt "Upstart kennt $J nicht"; exit 1; }; echo "EnvironmentFile=-/var/systemd/system/env/%p.env" ;;
   restart)
-    vorher=$(blau)
-    initctl stop $J >/dev/null 2>&1
-    i=0; while pidof $J >/dev/null && [ $i -lt 15 ]; do sleep 1; i=$((i+1)); done
-    p=$(pidof $J) && kill -9 $p 2>/dev/null; sleep 1
-    set --
+    exec 9>>"$SPERRE"; k=0
+    until flock -x -n 9; do [ $k -ge 60 ] && { sagt "ein anderer Neustart haengt"; exit 1; }; sleep 1; k=$((k+1)); done
+    vorher=$(blau); r=0
+    begrenzt 15 initctl stop $J; warte steht || { p=$(pidof $J) && kill -9 $p 2>/dev/null; warte steht || { sagt "der alte Dienst laesst sich nicht beenden"; r=1; }; }
+    sleep 1; set --
     if [ -s "$ENV" ]; then while IFS= read -r z || [ -n "$z" ]; do case "$z" in [A-Z]*=*) set -- "$@" "$z" ;; esac; done < "$ENV"; fi
-    initctl start $J "$@" >/dev/null 2>&1; r=$?
+    begrenzt 15 initctl start $J "$@"
+    if ! warte laeuft; then
+      r=1; sagt "der Dienst startet nicht, jetzt ohne Filter"
+      begrenzt 15 initctl stop $J; begrenzt 15 initctl start $J; warte laeuft || sagt "der Dienst startet auch ohne Filter nicht, TV neu starten"
+    fi
     # Dienste, die mit dem Bluetooth-Dienst angehalten wurden, wieder starten
-    for b in $vorher; do blau | grep -qx "$b" || initctl start "$b" >/dev/null 2>&1; done
+    for b in $vorher; do blau | grep -qx "$b" || begrenzt 15 initctl start "$b" || sagt "$b startet nicht"; done
     exit $r ;;
   *) echo "systemctl (webOS 4): unbekannt: $*" >&2; exit 1 ;;
 esac

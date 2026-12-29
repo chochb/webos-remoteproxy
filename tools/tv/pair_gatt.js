@@ -11,12 +11,12 @@ var fs = require('fs'), cp = require('child_process');
 var OLD = (process.argv[2] || '-').toLowerCase();
 var WAIT = parseInt(process.argv[3] || '120', 10), CAPTURE = parseInt(process.argv[4] || '90', 10);
 var WTYPE = process.argv[5] || 'default';
-var NACH = +process.env.NACH || 35, GESAMT = +process.env.GESAMT || WAIT + NACH + 5; // auch bei einem Fund in letzter Sekunde bleiben die vollen NACH s
+var NACH = +process.env.NACH || 35, GESAMT = +process.env.GESAMT || WAIT + NACH + 10; // auch bei einem Fund in letzter Sekunde bleiben die vollen NACH s
 var LS = 'luna://com.webos.service.bluetooth2';
 var suche = require('./suchsignal'), BEKANNT = (process.env.BEKANNT || '').toLowerCase().split(','), AUSGABE = process.env.AUSGABE, neu = null;
 // webOS 4 (OLED C9): le/startScan meldet nichts. Dort sucht adapter/internal/startDiscovery, die Funde stehen in device/getStatus und die Werbedaten
 // in manufacturerData (scanRecord = Firma + Daten), gemessen 28.12.2026
-var versuch = 0, neuSuchen = false;
+var versuch = 0, neuSuchen = false, fund = 0, gespeichert = false; // fund: zaehlt die Funde, Wartendes aus einem frueheren gilt nicht mehr
 var WEBOS4 = process.env.WEBOS4 ? process.env.WEBOS4 === '1' : fs.existsSync(__dirname + '/../webos4');
 function daten4(d) {
   var m = d.manufacturerData || {}, x = m.data || []; if (suche.parse(m.scanRecord)) return m.scanRecord;
@@ -101,7 +101,7 @@ function onNotify(m) {
 var CONF = process.env.BT_CONFIG || ['fluoride-mtk', 'bluedroid-mtk'].map(function (x) { return '/mnt/lg/cmn_data/btsvc/' + x + '/rec/bluedroid/bt_config.conf'; }).filter(fs.existsSync)[0] || '/mnt/lg/cmn_data/btsvc/bluedroid-mtk/rec/bluedroid/bt_config.conf';
 // Abschnitte mit Schluesseln zu dieser Remote: unter der Adresse aus der Suche oder mit ihrer festen Adresse in LE_KEY_PID (wie unpair.js).
 // Verglichen wird nur im Speicher. null: Datei nicht lesbar
-function eintraege() {
+function eintraege(addr, neu) {
   var t; try { t = fs.readFileSync(CONF, 'utf8'); } catch (e) { return null; }
   return ('\n' + t).split('\n[').slice(1).filter(function (x) {
     var a = x.slice(0, 18).toLowerCase(), pid = /^LE_KEY_PID *= *[0-9a-f]{34}([0-9a-f]{12})/im.exec(x);
@@ -112,31 +112,33 @@ function eintraege() {
 // blieb am 22.12.2026 um 14:03 aus, obwohl die Kopplung gelang. Sie beschleunigt darum nur noch die Anzeige.
 var fertig = false;
 // AUSGABE.lg: Adresse, unter der der LG sie fuehrt (bei der 2. Gen verschleiert), fuer hid/connect
-function gefunden() { if (AUSGABE) fs.writeFileSync(AUSGABE + '.lg', addr + '\n'); if (AUSGABE) fs.writeFileSync(AUSGABE, neu.address + ' ' + neu.model + (neu.ring ? ' ring' : '') + '\n'); }
-function warteAufSchluessel() {
+function gefunden(addr, neu) { if (AUSGABE) fs.writeFileSync(AUSGABE + '.lg', addr + '\n'); if (AUSGABE) fs.writeFileSync(AUSGABE, neu.address + ' ' + neu.model + (neu.ring ? ' ring' : '') + '\n'); }
+// Adresse und Remote bleiben die dieses Fundes, auch wenn inzwischen neu gesucht wird
+function warteAufSchluessel(meiner, addr, neu) {
   var t0 = Date.now();
   (function pruefe() {
-    if (finished) return;
-    if ((eintraege() || []).some(function (x) { return /^DevType *=/m.test(x) && /^LE_KEY_PENC *=/m.test(x); })) {
+    if (finished || fund !== meiner) return;
+    if ((eintraege(addr, neu) || []).some(function (x) { return /^DevType *=/m.test(x) && /^LE_KEY_PENC *=/m.test(x); })) {
       log('Schluessel gespeichert nach', Date.now() - t0, 'ms');
-      return setTimeout(function () { gefunden(); fertig = true; finish('nur Kopplung'); }, 500);
+      gespeichert = true; // jetzt nicht neu suchen, das loeschte sie wieder
+      return setTimeout(function () { gefunden(addr, neu); fertig = true; finish('nur Kopplung'); }, 500);
     }
     setTimeout(pruefe, 300);
   })();
 }
 // Reste einer abgebrochenen Kopplung zuerst loeschen: Sonst saehen alte Schluessel wie eine gelungene Kopplung aus
 function aufraeumen(cb) {
-  var r = eintraege(); if (!r) return finish('Schluesseldatei nicht lesbar'); if (!r.length) return cb();
+  var r = eintraege(addr, neu); if (!r) return finish('Schluesseldatei nicht lesbar'); if (!r.length) return cb();
   log('LG hat noch Schluessel dieser Remote, loesche sie');
   var p = spawnLines(process.execPath, [__dirname + '/unpair.js', neu.address], function (l) { log('[unpair]', l); });
-  p.on('exit', function (c) { if (finished) return; var n = eintraege(); if (c !== 0 || !n || n.length) return finish('alte Kopplung nicht geloescht'); cb(); });
+  p.on('exit', function (c) { if (finished) return; var n = eintraege(addr, neu); if (c !== 0 || !n || n.length) return finish('alte Kopplung nicht geloescht'); cb(); });
 }
 
 // ---- GATT direkt nach Bonding
 var addr = null, gestartet = false, gattStarted = false, clientId = null;
 function startGatt(why) {
-  if (gattStarted) return; gattStarted = true;
-  gefunden();
+  if (gattStarted || !addr) return; gattStarted = true; // ohne addr wird gerade neu gesucht
+  gefunden(addr, neu);
   if (WTYPE === 'none') return log('BONDED (' + why + ')', addr, '– nur Kopplung'); // weiter in warteAufSchluessel
   log('BONDED (' + why + ') -> gatt/connect', addr);
   luna(LS + '/gatt/connect', { address: addr, subscribe: true }, function (m) {
@@ -178,17 +180,19 @@ var syslog = spawnLines('tail', ['-n', '0', '-f', '/var/log/messages'], function
   var ts = Date.now();
   var scan = WEBOS4 ? scan4(treffer) : luna(LS + '/le/startScan', { subscribe: true }, treffer);
   function treffer(m) {
-    if (addr || !WEBOS4 && Date.now() - ts < 2000) return; // Cache-Eintraege der ersten Meldungen ignorieren
+    if (addr || finished || gespeichert || !WEBOS4 && Date.now() - ts < 2000) return; // Cache-Eintraege der ersten Meldungen ignorieren
     (m.devices || []).forEach(function (d) {
       var s = suche.parse(d.scanRecord);
       if (addr || !s || d.address.toLowerCase() === OLD || BEKANNT.indexOf(s.address) >= 0) return;
-      neu = s; log('Siri Remote', s.address, 'Modell', s.model);
+      neu = s; fund++; log('Siri Remote', s.address, 'Modell', s.model);
       addr = d.address.toLowerCase();
       log('Remote im Pairing-Advertising:', addr, 'rssi', d.rssi);
       // Suche weiterlaufen lassen (endet in finish): Abmelden bei laufenden Meldungen liess den Bluetooth-Dienst am
       // 22.12.2026 abstuerzen (notifySubscriberLeDevicesChanged, SIGSEGV), das Koppeln schlug dadurch fehl
       function koppeln() {
-        gestartet = true;
+        if (finished) return; gestartet = true;
+        // Erst ab hier NACH s: Suche beenden und Reste loeschen dauert auf webOS 4 einige Sekunden. Alles zusammen begrenzt GESAMT (unten)
+        if (WTYPE === 'none' && !versuch) setTimeout(function () { finish('nach dem Fund nicht fertig geworden'); }, NACH * 1000);
         versuch++; var schluss = false;
         luna(LS + '/adapter/pair', { address: addr, subscribe: true }, function (m, p) {
           if (schluss || finished) return;
@@ -198,15 +202,15 @@ var syslog = spawnLines('tail', ['-n', '0', '-f', '/var/log/messages'], function
           else if (m.returnValue === false) finish('pair fehlgeschlagen');
           else if (WTYPE === 'none' && JSON.stringify(m).indexOf('endPairing') >= 0) startGatt('endPairing');
         });
-        if (WTYPE === 'none' && versuch === 1) warteAufSchluessel();
+        if (WTYPE === 'none') warteAufSchluessel(fund, addr, neu);
       }
       if (WTYPE !== 'none') return setTimeout(koppeln, 300);
-      // Nach dem Fund hoechstens NACH s, und die Suche insgesamt nie laenger als GESAMT s: Lange Suchen blockieren den Bluetooth-Dienst
-      if (!versuch) setTimeout(function () { finish('nach dem Fund nicht fertig geworden'); }, Math.max(1000, Math.min(NACH * 1000, ts + GESAMT * 1000 - Date.now())));
       // webOS 4: Die laufende Suche des Adapters vorher beenden
       if (WEBOS4) return call(LS + '/adapter/cancelDiscovery', {}, 4000).then(function () { setTimeout(function () { aufraeumen(koppeln); }, 500); });
       setTimeout(function () { aufraeumen(koppeln); }, 300);
     });
   }
+  // Nie laenger, egal was haengt: Lange Suchen blockieren den Bluetooth-Dienst
+  if (WTYPE === 'none') setTimeout(function () { finish('nach dem Fund nicht fertig geworden (Gesamtzeit)'); }, GESAMT * 1000);
   setTimeout(function () { if (!addr && !versuch) { kill(scan); finish('keine Remote in ' + WAIT + ' s'); } }, WAIT * 1000);
 });

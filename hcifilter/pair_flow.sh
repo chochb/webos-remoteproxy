@@ -46,7 +46,8 @@ env_ohne() { grep -v "^HCIFILTER_NORPA" $ENV > $MARKE.env; }
 rm -f $MARKE.node; echo $$ > $MARKE.pid; : > $MARKE
 waechter $$ & echo $! > $MARKE.waechter
 trap 'trap "" INT TERM; N=$(cat $MARKE.node 2>/dev/null); lebt "$N" && { sleep 1; hart $N; }; normal; exit 1' INT TERM # nie ohne Aufloesung zuruecklassen
-env_ohne; echo "HCIFILTER_NORPA=1" >> $MARKE.env; cp $MARKE.env $ENV
+v4=1; [ -d "$D/../webos4" ] && v4=2
+env_ohne; echo "HCIFILTER_NORPA=$v4" >> $MARKE.env; cp $MARKE.env $ENV
 systemctl restart webos-bluetooth-service; sleep 10
 echo "Dienst ohne Aufloesung neu gestartet $(date +%T)"
 # Hoechstens 60 s suchen: Eine laengere Suche hat den Bluetooth-Dienst am 22.12.2026 nach rund 90 s blockiert

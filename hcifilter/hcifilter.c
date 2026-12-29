@@ -46,7 +46,7 @@
  *   HCIFILTER_OFF=1          Filter aus (nur Durchreichen ohne Proxy: open() unveraendert)
  *   HCIFILTER_PEERS=a,b      Identitaetsadressen (aa:bb:..), fuer die 0x2019-Filter gilt
  *                            (Default: keine). Endung "/1" = 1. Gen (schwarz): andere Handles, siehe G1_*
- *   HCIFILTER_NORPA=1        0x202D nicht setzen
+ *   HCIFILTER_NORPA=1        0x202D nicht setzen; 2 = dazu die Werbung der Siri Remote sichtbar machen (webOS 4)
  *   HCIFILTER_CCCD=37,3b,..  CCCD-Handles, die nach dem Verbinden eingeschaltet werden ("off" = aus)
  *   HCIFILTER_NOMIK=1        Mikrofon nie ausgeben, MTU nicht aushandeln
  *   HCIFILTER_NOSCAN=1       Scan-Fenster vor dem Suspend nicht aendern
@@ -195,7 +195,7 @@ static int parse_mac(const char *s, uint8_t out[6]) {
 static void load_config(void) {
     const char *lp = getenv("HCIFILTER_LOG");
     g_log = fopen(lp ? lp : "/tmp/hcifilter.log", "a");
-    g_norpa = getenv("HCIFILTER_NORPA") != NULL;
+    { const char *e = getenv("HCIFILTER_NORPA"); g_norpa = !e ? 0 : *e == '2' ? 2 : 1; }
     g_noscan = getenv("HCIFILTER_NOSCAN") != NULL;
     g_nomik = getenv("HCIFILTER_NOMIK") != NULL;
     g_noweck = getenv("HCIFILTER_NOWECK") != NULL;
@@ -802,10 +802,10 @@ static int mik_sammeln(const uint8_t *p, int n, uint8_t **aus) {
     c->teil[3] = (soll - 5) & 0xff; c->teil[4] = (soll - 5) >> 8; c->teil_n = 0; *aus = c->teil;
     return soll;
 }
-/* Nur waehrend des Koppelns (HCIFILTER_NORPA): Der Stack von webOS 4 meldet in der Suche nur Geraete, deren Werbung die Kennung "sichtbar"
+/* Nur waehrend des Koppelns auf webOS 4 (HCIFILTER_NORPA=2, setzt pair_flow.sh): Der Stack von webOS 4 meldet in der Suche nur Geraete, deren Werbung die Kennung "sichtbar"
  * (Flags, 0x01) traegt. Der Siri Remote fehlt sie, darum wird sie hier vorangestellt. 1 = ersetzt, Original nicht weitergeben */
 static int koppel_werbung(const uint8_t *p, int n) {
-    if (!g_norpa || p[0] != 0x04 || n < 20 || p[1] != 0x3e || p[3] != 0x02 || p[4] != 1 || p[5] > 2) return 0;
+    if (g_norpa != 2 || p[0] != 0x04 || n < 20 || p[1] != 0x3e || p[3] != 0x02 || p[4] != 1 || p[5] > 2) return 0;
     int L = p[13], siri = 0; const uint8_t *a = p + 14; if (15 + L > n || L > 28) return 0;
     for (int i = 0; i + 1 < L && a[i] && i + a[i] < L; i += a[i] + 1) {
         if (a[i + 1] == 0x01) return 0;

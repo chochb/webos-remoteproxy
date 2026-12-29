@@ -8,5 +8,7 @@ fi
 [ -n "$NORESTART" ] && exit 0
 systemctl restart webos-bluetooth-service
 sleep 6
-if grep -q hcifilter /proc/$(pidof webos-bluetooth-service)/maps; then echo "FEHLER: Filter noch geladen"; exit 1; fi
+p=$(pidof webos-bluetooth-service | cut -d' ' -f1); [ -n "$p" ] || { sleep 10; p=$(pidof webos-bluetooth-service | cut -d' ' -f1); }
+[ -n "$p" ] || { echo "FEHLER: Der Bluetooth-Dienst laeuft nicht, TV neu starten"; exit 1; }
+if grep -q hcifilter /proc/$p/maps; then echo "FEHLER: Filter noch geladen"; exit 1; fi
 echo "Filter aus, Dienst neu gestartet"

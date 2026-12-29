@@ -404,7 +404,9 @@ function pinZeigen() { pinDialog.setze(pinWunsch && atvImBild() ? pinWunsch : nu
 var pinDialog = new quickmenu.PinDialog(log, 'io.github.chochb.remoteproxy', function () { koppeln.uebernehmen(); });
 var APP_ID = 'io.github.chochb.remoteproxy', PIN_BILD = '/tmp/siriremote-pin.bmp', appVorher = false;
 function luna(url, p) { return new Promise(function (ok, no) { quickmenu.lunaOnce(url, p, function (m) { if (m.returnValue === false) no(new Error(m.errorText || 'luna')); else ok(m); }); }); }
-var atvTasten = new Tasten({ link: { key: function (k, down) { return !!netz && netz.key(k, down); } }, cec: atvMapper,
+// Kommt eine Taste nicht ueber das Netz: sonst per CEC, auf webOS 4 an den LG (SIMPLINK, siehe atvActive). Lautstaerke fiele auch per CEC weg
+var ohneNetz = !WEBOS4 ? atvMapper : { release: function (n) { mapper.release(n); }, button: function (ev) { if (!/^Vol/.test(ev.name)) mapper.button(ev); } };
+var atvTasten = new Tasten({ link: { key: function (k, down) { return !!netz && netz.key(k, down); } }, cec: ohneNetz,
   direkt: function (name) { return /^Vol/.test(name) ? tonAtv() : atvDirekt(); },
   onSent: function (k) {
     umschalter.key(k); control.last = { key: 'Apple TV: ' + k, ok: true, t: Date.now() }; control.sent++;
@@ -414,7 +416,7 @@ var router = new atvkeys.Router({ lg: mapper, atv: atvTasten, active: atvActive,
   eigen: new atvkeys.Eigen({ lg: mapper, atv: atvTasten, belegung: function (ev) { return belegung[ev.address] || belegung.alle; } }), geraet: new cecmenue.Geraet({
     port: cecPort, apple: function (p) { return p === conf.atvPort; }, belegung: function (p) { return conf.hdmi[p - 1]; }, allgemein: function (ev) { return belegung[ev.address] || belegung.alle; },
     dort: function (n, down) { atvTasten.button({ name: n, down: down }); },
-    home: function () { atvMapper.out('HOME'); }, sende: cecSende, lg: function (a, addr) { mapper.out(a, addr); } }) });
+    home: function () { if (!WEBOS4) return atvMapper.out('HOME'); atvTasten.button({ name: 'TV', down: true }); atvTasten.button({ name: 'TV', down: false }); }, sende: cecSende, lg: function (a, addr) { mapper.out(a, addr); } }) });
 // CEC-Funktion ans Geraet senden. Was das Geraet ablehnt, zeigt der LG als Hinweis und die App in der Auswahl
 function cecSende(id, port) {
   if (!control.enabled) return;
@@ -449,7 +451,7 @@ function atvDirekt() { return control.enabled && conf.atvNetz && istAppleTv(); }
 function wischen(addr) {
   function regel() { return settings.fuer(conf, addr).touch; }
   // Pfeil aus einem Wisch: gleicher Weg wie eine Taste, im App-Umschalter gedreht
-  function pfeil(ev) { if (ev.down) { log('[touch]', ev.name); benutzt(addr); } var w = umschalter.swipe(ev, istAppleTv(), addr); w.address = addr; merge.button('wisch ' + addr, w); }
+  function pfeil(ev) { if (ev.down) { log('[touch]', ev.name); benutzt(addr); } var w = umschalter.swipe(ev, istAppleTv(), addr); w.address = addr; if (!menu.taste('wisch ' + addr, ev.name, ev.down)) merge.button('wisch ' + addr, w); }
   if (!swipes[addr]) {
     swipes[addr] = new finger.Weiche(new touch.Touch(pfeil), new finger.Finger({ platz: fingerPlatz, aktiv: atvDirekt, taste: pfeil,
       sende: function (x, y, was, zeit) { return !!netz && netz.touch(x, y, was, zeit); },

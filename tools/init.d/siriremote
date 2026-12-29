@@ -8,6 +8,7 @@ W=${W:-}; Z=$W/home/root/siriremote; D=$Z/daemon; B=$W/home/root/siriremote-sich
 heile() {
   [ -e $B/unterbrochen ] && [ -s $V/daemon/server.js ] && [ -s $V/hcifilter/hcifilter.so ] || return 0
   rm -rf $Z/daemon $Z/pairing && cp -a $V/daemon $V/pairing $Z/ && cp -p $V/hcifilter/*.sh $Z/hcifilter/ && cp -p $V/hcifilter/hcifilter.so $Z/hcifilter/hcifilter.so.neu && mv $Z/hcifilter/hcifilter.so.neu $Z/hcifilter/hcifilter.so || return 0
+  if [ -d $V/webos4 ]; then rm -rf $Z/webos4 && cp -a $V/webos4 $Z/ || return 0; fi
   if [ -d $V/dienst ] && [ -d $M/services/siriremote.proxy.service ]; then cp -p $V/dienst/* $M/services/siriremote.proxy.service/; fi
   sync; rm -f $B/unterbrochen
 }

@@ -28,7 +28,11 @@ lauf() {
   cat "$O"; grep -q '^ENDE 0' "$O"
 }
 case "$1" in
-  pruefen) $SSH 'sh -s' < einrichtung/pruefen.sh ;;
+  pruefen)
+    # webOS 4 braucht dafuer auch den Ordner webos4: kurz nach /tmp (Arbeitsspeicher) und wieder weg
+    if $SSH 'grep -q "release 4\." /etc/starfish-release'; then
+      COPYFILE_DISABLE=1 tar -cf - webos4 einrichtung/pruefen.sh | $SSH 'd=$(mktemp -d /tmp/siriremote-pruefen.XXXXXX) && tar -C "$d" -xf - && chmod 755 "$d"/webos4/* && sh "$d/einrichtung/pruefen.sh"; c=$?; rm -rf "${d:?}"; exit $c'
+    else $SSH 'sh -s' < einrichtung/pruefen.sh; fi ;;
   installieren)
     case "$3" in ''|--ungeprueft) ;; *) echo "Unbekannt: $3"; exit 2 ;; esac
     packen "$TMPD/siriremote-paket"

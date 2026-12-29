@@ -3,7 +3,7 @@
 # Ergebnis: dist/c9-node.tar.gz, auf dem TV nach /media/developer entpacken. Braucht python3; patchelf und zstandard kommen per pip in .venv-node4
 set -e
 cd "$(dirname "$0")/.."; Z=/media/developer/c9-node; U=http://archive.ubuntu.com/ubuntu/pool/main
-[ -x .venv-node4/bin/patchelf ] || { python3 -m venv .venv-node4; .venv-node4/bin/pip install -q patchelf==0.19.3.0 zstandard; }
+[ -x .venv-node4/bin/patchelf ] || { python3 -m venv .venv-node4; .venv-node4/bin/pip install -q patchelf==0.19.3.0 zstandard==0.23.0; }
 T=$(mktemp -d "${TMPDIR:-/tmp}/siriremote-node.XXXXXX"); trap 'rm -rf "${T:?}"' EXIT; mkdir -p "$T/c9-node/lib" dist
 .venv-node4/bin/python - "$T/c9-node" <<P
 import hashlib, io, os, sys, tarfile, urllib.request, zstandard

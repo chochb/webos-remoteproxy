@@ -26,7 +26,7 @@ H=$W/media/developer/apps/usr/palm/services/org.webosbrew.hbchannel.service
 [ -d $W/var/lib/webosbrew ] && gut "Autostart-Ordner von Homebrew" || frag "/var/lib/webosbrew fehlt, Autostart ungewiss"
 [ -d $W/var/luna-service2-dev/services.d ] && [ -d $W/var/luna-service2-dev/manifests.d ] && gut "Luna-Ordner fuer Dienste" || aus "/var/luna-service2-dev (Schlafdienst)"
 for b in node luna-send systemctl ls-control flock setsid run-parts awk; do hat $b || aus "Programm $b"; done
-if hat node; then v=$(node -v); case "$v" in v[0-7].*) aus "node $v ist zu alt" ;; v8.*|v16.*) gut "node $v" ;; *) frag "node $v, belegt sind v8 und v16" ;; esac; fi
+if hat node; then v=$(node -v 2>/dev/null); case "$v" in "") aus "node laesst sich nicht starten${WEBOS4:+, erst das Node 16 fuer webOS 4 einspielen (README)}" ;; v[0-7].*) aus "node $v ist zu alt" ;; v8.*|v16.*) gut "node $v" ;; *) frag "node $v, belegt sind v8 und v16" ;; esac; fi
 
 f=; for d in fluoride-mtk bluedroid-mtk; do [ -r $W/mnt/lg/cmn_data/btsvc/$d/rec/bluedroid/bt_config.conf ] && f=$d; done
 [ -n "$f" ] && gut "Schluesseldatei des LG gefunden ($f)" || aus "Schluesseldatei des LG nicht gefunden: Koppeln koennte nicht geprueft werden"

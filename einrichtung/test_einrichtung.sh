@@ -128,6 +128,15 @@ akt; soll "Nach Abbruch ohne Neustart: abgelehnt" 'grep -q "^ENDE 1" $T/aus.txt'
 sh "$W/var/lib/webosbrew/init.d/siriremote"; /bin/sleep 1.5; soll "Strom weg im Update: Autostart stellt den alten Stand her" '[ ! -e $BS/unterbrochen ] && [ -x $Z/daemon/run.sh ] && [ -e $Z/daemon/remote.js ] && tail -1 $Z/daemon/server.js | grep -q alt && [ "$(cat $Z/hcifilter/hcifilter.so)" = altfilter ] && grep -q b $Z/daemon/einstellungen.json && tail -1 $T/run.log | grep -q start'
 akt; soll "Danach laesst es sich wieder aktualisieren" 'grep -q "^ENDE 0" $T/aus.txt && cmp -s $P/daemon/server.js $Z/daemon/server.js'
 
+# webOS 4: Ordner webos4 und Autostart gehoeren zur Sicherung
+NODE4=$X/node; export NODE4; mkdir "$Z/webos4"; cp "$P"/webos4/* "$Z/webos4/"; chmod 755 "$Z"/webos4/*; IS=$W/var/lib/webosbrew/init.d/siriremote; rm -rf "$BS/vorher"
+altvier() { echo "# alt" >> "$Z/webos4/systemctl"; echo "# alt" >> "$Z/webos4/start.sh"; echo "# alt" >> "$IS"; }
+altvier; akt; soll "webOS 4: Aktualisieren erneuert webos4 und Autostart" 'grep -q "^ENDE 0" $T/aus.txt && cmp -s $P/webos4/start.sh $Z/webos4/start.sh && [ -x $Z/webos4/systemctl ] && cmp -s $P/init.d/siriremote $IS'
+altvier; DAEMON_TOT=1; export DAEMON_TOT; akt; unset DAEMON_TOT; soll "webOS 4: Rueckweg holt webos4 und Autostart zurueck" 'grep -q "^FEHLER" $T/aus.txt && tail -1 $Z/webos4/systemctl | grep -q alt && tail -1 $Z/webos4/start.sh | grep -q alt && [ -x $Z/webos4/start.sh ] && tail -1 $IS | grep -q alt && [ -x $IS ] && [ ! -e $BS/unterbrochen ]'
+akt; printf '#!/bin/sh\necho vier >> $T/vier.log\n' > "$BS/vorher/webos4/start.sh"; chmod 755 "$BS/vorher/webos4/start.sh"; : > "$BS/unterbrochen"; rm "$Z/webos4/node"; printf '#!/bin/sh\nexec "$@"\n' | att setsid
+sh "$IS"; /bin/sleep 1.5; soll "webOS 4: Strom weg im Update, Autostart holt auch webos4 zurueck und startet damit" '[ ! -e $BS/unterbrochen ] && [ -x $Z/webos4/node ] && [ -s $T/vier.log ]'
+printf '#!/bin/sh\nexit 0\n' | att setsid; unset NODE4
+
 unset UNPAIR_FEHLER   # "VAR=1 funktion" bleibt in sh sonst gesetzt
 # Umzug von der alten App-Kennung (bis 1.0.1): neue App ist daneben installiert und aktualisiert
 AP=media/developer/apps/usr/palm/applications; NEU=$AP/io.github.chochb.remoteproxy; ALT=$AP/siriremote.proxy; DS=media/developer/apps/usr/palm/services/siriremote.proxy.service

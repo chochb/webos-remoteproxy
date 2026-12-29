@@ -14,11 +14,12 @@ function lauf(name, o, cb) {
     fs.appendFileSync(d + '/rufe', u.split('/').pop() + ' ' + (p.address || '') + '\n');
     if (/startScan/.test(u)) { fs.writeFileSync(d + '/scanpid', String(process.pid)); var t0 = Date.now(); if (!o.leer) setInterval(function () { if (Date.now() - t0 > (o.spaet || 0)) sag({ returnValue: true, devices: [{ address: A, rssi: -60, scanRecord: REC }] }); }, 300); else setInterval(function () {}, 1e6); }
     else if (o.w4 && /startDiscovery/.test(u)) { fs.writeFileSync(d + '/sucht', ''); setTimeout(function () { try { fs.unlinkSync(d + '/sucht'); } catch (e) {} }, 1500); sag({ returnValue: true }); }
-    else if (o.w4 && /cancelDiscovery/.test(u)) { try { fs.unlinkSync(d + '/sucht'); } catch (e) {} sag({ returnValue: true }); }
+    else if (o.w4 && /cancelDiscovery/.test(u)) { try { fs.unlinkSync(d + '/sucht'); } catch (e) {} setTimeout(function () { sag({ returnValue: true }); }, o.zaeh || 0); }
     else if (o.w4 && /device\/getStatus/.test(u) && p.subscribe) { fs.writeFileSync(d + '/scanpid', String(process.pid)); var t1 = Date.now(), M = { companyId: [76, 0], data: REC.slice(11), scanRecord: REC.slice(9) };
       sag({ returnValue: true, devices: [{ address: '02:09:09:09:09:09', rssi: 11455, paired: false, scanRecord: [], manufacturerData: M }] }); // von frueher bekannt
       setInterval(function () { if (!o.leer && fs.existsSync(d + '/sucht') && Date.now() - t1 > (o.spaet || 0)) sag({ returnValue: true, devices: [{ address: '02:09:09:09:09:09', rssi: 11455, paired: false, scanRecord: [], manufacturerData: M }, { address: A, rssi: 11460, paired: false, scanRecord: [], manufacturerData: M }] }); }, 300); }
     else if (/getStatus/.test(u)) sag({ returnValue: true, devices: [] });
+    else if (/unpair/.test(u) && o.haengt) setInterval(function () {}, 1e6);
     else if (/unpair/.test(u)) { if (!o.fest) fs.writeFileSync(conf, fs.readFileSync(conf, 'utf8').split(/^(?=\[)/m).filter(function (s) { return s.indexOf(p.address) !== 1; }).join('')); sag({ returnValue: true }); setTimeout(function () {}, 500); }
     else if (o.nein || o.erst && !fs.existsSync(d + '/einmal')) { fs.writeFileSync(d + '/einmal', ''); sag({ returnValue: true, subscribed: true }); setTimeout(function () { sag({ returnValue: false, request: 'endPairing', errorText: 'x' }); }, 100); setInterval(function () {}, 1e6); }
     else { sag({ returnValue: true, subscribed: true });
@@ -51,4 +52,6 @@ fall('Rest unter verschleierter Adresse', { rest: V, nach: 1500 }, function (r) 
 fall('Rest laesst sich nicht loeschen', { rest: A, fest: true, ende: true }, function (r) { schlecht(r); assert(!/^pair /m.test(r.rufe)); });
 fall('abgelehnt', { nein: true }, schlecht);
 offen++; lauf('webOS 4: erst abgelehnt, dann gekoppelt', { w4: true, erst: true, nach: 1500 }, function (r) { gut(r); assert(r.rufe.split('\npair ').length === 3); });
+offen++; lauf('webOS 4: Vorarbeit geht nicht von der Zeit ab', { w4: true, zaeh: 2500, nach: 5000 }, function (r) { gut(r); assert(r.dauer > 8000); });
+fall('Loeschen haengt', { rest: A, haengt: true, gesamt: 6 }, function (r) { schlecht(r); assert(r.dauer < 8500); });
 fall('keine Remote', { leer: true }, function (r) { schlecht(r); assert(/keine Remote in 4 s/.test(r.out)); });
