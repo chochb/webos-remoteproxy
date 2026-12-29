@@ -651,9 +651,9 @@ var weck = new woble.Arm({ log: log, off: path.join(__dirname, 'weckfilter-aus')
   dauer: function (a) { return sperren.ist(a); }, pause: function () { return setup.state().laeuft; } });
 var siri = remote.connect(process.env.HCIFILTER_SOCK || '/tmp/hcifilter.sock', function (type, data, addr) { // addr: welche Remote, null = nur der Socket
   if (type === 'link') { log('[remote]', JSON.stringify(data)); var vorher = weck.addrs.join(); weck.link(data); var lud = addr && stand.verbunden(addr, data.connected); if (lud || weck.addrs.join() !== vorher) melden(); if (addr && !data.connected) { wischen(addr).end(); tipp.weg(addr); } return broadcast('remote-link', siri.state.link); }
-  if (type === 'infrarot') return infrarot.zeile(data);
   if (type === 'kabel') { stand.kabel(addr, data.an, data.roh, rufname.name(addr)); return melden(); }
   if (type === 'battery') { stand.meld(addr, data.pct, rufname.name(addr)); return melden(); }
+  if (type === 'infrarot') return infrarot.zeile(data);
   if (type === 'audio') { if (!sperren.ist(addr) && !klingel.audio(addr, data)) satellit.audio(addr, data); return; } // nie ins Log oder an die Seite
   if (setup.schluckt(addr, type, data)) { if (type === 'button') log('[remote]', addr.slice(-5), data.name, data.down ? 'gedrueckt' : 'losgelassen', '(Kopplung)'); return; }
   // Gesperrt: nichts annehmen, bis sie getrennt ist. Loslassen geht durch, damit keine Taste haengen bleibt

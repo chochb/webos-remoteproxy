@@ -2,10 +2,11 @@
 // Fehlerbericht zum Weitergeben: Zustand, Einstellungen und Protokoll als Text, ohne Namen, Adressen, fremde Apps und (wenn nicht gewuenscht) ohne Tasten.
 // Er wird nur angezeigt. Verschickt wird nichts, das macht der Nutzer selbst. Neue Protokollbereiche muessen in BEREICHE stehen, sonst bleibt nur ihr Name uebrig.
 var fs = require('fs');
-var BEREICHE = ('akku app apps atv atv-apps bild bilder bildton cec companion einrichten einrichtung einstellungen esphome fg freigabe hds hidraw homekit i18n infrarot klingel koppeln lg mdns menue mitteilung nacht protokoll update ' +
+var BEREICHE = ('akku app apps atv atv-apps bild bilder bildton cec companion einrichten einrichtung einstellungen esphome fg freigabe hds hidraw homekit i18n klingel koppeln lg mdns menue mitteilung nacht protokoll update ' +
   'remote schlaf siri sperren sprache start tastentest tonweg touch wache weckfilter ziel zugang').split(' ');
 var EIGENE = /^(com\.webos\.|com\.palm\.|siriremote|io\.github\.chochb\.|org\.webosbrew\.)/, ALLGEMEIN = /^(apple( ?tv)?|siri.*|lge?\b.*|hdmi ?\d?|home ?assistant|remote|tv)$/i;
 var FEHLER = /(?:^|\D |[1-9]\d* )Fehler|fehler|NICHT|geht nicht|nicht m(oe|\u00f6)glich|nicht erreichbar|Timeout|Zeitlimit|E(CONN|HOST|PIPE|IO|NOENT|ACCES)|uncaught|verworfen|unlesbar|LG-Dialog|node beendet|keine Verbindung/;
+BEREICHE.push('infrarot');
 var MAX = 1500, WORT = 'A-Za-z0-9\u00c0-\u024f';
 
 // bekannt: { remotes: [Adresse], namen: [Text] }
