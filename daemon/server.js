@@ -299,6 +299,11 @@ var start = new Start({ log: log, ziel: function () { return conf && control.ena
   frisch: function () { try { if (fs.existsSync(START_MARKE)) return false; fs.writeFileSync(START_MARKE, ''); return parseFloat(fs.readFileSync('/proc/uptime', 'utf8')) < 120; } catch (e) { return false; } } });
 function sent(key, ok) { control.last = { key: key, ok: ok, t: Date.now() }; broadcast('sent', control.last); }
 lunaSubscribe('alerts', 'luna://com.webos.notification/getAlertNotification', { subscribe: true }, function (m) { dialog4(m); menu.onAlert(m); pinDialog.onAlert(m); freigaben.onAlert(m); mitteilung.onAlert(m); });
+// webOS 4: Lauter und Leiser an ein Audiosystem am ARC im Takt, siehe lautakt.js
+var tonAusgang = '', lautakt = new (require('./lautakt').Lautakt)({ sende: function (k) { return control.enabled && sender.send(k); }, an: function () { return WEBOS4 && tonAusgang === 'external_arc'; } });
+if (WEBOS4) lunaSubscribe('tonausgang', 'luna://com.webos.settingsservice/getSystemSettings', { category: 'sound', keys: ['soundOutput'], subscribe: true }, function (m) {
+  var a = (m.settings || {}).soundOutput; if (a && a !== tonAusgang) { tonAusgang = a; log('[tonweg] Ausgang', a); }
+});
 var mapper = new lgkeys.Mapper({
   frueh: function (a, addr, ja) { if (!ja) return menu.verwirf(); if (control.enabled && lgAn && !bildAus && (a === 'FAV' || a === 'MENU')) menu.bereit(a === 'FAV' ? favSeite(addr) : menuSeite(addr)); },
   mapFor: function (ev) { var m = belegung[ev.address] || belegung.alle; return ev.name === 'Siri' && siriWeg(true, ev.address) ? Object.assign({}, m, { Siri: Object.assign({ warten: true }, m.Siri) }) : m; },
@@ -310,7 +315,7 @@ var mapper = new lgkeys.Mapper({
     ausfuehren(ruf, function (e) { log('[start]', a, e ? 'Fehler: ' + e : 'ok'); sent(label(a), !e); });
   },
   // Faehrt der LG nachts neu hoch und bleibt im Standby, gibt es seinen Tasten-Socket noch nicht: Dann schaltet Ein/Aus ueber tvpower ein
-  send: function (k) { return control.enabled && (k === 'MUTE' && tonAtv() ? stummAtv() : sender.send(k) || (k === 'POWER' && !lgAn && (weck.schalteEin(), true))); },
+  send: function (k, halten) { return control.enabled && (/^VOLUME/.test(k) ? lautakt.send(k, halten) : k === 'MUTE' && tonAtv() ? stummAtv() : sender.send(k) || (k === 'POWER' && !lgAn && (weck.schalteEin(), true))); },
   press: function (k, down) { return (control.enabled || !down) && halter.set(k, down); },
   isPlaying: function () { return control.playState === null ? null : control.playState === 'playing'; },
   onSent: function (k, ok) {

@@ -81,14 +81,15 @@ function sofort(m) { return !m.warten && FENSTER.test(m.short) && FENSTER.test(m
 // opts: press(key, down)->bool (fuer hold), action(name), send(key)->bool, isPlaying()->bool|null, onSent(key, ok), map
 // mapFor(ev) statt map: Belegung je Remote, sie gilt vom Druecken bis zum Loslassen
 function Mapper(opts) { this.o = opts; this.map = opts.map || DEFAULT_MAP; this.held = {}; this.playing = false; this.tap = null; }
-Mapper.prototype.out = function (key, addr) {
+// halten: Wiederholung beim Halten; send() -> null, wenn sie ausfaellt
+Mapper.prototype.out = function (key, addr, halten) {
   if (ACTION.test(key)) return this.o.action && this.o.action(key, addr);
   if (key === 'PLAYPAUSE') {
     var p = this.o.isPlaying ? this.o.isPlaying() : null;
     if (p === null || p === undefined) { p = this.playing; this.playing = !p; }
     key = p ? 'PAUSE' : 'PLAY';
   }
-  this.o.onSent(key, this.o.send(key));
+  var ok = this.o.send(key, !!halten); if (ok !== null) this.o.onSent(key, ok);
 };
 // Zurueckgehaltenen einfachen Druck jetzt ausfuehren (Zeit um oder andere Taste gedrueckt: Reihenfolge bleibt)
 Mapper.prototype.flush = function () { var t = this.tap; if (!t) return; clearTimeout(t.t); this.tap = null; if (t.key) this.out(t.key, t.addr); };
@@ -122,7 +123,7 @@ Mapper.prototype.button = function (ev) {
   if (this.o.frueh && !dbl && sofort(m)) { this.o.frueh(m.short, ev.address, true); st.v = setTimeout(function () { st.v = null; self.o.frueh(m.short, ev.address, false); }, FRUEH_MS); }
   if (m.long) st.t = setTimeout(function () { st.fired = true; self.out(m.long, ev.address); }, LONG_MS);
   else if (m.repeat) st.t = setTimeout(function () {
-    st.i = setInterval(function () { self.out(m.key); }, m.repeat);
+    st.i = setInterval(function () { self.out(m.key, undefined, true); }, m.repeat);
     st.t = setTimeout(function () { clearInterval(st.i); }, REPEAT_MAX_MS);
   }, REPEAT_DELAY_MS);
 };
