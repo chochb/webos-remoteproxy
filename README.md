@@ -54,6 +54,7 @@ RemoteProxy runs on rooted LG TVs with webOS. The remotes connect to the TV over
 - Apple TV control over the Companion protocol, including starting apps
 - Long press, double press, shortcuts and favorites in a menu of its own on top of the picture
 - Battery level, several remotes with their own names and settings, locking single remotes
+- Turning off the infrared volume keys of a Siri Remote that was paired with an Apple TV before, so the volume no longer jumps two steps ([how it works](docs/infrarot.md), German)
 - Siri button: Siri on the Apple TV (paired through Apple Home) or a voice satellite for Home Assistant (ESPHome protocol, encrypted), selectable per input and gesture, plus dictation into text fields
 - Shortcuts as a wheel with icons, with adjustable look and position
 - Video doorbell on the TV (experimental): picture, talking, opening the door (through Home Assistant and an RTSP camera)
