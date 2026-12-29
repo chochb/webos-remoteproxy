@@ -61,6 +61,7 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -85,6 +86,7 @@ static int (*real_bind)(int, const struct sockaddr *, socklen_t);
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static int g_app_fd = -1;  /* unser Ende des socketpair (Schreibziel Richtung Stack) */
+static int g_warte;        /* webOS 4: close() wartet auf das echte Geraet */
 static int g_dev_fd = -1;  /* echtes /dev/stpbt */
 static int g_paket;        /* 1 = HCI-Socket (C5): ein H4-Paket je read/write */
 static FILE *g_log;
@@ -195,6 +197,7 @@ static int parse_mac(const char *s, uint8_t out[6]) {
 static void load_config(void) {
     const char *lp = getenv("HCIFILTER_LOG");
     g_log = fopen(lp ? lp : "/tmp/hcifilter.log", "a");
+    g_warte = !access(DAEMON_DIR "../webos4/start.sh", F_OK);
     { const char *e = getenv("HCIFILTER_NORPA"); g_norpa = !e ? 0 : *e == '2' ? 2 : 1; }
     g_noscan = getenv("HCIFILTER_NOSCAN") != NULL;
     g_nomik = getenv("HCIFILTER_NOMIK") != NULL;
@@ -850,6 +853,8 @@ static void *relay(void *arg) {
     static struct dirbuf up, down;     /* up: Stack->Controller, down: Controller->Stack */
     memset(&up, 0, sizeof up); memset(&down, 0, sizeof down);
     struct pollfd p[3 + TAP_MAX];
+    /* Schliesst der Stack genau waehrend eines Schreibens, beendete SIGPIPE sonst den ganzen Bluetooth-Dienst; so gibt write nur EPIPE */
+    sigset_t sp; sigemptyset(&sp); sigaddset(&sp, SIGPIPE); pthread_sigmask(SIG_BLOCK, &sp, NULL);
     logf_("Relay gestartet (dev fd %d)", g_dev_fd);
     tap_open();
     for (;;) {
@@ -962,7 +967,7 @@ int open64(const char *path, int flags, ...) {
 int close(int fd) {
     init_syms();
     int warte = 0;
-    if (fd >= 0 && fd == g_stack_fd) { logf_("close(Proxy fd %d)", fd); g_stack_fd = -1; warte = g_paket; }
+    if (fd >= 0 && fd == g_stack_fd) { logf_("close(Proxy fd %d)", fd); g_stack_fd = -1; warte = g_paket || g_warte; } /* wie ohne Filter: erst zurueck, wenn das Geraet wirklich zu ist */
     int r = real_close(fd);
     if (warte) warte_frei();
     return r;

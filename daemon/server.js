@@ -708,7 +708,7 @@ var siri = remote.connect(process.env.HCIFILTER_SOCK || '/tmp/hcifilter.sock', f
 var bildAus = false;
 lunaSubscribe('power', 'luna://com.webos.service.tvpower/power/getPowerState', { subscribe: true }, function (m) {
   if (!m.state) return;
-  bildAus = m.state === 'Screen Off'; weck.power(m.state, m.processing); var warAn = lgAn; lgAn = !/Standby|Suspend|Power Off/.test(m.state); if (lgAn && !warAn) { menu.an(); tonPruefen(); } if (!lgAn || bildAus) { klingel.ende('LG aus'); mitteilung.aus(); } netzWunsch(); stand.zeigeBald(); start.power(m);
+  bildAus = m.state === 'Screen Off'; weck.power(m.state, m.processing); var warAn = lgAn; lgAn = !/Standby|Suspend|Power Off|Reboot/.test(m.state); if (lgAn && !warAn) { menu.an(); tonPruefen(); } if (!lgAn || bildAus) { klingel.ende('LG aus'); mitteilung.aus(); } netzWunsch(); stand.zeigeBald(); start.power(m);
 });
 
 // Nur ohne eigenen Weckfilter (C5): Mit ihm steuert woble.js den Standby selbst
