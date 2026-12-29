@@ -177,7 +177,13 @@ function wennFertig(f) {
 }
 // Verstecken statt schliessen: Die Seite bleibt geladen, das naechste Oeffnen ist ein webOSRelaunch und spart den Neustart
 // webOS 4 (kein grid): versteckt behielte sie die Tasten, darum beenden
-function weg() { if (S.hide && CSS.supports('display', 'grid')) S.hide(); else window.close(); }
+var sendet = 0, danach = false;
+function weg() { if (S.hide && CSS.supports('display', 'grid')) return S.hide(); if (sendet) { danach = true; return; } window.close(); }
+// Beendet sich die Seite, bevor die Meldung draussen ist, geht sie verloren (C9: Wahl in einer Mitteilung). weg() wartet darum auf sie
+function sende(port, m) {
+  var x = new XMLHttpRequest(); x.open('POST', 'http://127.0.0.1:' + port + '/api/menue/meldung'); x.timeout = 1500; sendet++;
+  x.onloadend = function () { sendet--; if (sendet || !danach) return; danach = false; if (!d && !kl && !sp && !mt) weg(); }; x.send(JSON.stringify(m));
+}
 function sperre(b) { b.classList.add('aktiv'); b.setAttribute('aria-disabled', 'true'); }
 function kachel(b, t, k) {
   var q = document.createElement('div'), n = document.createElement('span'), u = document.createElement('small'), i;
@@ -211,7 +217,7 @@ function naechster(el, l) {
 }
 // ---- Video-Klingel (klingel.js im Daemon). Eine Verbindung bringt Bloecke: Art (1 Zeichen), Laenge (4 Byte), Daten. Z = Stand, B = Bild (H.264), T = Ton (PCMA 8 kHz)
 var kl = null;
-function kMelde(was, text) { if (!kl) return; var x = new XMLHttpRequest(); x.open('POST', 'http://127.0.0.1:' + kl.port + '/api/menue/meldung'); x.send(JSON.stringify({ token: kl.token, was: was, text: text })); }
+function kMelde(was, text) { if (kl) sende(kl.port, { token: kl.token, was: was, text: text }); }
 function kZu(bleib) {
   if (!kl) return; var k = kl; kl = null; $('kl').className = ''; if (k.arbeiter) k.arbeiter.terminate(); if (k.ac) k.ac.close(); if (k.ab) k.ab.abort(); if (!bleib && !d && !mt) weg();
 }
@@ -276,7 +282,7 @@ function kTon(k, t) {
 }
 // ---- Sprachanzeige (sprechbild.js im Daemon): { art, text } = Stand, { p } = Lautstaerke, { ton } = Antwort abspielen, { zu }
 var sp = null;
-function sMelde(s, was, sek) { var x = new XMLHttpRequest(); x.open('POST', 'http://127.0.0.1:' + s.port + '/api/menue/meldung'); x.send(JSON.stringify({ token: s.token, was: was, s: sek })); }
+function sMelde(s, was, sek) { sende(s.port, { token: s.token, was: was, s: sek }); }
 function sZu(bleib) { if (!sp) return; var s = sp; sp = null; s.strom.close(); if (s.ac) s.ac.close(); $('sp').className = ''; if (!bleib && !d && !kl && !mt) weg(); }
 function sAuf(x) {
   stromAus(); clearTimeout(uhr); d = null; $('m').classList.remove('an', 'vor'); kZu(true); sZu(true); faerbe(x.ton);
@@ -300,7 +306,7 @@ function sTon(s) {
 }
 // ---- Mitteilung (mitteilung.js im Daemon). Als Hinweis ohne Tasten: Bekommt die Seite trotzdem eine (App des LG im Bild), geht sie aus dem Weg und der Daemon gibt die Taste weiter. { offen } = Aktionen zeigen, { zu }
 var mt = null;
-function mMelde(was, i) { var x = new XMLHttpRequest(); x.open('POST', 'http://127.0.0.1:' + mt.port + '/api/menue/meldung'); x.send(JSON.stringify({ token: mt.token, was: was, i: i })); }
+function mMelde(was, i) { sende(mt.port, { token: mt.token, was: was, i: i }); }
 function mZu(bleib) { if (!mt) return; var x = mt; mt = null; if (x.strom) x.strom.close(); $('mt').className = ''; if (!bleib && !d && !kl && !sp) weg(); }
 function mOffen(x) {
   if (x.auf) return; x.auf = true; x.t = Date.now(); mBild(x); var b = $('mknoepfe').firstChild; if (b) b.focus();
