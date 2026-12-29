@@ -26,6 +26,8 @@ function bt(x) { x.a.link({ socket: false, address: null }); x.a.link({ socket: 
   x.h = null; n = muster(x); x.a.power('Active Standby', ''); await w(1000); assert.strictEqual(muster(x), n + 1, 'abgebrochen: Muster wieder da');
   x = await an(); x.a.suchzeit = 300; x.a.link({ socket: true, connected: true, address: A }); x.a.link({ socket: true, connected: false, address: A }); aus(x); await w(150); n = x.c.length; assert(x.a.sucht()); x.a.power('Active Standby', 'Request Suspend'); assert(x.c.length >= n + 3);
   x = await an(); x.a.suchzeit = 100; x.a.link({ socket: true, connected: true, address: A }); x.a.link({ socket: true, connected: false, address: A }); await w(150); aus(x); n = hat(x, 'geloescht'); x.a.power('Active Standby', 'Request Suspend'); assert(!x.a.sucht()); assert.strictEqual(hat(x, 'geloescht'), n, 'ruhig: Muster bleibt');
+  // Ohne Always-on: Nach der Pixelpflege schlaeft der LG erst nach rund 4 min ein. Bis dahin bleibt die Remote draussen, das Muster also stehen
+  x = await an(); aus(x); x.a.nach = undefined; x.a.pausezeit = function () { return null; }; x.a.bis = Date.now(); x.a.oeffneBald(); assert(x.a.oeffTimer._idleTimeout > 10 * 60e3); assert(!x.a.bereit);
   // Tiefschlaf und zurueck
   x = await an(); aus(x); await w(30); x.a.power('Active Standby', 'Prepare Suspend'); x.a.power('Suspend', ''); n = x.c.length; bt(x); x.a.power('Suspend', 'Prepare Resume'); x.a.power('Suspend', 'Screen On'); await w(200); assert.strictEqual(x.c.length, n);
   n = muster(x); x.a.power('Active', ''); await w(300); assert(!x.a.zu && !x.a.offen && !x.a.ruht); assert.strictEqual(muster(x), n + 1); assert.strictEqual(hat(x, '] zugelassen'), 2);

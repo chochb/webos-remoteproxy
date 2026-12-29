@@ -111,6 +111,7 @@ static int g_opens;        /* wievieltes open() seit dem Start des Dienstes */
 enum { APCF_UNBEKANNT, APCF_AUS, APCF_LAEUFT, APCF_GESETZT, APCF_FEHLER };
 static const char *const g_apcf_text[] = { "unbekannt", "nicht gesetzt", "unvollstaendig", "gesetzt", "gescheitert" };
 static int g_apcf;
+static long long g_trenn_t;   /* letzte Trennung einer Siri Remote */
 static int g_apcf_teil;    /* bestaetigt: 1 = Parameter, 2 = Muster */
 static int g_apcf_vers;    /* eigene Versuche seit dem letzten Reset, hoechstens APCF_MAX */
 #define APCF_MAX 3
@@ -325,6 +326,13 @@ static int apcf_fehlt(void) {
     if (g_apcf == APCF_LAEUFT) for (int i = 0; i < g_fd57_out && i < 32; i++) t |= g_fdq[i].art;
     return t != 3;
 }
+/* webOS 4: Der Daemon hat das Muster geloescht, weil die Remote noch verbunden ist oder gerade erst getrennt wurde. Setzte der Filter hier seines, weckte
+ * ihre Suche den LG nach 3 s von selbst (gemessen 29.12.2026, 11:55:50, Einschlafen nach der Pixelpflege) */
+static int remote_sucht(void) {
+    if (!g_warte) return 0;
+    for (int i = 0; i < MAX_CONN; i++) if (g_conn[i].used && g_conn[i].match) return 1;
+    return g_trenn_t && now_ms() - g_trenn_t < 22000;
+}
 /* Antwort auf einen 0xFD57 des Stacks oder Daemons */
 static void apcf_antwort(int art, int st) {
     if (!art || g_apcf == APCF_AUS) return; /* inzwischen geloescht */
@@ -341,7 +349,7 @@ static int filter_cmd(uint8_t *p, int n) {
     }
     if (op == 0x0c03) { g_wob = 0; g_apcf = APCF_AUS; g_apcf_teil = g_apcf_vers = g_arm_spaet = 0; g_fd57_out = 0; g_ln = 0; memset(g_soll, 0, sizeof g_soll); memset(g_drin, 0, sizeof g_drin); }
     if (op == 0x2010) memset(g_drin, 0, sizeof g_drin);
-    if (op == 0xfd57 && n == 6 && p[4] == 0 && p[5] == 1 && !g_arm_nach && apcf_fehlt() && g_apcf_vers < APCF_MAX && weck_an()) { g_apcf_vers++; g_apcf_teil = 0; arm_hold(p, n); arm_send(1); return 1; }
+    if (op == 0xfd57 && n == 6 && p[4] == 0 && p[5] == 1 && !g_arm_nach && apcf_fehlt() && g_apcf_vers < APCF_MAX && weck_an() && !remote_sucht()) { g_apcf_vers++; g_apcf_teil = 0; arm_hold(p, n); arm_send(1); return 1; }
     if (op == 0xfd57) {
         int art = n >= 7 && p[5] == 0 && p[6] == 5 ? (p[4] == 1 ? 1 : p[4] == 6 ? 2 : 0) : 0;
         if (g_fd57_out < 32) { g_fdq[g_fd57_out].sub = n > 4 ? p[4] : 0; g_fdq[g_fd57_out].art = (uint8_t)art; }
@@ -803,7 +811,7 @@ static int filter_evt(const uint8_t *p, int n) {
     } else if (ev == 0x05 && ql >= 4) { /* Disconnection Complete */
         uint16_t h = (q[1] | (q[2] << 8)) & 0x0fff;
         struct conn *c = conn_get(h, 0);
-        if (c) { if (c->match) { logf_("Verbindung 0x%03x getrennt, Grund 0x%02x, %lu Notifications", h, q[3], g_tap_count); tap_printf("D %03x %02x\n", h, q[3]); } c->used = 0; }
+        if (c) { if (c->match) { g_trenn_t = now_ms(); logf_("Verbindung 0x%03x getrennt, Grund 0x%02x, %lu Notifications", h, q[3], g_tap_count); tap_printf("D %03x %02x\n", h, q[3]); } c->used = 0; }
     }
     return 0;
 }

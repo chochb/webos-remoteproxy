@@ -43,6 +43,10 @@ int main(void) {
     /* Befehle des Daemons noch unterwegs: nicht dazwischengehen. Nur die Parameter ohne Muster: selbst setzen */
     ST(rst); lies(D, o); ST(setz5); ST(muster); lies(D, o); ST(an); assert(lies(D, o) == 6 && !g_arm); CH(ok); CH(ok6); CH(okan); lies(A, o); assert(g_apcf == APCF_GESETZT);
     ST(rst); lies(D, o); ST(setz5); lies(D, o); CH(ok); lies(A, o); ST(an); assert(lies(D, o) == 21 && g_arm); CH(ok); lies(D, o); CH(ok6); lies(D, o); CH(okan); lies(A, o); assert(g_apcf == APCF_GESETZT);
+    /* webOS 4: Remote verbunden oder gerade getrennt, Daemon hat geloescht: kein eigenes Muster. Danach und auf anderen Modellen wie bisher */
+    { int w = g_warte; long long z = g_testzeit; ST(rst); lies(D, o); g_testzeit = 100000; g_conn[0].used = g_conn[0].match = 1; g_warte = 1; ST(an); assert(lies(D, o) == 6 && !g_arm); CH(okan); lies(A, o);
+      g_conn[0].used = g_conn[0].match = 0; g_trenn_t = 90000; ST(an); assert(lies(D, o) == 6 && !g_arm); CH(okan); lies(A, o);
+      g_warte = 0; ST(an); assert(lies(D, o) == 21 && g_arm); ST(rst); lies(D, o); lies(A, o); g_warte = 1; g_trenn_t = 70000; ST(an); assert(lies(D, o) == 21 && g_arm); ST(rst); lies(D, o); lies(A, o); g_warte = w; g_trenn_t = 0; g_testzeit = z; }
     /* Geloescht, waehrend die Antwort noch aussteht */
     ST(rst); lies(D, o); ST(setz5); ST(muster); ST(weg5); lies(D, o); CH(ok); CH(ok6); CH(ok); lies(A, o); assert(g_apcf == APCF_AUS);
     /* Dauerhaft abgelehnt: hoechstens drei Versuche je Reset, LGs Befehl geht jedes Mal durch */

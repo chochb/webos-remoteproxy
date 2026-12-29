@@ -231,9 +231,10 @@ Arm.prototype.bisPause = function () {
   if ((jetzt - v + 1440) % 1440 < (z.bis - v + 1440) % 1440) return 0; return (v - jetzt + 1440) % 1440;
 };
 // Erst wenn die Suche nach dem Trennen sicher vorbei ist und kein Tiefschlaf bevorsteht: Beim Einschlafen risse die Verbindung ab, die Remote suchte 20 s und weckte
-// den LG von selbst. Schlaeft er wirklich, steht auch dieser Zeitgeber, dann gilt der Weckfilter. Fenster unbekannt: laenger warten, ohne Always-on schlaeft der LG gleich
+// den LG von selbst. Schlaeft er wirklich, steht auch dieser Zeitgeber, dann gilt der Weckfilter. Fenster unbekannt (ohne Always-on): 15 min warten. Der LG schlaeft gleich,
+// nur nach der Pixelpflege erst nach rund 4 min. Kaeme die Remote vorher zurueck, muesste das Muster weg und sie weckte ihn nicht (29.12.2026, 11:55)
 Arm.prototype.oeffneBald = function () {
-  if (this.ruht) return; var self = this, p = this.bisPause(), nach = this.nach || (p === null ? 90000 : 8000); clearTimeout(this.oeffTimer);
+  if (this.ruht) return; var self = this, p = this.bisPause(), nach = this.nach || (p === null ? 900000 : 8000); clearTimeout(this.oeffTimer);
   this.oeffTimer = setTimeout(function () {
     if (!self.zu) return; var p = self.bisPause(); if (Date.now() < self.bis || !self.standby || p !== null && p < 6) return self.oeffneBald(); self.oeffne();
   }, Math.max(p !== null && p < 6 ? this.takt : 1000, this.bis - Date.now() + nach));
