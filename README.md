@@ -122,7 +122,7 @@ Tested on an OLED C9 (webOS 4.10, MT7668) with a 2nd generation remote. webOS 4 
 tools/build_node4.sh
 ssh root@<TV-IP> 'tar -xzf - -C /media/developer' < dist/c9-node.tar.gz
 ```
-RemoteProxy cannot send HDMI-CEC keys itself on this webOS version. Without the network connection to the Apple TV, keys go to the TV, which passes the basic ones on through SIMPLINK. The app switcher needs the network connection. Turn on Quick Start+ so the remote can wake the TV.
+RemoteProxy cannot send HDMI-CEC keys itself on this webOS version. Without the network connection to the Apple TV, keys go to the TV, which passes the basic ones on through SIMPLINK. The app switcher needs the network connection. Turn on Quick Start+ so the remote can wake the TV. Waking from deep sleep is still being tested on webOS 4. If the TV restarted itself while in standby, the remote may not wake it that one time; the LG remote always does.
 
 ### Updating
 Install the newer version over the old one in the same way and open the app, it then offers “Update”. Up to 1.0.1 the app had a different ID: install the new one next to it and choose “Update” there. Pairings and settings are kept, and the old app is removed.
