@@ -677,12 +677,15 @@ var satellit = new sprache.Sprache({ web: PORT, feld: textfeld, bild: sprechbild
   hinweis: function (t) { hinweis(t.slice(0, 200), function (m) { if (!m.returnValue) log('[sprache] Hinweis', m.errorText || ''); }); } });
 update.start();
 setTimeout(function () { satellit.vorab(); }, 8000);
-var weck = new woble.Arm({ log: log, off: path.join(__dirname, 'weckfilter-aus'), merk: path.join(__dirname, 'remote-adresse'),
+var weck = new woble.Arm({ log: log, immer: WEBOS4, pausezeit: function () { return nacht ? nacht.zeit : null; }, off: path.join(__dirname, 'weckfilter-aus'), merk: path.join(__dirname, 'remote-adresse'),
   ein: function () { quickmenu.lunaOnce('luna://com.webos.service.tvpower/power/powerOn', { reason: 'remoteKey' }, function (m) { if (m.returnValue !== true) log('[weckfilter] powerOn', m.errorText || JSON.stringify(m)); }); }, handle: function (a) { return siri.handle(a); },
   dauer: function (a) { return sperren.ist(a); }, pause: function () { return setup.state().laeuft; } });
-
+// Bisher nur am C9 gesehen, darum nur dort
+var haenger = WEBOS4 && new (require('./haenger').Haenger)({ log: log, darf: function (a) { return lgAn && !weck.zu && !setup.state().laeuft && !sperren.ist(a); }, neustart: function () {
+  spawn('sh', [path.join(__dirname, '../hcifilter/hcifilter_on.sh')], { detached: true, stdio: 'ignore' }).on('error', function (e) { log('[haenger]', e.message); }).on('exit', function (c) { log('[haenger] Bluetooth neu gestartet, Code', c); }).unref();
+} });
 var siri = remote.connect(process.env.HCIFILTER_SOCK || '/tmp/hcifilter.sock', function (type, data, addr) { // addr: welche Remote, null = nur der Socket
-  if (type === 'link') { log('[remote]', JSON.stringify(data)); var vorher = weck.addrs.join(); weck.link(data); var lud = addr && stand.verbunden(addr, data.connected); if (lud || weck.addrs.join() !== vorher) melden(); if (addr && !data.connected) { wischen(addr).end(); tipp.weg(addr); } return broadcast('remote-link', siri.state.link); }
+  if (type === 'link') { log('[remote]', JSON.stringify(data)); var vorher = weck.addrs.join(); weck.link(data); if (haenger) haenger.link(data); var lud = addr && stand.verbunden(addr, data.connected); if (lud || weck.addrs.join() !== vorher) melden(); if (addr && !data.connected) { wischen(addr).end(); tipp.weg(addr); } return broadcast('remote-link', siri.state.link); }
   if (type === 'kabel') { stand.kabel(addr, data.an, data.roh, rufname.name(addr)); return melden(); }
   if (type === 'battery') { stand.meld(addr, data.pct, rufname.name(addr)); return melden(); }
   if (type === 'audio') { if (!sperren.ist(addr) && !klingel.audio(addr, data)) satellit.audio(addr, data); return; } // nie ins Log oder an die Seite
