@@ -41,11 +41,11 @@ KEIN_JOB=1; export KEIN_JOB; soll "cat ohne Upstart-Dienst: Fehler" '! sh webos4
 
 # Autostart
 mkdir -p "$Z/webos4" "$Z/daemon" "$Z/hcifilter"; printf '#!/bin/sh\necho "$1" >> $Z/run.log\n' > "$Z/daemon/run.sh"; chmod +x "$Z/daemon/run.sh"
-printf '#!/bin/sh\necho x >> $Z/an.log; [ -n "$FILTER_NIE" ] || echo hcifilter.so > $PROC/4999999/maps\n' > "$Z/hcifilter/hcifilter_on.sh"
+printf '#!/bin/sh\necho x >> $Z/an.log; [ -s $Z/run.log ] || : > $Z/zu_frueh; [ -n "$FILTER_NIE" ] || echo hcifilter.so > $PROC/4999999/maps\n' > "$Z/hcifilter/hcifilter_on.sh"
 cp "$X/pidof" "$X/sleep" "$Z/webos4/"   # start.sh sucht dort zuerst
 boot() { frisch; rm -f "$Z/run.log"; echo libc > "$PROC/4999999/maps"; sh webos4/start.sh; }
 an() { wc -l < "$Z/an.log" 2>/dev/null | tr -d ' '; }
-boot; soll "Autostart: Filter an, Daemon laeuft, kein Fehlstart gemerkt" '[ "$(an)" = 1 ] && grep -q start $Z/run.log && [ ! -e $Z/webos4/fehlstarts ]'
+boot; soll "Autostart: erst der Daemon, dann der Filter, kein Fehlstart gemerkt" '[ ! -e $Z/zu_frueh ] && [ "$(an)" = 1 ] && grep -q start $Z/run.log && [ ! -e $Z/webos4/fehlstarts ]'
 rm "$Z/an.log"; FILTER_NIE=1; export FILTER_NIE; boot; boot; boot; soll "Drei Fehlstarte gezaehlt, Daemon laeuft jedes Mal" '[ "$(an)" = 3 ] && [ "$(cat $Z/webos4/fehlstarts)" = 3 ] && grep -q start $Z/run.log'
 boot; soll "Sicherer Modus: Filter bleibt aus, Daemon laeuft, Meldung im Protokoll" '[ "$(an)" = 3 ] && grep -q start $Z/run.log && grep -q "Sicherer Modus" $Z/daemon/daemon.log'
 unset FILTER_NIE; rm "$Z/webos4/fehlstarts"; boot; soll "Nach dem Loeschen der Datei wieder normal" '[ "$(an)" = 4 ] && [ ! -e $Z/webos4/fehlstarts ]'
