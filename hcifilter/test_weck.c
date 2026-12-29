@@ -20,6 +20,7 @@ int main(void) {
     uint8_t setz5[] = {1,0x57,0xfd,17,1,0,5,32,0,32,0,0,129,0,0,0,0,0,0,0,0};
     uint8_t muster[] = {1,0x57,0xfd,29,6,0,5,76,0,7,13,2,20,3,2,2,0,0,18,52,86,255,255,255,255,255,255,255,255,255,255,255,255};
     uint8_t ok[] = {4,0x0e,6,1,0x57,0xfd,0,1,0}, bad[] = {4,0x0e,6,1,0x57,0xfd,1,1,0};
+    uint8_t ok6[] = {4,0x0e,6,1,0x57,0xfd,0,6,0}, bad6[] = {4,0x0e,6,1,0x57,0xfd,7,6,0}, okan[] = {4,0x0e,6,1,0x57,0xfd,0,0,0};
     uint8_t scan[] = {1,0x0b,0x20,7,1,0x80,0,0x18,0,0,0}, off[] = {1,0xc9,0xfc,2,1,0};
     uint8_t rein[] = {1,0x11,0x20,7,0,0x56,0x34,0x12,0,0,2}, fremd[] = {1,0x11,0x20,7,0,0xc2,0x92,0xde,0xa5,0x9e,0x74}, rcc[] = {4,0x0e,4,1,0x11,0x20,0};
     /* Tiefschlaf ohne Daemon: LGs offene Antwort geht an den Stack, unsere zwei nicht; Reihenfolge bleibt, Scan-Aenderung auch */
@@ -31,12 +32,24 @@ int main(void) {
     CH(ok); assert(lies(A, o) == 9); ST(off); assert(lies(D, o) == 6);
     ST(an); assert(lies(D, o) == 6); CH(ok); assert(lies(A, o) == 9); /* kein zweites Mal */
     /* Daemon hat Index 5 gesetzt: nichts aendern. Geloescht: wieder setzen */
-    ST(rst); lies(D, o); ST(setz5); lies(D, o); CH(ok); lies(A, o); ST(an); assert(lies(D, o) == 6 && !memcmp(o, an, 6)); CH(ok); assert(lies(A, o) == 9);
+    ST(rst); lies(D, o); ST(setz5); lies(D, o); CH(ok); lies(A, o); assert(g_apcf == APCF_LAEUFT); ST(muster); lies(D, o); CH(ok6); lies(A, o); assert(g_apcf == APCF_GESETZT); ST(an); assert(lies(D, o) == 6 && !memcmp(o, an, 6)); CH(ok); assert(lies(A, o) == 9);
     ST(weg5); lies(D, o); CH(ok); lies(A, o); ST(an); assert(lies(D, o) == 21);
     /* Fehler, keine Antwort, Reset dazwischen: LGs Befehl geht immer durch */
     CH(bad); assert(!lies(A, o)); assert(lies(D, o) == 6 && !memcmp(o, an, 6)); CH(ok); assert(lies(A, o) == 9);
-    ST(rst); lies(D, o); ST(an); assert(lies(D, o) == 21); assert(inj_tick() == 50); g_testzeit += 400; inj_tick(); assert(lies(D, o) == 6 && !g_arm); CH(ok); assert(lies(A, o) == 9);
-    ST(rst); lies(D, o); ST(an); lies(D, o); ST(rst); k = lies(D, o); assert(k == 10 && !memcmp(o, an, 6) && !memcmp(o + 6, rst, 4)); assert(!g_apcf5 && !g_fd57_out);
+    ST(rst); lies(D, o); ST(an); assert(lies(D, o) == 21); assert(inj_tick() == 50); g_testzeit += 400; inj_tick(); assert(lies(D, o) == 6 && !g_arm); CH(ok); assert(!lies(A, o)); CH(okan); assert(lies(A, o) == 9); /* unsere kam zu spaet: verschluckt, LGs geht durch */
+    /* Zustand nur nach bestaetigten Antworten. Daemon-Muster abgelehnt: gescheitert, beim naechsten Einschlafen selbst versuchen */
+    ST(rst); lies(D, o); ST(setz5); ST(muster); lies(D, o); assert(g_apcf == APCF_LAEUFT); CH(ok); CH(bad6); lies(A, o); assert(g_apcf == APCF_FEHLER);
+    ST(an); assert(lies(D, o) == 21 && !memcmp(o, setz5, 21)); CH(ok); lies(D, o); CH(ok6); assert(lies(D, o) == 6 && g_apcf == APCF_GESETZT); CH(okan); assert(lies(A, o) == 9);
+    /* Befehle des Daemons noch unterwegs: nicht dazwischengehen. Nur die Parameter ohne Muster: selbst setzen */
+    ST(rst); lies(D, o); ST(setz5); ST(muster); lies(D, o); ST(an); assert(lies(D, o) == 6 && !g_arm); CH(ok); CH(ok6); CH(okan); lies(A, o); assert(g_apcf == APCF_GESETZT);
+    ST(rst); lies(D, o); ST(setz5); lies(D, o); CH(ok); lies(A, o); ST(an); assert(lies(D, o) == 21 && g_arm); CH(ok); lies(D, o); CH(ok6); lies(D, o); CH(okan); lies(A, o); assert(g_apcf == APCF_GESETZT);
+    /* Geloescht, waehrend die Antwort noch aussteht */
+    ST(rst); lies(D, o); ST(setz5); ST(muster); ST(weg5); lies(D, o); CH(ok); CH(ok6); CH(ok); lies(A, o); assert(g_apcf == APCF_AUS);
+    /* Dauerhaft abgelehnt: hoechstens drei Versuche je Reset, LGs Befehl geht jedes Mal durch */
+    ST(rst); lies(D, o); for (int i = 0; i < 5; i++) { ST(an); k = lies(D, o); if (i < APCF_MAX) { assert(k == 21); CH(bad); k = lies(D, o); } assert(k == 6 && !memcmp(o, an, 6) && !g_arm); CH(okan); assert(lies(A, o) == 9); } assert(g_apcf == APCF_FEHLER);
+    /* Geraet neu geoeffnet: nichts Altes uebrig */
+    ST(setz5); lies(D, o); neu_start(); assert(g_apcf == APCF_UNBEKANNT && !g_fd57_out && !g_apcf_teil && !g_apcf_vers && !g_ln);
+    ST(rst); lies(D, o); ST(an); lies(D, o); ST(rst); k = lies(D, o); assert(k == 10 && !memcmp(o, an, 6) && !memcmp(o + 6, rst, 4)); assert(g_apcf == APCF_AUS && !g_fd57_out);
     /* Zwei Remotes: Index 5 und 6, je Parameter und Muster, erst danach LGs Befehl */
     parse_mac("11:22:33:44:55:66", g_peers[1]); g_npeers = 2; ST(rst); lies(D, o); ST(an); assert(lies(D, o) == 21 && !memcmp(o, setz5, 21));
     CH(ok); assert(lies(D, o) == 33 && !memcmp(o, muster, 33)); CH(ok); assert(lies(D, o) == 21 && o[6] == 6);

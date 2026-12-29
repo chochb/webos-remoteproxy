@@ -107,8 +107,18 @@ static int g_wob; /* Weckfilter eingeschaltet, Suspend steht bevor: 0 = nein, 1 
 static int g_noweck;
 static int g_nomik;
 static int g_opens;        /* wievieltes open() seit dem Start des Dienstes */
-static int g_apcf5;        /* Index 5 ist seit dem letzten Reset gesetzt */
-static int g_fd57_out;     /* unbeantwortete 0xFD57 des Stacks */
+/* Weckfilter Index 5 im Chip. GESETZT erst, wenn der Chip Parameter UND Muster bestaetigt hat, egal ob vom Daemon oder von uns */
+enum { APCF_UNBEKANNT, APCF_AUS, APCF_LAEUFT, APCF_GESETZT, APCF_FEHLER };
+static const char *const g_apcf_text[] = { "unbekannt", "nicht gesetzt", "unvollstaendig", "gesetzt", "gescheitert" };
+static int g_apcf;
+static int g_apcf_teil;    /* bestaetigt: 1 = Parameter, 2 = Muster */
+static int g_apcf_vers;    /* eigene Versuche seit dem letzten Reset, hoechstens APCF_MAX */
+#define APCF_MAX 3
+static int g_arm_nach;     /* zurueckgehaltene Befehle laufen gerade durch: nicht gleich noch einmal versuchen */
+static int g_arm_spaet;    /* Unterbefehl, auf dessen Antwort wir nicht mehr warten: Kommt sie doch noch, gehoert sie nicht dem Stack */
+/* unbeantwortete 0xFD57 des Stacks und des Daemons */
+static int g_fd57_out;
+static struct { uint8_t sub, art; } g_fdq[32]; /* art: 1 = Parameter 5, 2 = Muster 5, 0 = anderes */
 #define MAX_WECK 3         /* wie MAX in woble.js */
 static int g_arm;          /* 0 = nichts, sonst laufender Schritt: ungerade = Parameter, gerade = Muster; je Remote zwei */
 static long long g_arm_t;
@@ -299,29 +309,46 @@ static int liste_send(void) {
     }
     return 0;
 }
-static void arm_end(const char *why) {
-    if (g_arm >= LISTE) { memset(g_soll, 0, sizeof g_soll); if (why) logf_("Filterliste: %s", why); }
-    else { logf_("Weckfilter beim Tiefschlaf: %s", why); g_apcf5 = 1; /* auch nach Fehlern nicht noch einmal */ }
-    g_arm = 0;
+static void arm_end(const char *why, int stand) {
+    int weck = g_arm < LISTE;
+    if (!weck) { memset(g_soll, 0, sizeof g_soll); if (why) logf_("Filterliste: %s", why); }
+    else { logf_("Weckfilter beim Tiefschlaf: %s", why); g_apcf = stand; g_apcf_teil = stand == APCF_GESETZT ? 3 : 0; }
+    g_arm = 0; g_arm_nach = weck;
     static uint8_t q[sizeof g_armq]; int m = g_armn; memcpy(q, g_armq, m); g_armn = 0;
     for (int o = 0; o < m;) { int L = h4_len(q + o, m - o, 1); if (L <= 0) break; if (!filter_cmd(q + o, L)) write_all(g_dev_fd, q + o, L); o += L; }
+    g_arm_nach = 0;
 }
 
+/* Muss der Filter den Index beim Einschalten von APCF selbst setzen? Nicht, solange beide Befehle des Daemons noch unterwegs sind: der Chip arbeitet sie vorher ab */
+static int apcf_fehlt(void) {
+    int t = g_apcf_teil; if (g_apcf == APCF_GESETZT) return 0;
+    if (g_apcf == APCF_LAEUFT) for (int i = 0; i < g_fd57_out && i < 32; i++) t |= g_fdq[i].art;
+    return t != 3;
+}
+/* Antwort auf einen 0xFD57 des Stacks oder Daemons */
+static void apcf_antwort(int art, int st) {
+    if (!art || g_apcf == APCF_AUS) return; /* inzwischen geloescht */
+    if (st) { g_apcf = APCF_FEHLER; g_apcf_teil = 0; logf_("Weckfilter: %s abgelehnt, Status 0x%02x", art == 1 ? "Parameter" : "Muster", st); return; }
+    g_apcf_teil |= art; if (g_apcf_teil == 3 && g_apcf == APCF_LAEUFT) { g_apcf = APCF_GESETZT; logf_("Weckfilter: vom Chip bestaetigt"); }
+}
 /* liefert 1, wenn das Paket verschluckt wurde */
 static int filter_cmd(uint8_t *p, int n) {
     if (n < 4 || p[0] != 0x01) return 0;
     uint16_t op = p[1] | (p[2] << 8);
     if (g_arm) { /* Reihenfolge wahren, bis unsere Befehle beantwortet sind */
-        if (op != 0x0c03) { if (arm_hold(p, n)) return 1; arm_end("Puffer voll"); }
-        else arm_end("Reset dazwischen");
+        if (op != 0x0c03) { if (arm_hold(p, n)) return 1; arm_end("Puffer voll", APCF_FEHLER); }
+        else arm_end("Reset dazwischen", APCF_FEHLER);
     }
-    if (op == 0x0c03) { g_wob = 0; g_apcf5 = 0; g_fd57_out = 0; g_ln = 0; memset(g_soll, 0, sizeof g_soll); memset(g_drin, 0, sizeof g_drin); }
+    if (op == 0x0c03) { g_wob = 0; g_apcf = APCF_AUS; g_apcf_teil = g_apcf_vers = g_arm_spaet = 0; g_fd57_out = 0; g_ln = 0; memset(g_soll, 0, sizeof g_soll); memset(g_drin, 0, sizeof g_drin); }
     if (op == 0x2010) memset(g_drin, 0, sizeof g_drin);
-    if (op == 0xfd57 && n == 6 && p[4] == 0 && p[5] == 1 && !g_apcf5 && weck_an()) { arm_hold(p, n); arm_send(1); return 1; }
+    if (op == 0xfd57 && n == 6 && p[4] == 0 && p[5] == 1 && !g_arm_nach && apcf_fehlt() && g_apcf_vers < APCF_MAX && weck_an()) { g_apcf_vers++; g_apcf_teil = 0; arm_hold(p, n); arm_send(1); return 1; }
     if (op == 0xfd57) {
+        int art = n >= 7 && p[5] == 0 && p[6] == 5 ? (p[4] == 1 ? 1 : p[4] == 6 ? 2 : 0) : 0;
+        if (g_fd57_out < 32) { g_fdq[g_fd57_out].sub = n > 4 ? p[4] : 0; g_fdq[g_fd57_out].art = (uint8_t)art; }
         g_fd57_out++;
-        if (n >= 7 && p[4] == 1 && p[6] == 5) g_apcf5 = p[5] == 0;
-        if (n >= 6 && p[4] == 1 && p[5] == 2) g_apcf5 = 0; /* alle loeschen */
+        if (art == 1) g_apcf_teil = 0;
+        if (art) g_apcf = APCF_LAEUFT;
+        if (n >= 6 && p[4] == 1 && (p[5] == 2 || (p[5] == 1 && n >= 7 && p[6] == 5))) { g_apcf = APCF_AUS; g_apcf_teil = 0; } /* alle oder unseren loeschen */
     }
     /* 1. Gen funkt offen mit ihrer festen Adresse. Bei eingeschalteter Aufloesung (0x202D) nimmt der Chip von einem Geraet mit
      * Schluessel aber nur verschleierte Adressen an (gemessen 22.12.2026: 0x200D mit Adresstyp 02 lief 30 s ins Leere, waehrend
@@ -680,7 +707,7 @@ static int mtu_kuerzen(uint8_t *p, int L) {
 /* periodisch: naechste Injektion / Timeout. Rueckgabe: poll-Timeout in ms, -1 = nichts zu tun */
 static int inj_tick(void) {
     int to = -1; long long t = now_ms();
-    if (g_arm) { if (t - g_arm_t > ARM_TIMEOUT_MS) arm_end("keine Antwort"); else to = 50; }
+    if (g_arm) { if (t - g_arm_t > ARM_TIMEOUT_MS) { if (g_arm < LISTE) g_arm_spaet = g_arm & 1 ? 1 : 6; arm_end("keine Antwort", APCF_FEHLER); } else to = 50; }
     for (int i = 0; i < MAX_CONN; i++) {
         struct conn *c = &g_conn[i];
         if (!c->used || !c->match || !c->encrypted) continue;
@@ -722,12 +749,14 @@ static int filter_evt(const uint8_t *p, int n) {
             }
         }
         if (op == 0xfd57) {
-            if (g_fd57_out > 0) g_fd57_out--;
+            int st = ql >= 4 ? q[3] : 0xff;
+            /* Verspaetete eigene Antwort: nur schlucken, wenn der Unterbefehl eindeutig nicht zur naechsten erwarteten passt, sonst fehlte dem Stack eine */
+            if (g_arm_spaet && ql >= 5 && q[4] == g_arm_spaet && !(g_fd57_out && g_fdq[0].sub == q[4]) && !g_arm) { logf_("Weckfilter: Antwort kam zu spaet, Status 0x%02x", st); g_arm_spaet = 0; return 1; }
+            if (g_fd57_out > 0) { int art = g_fdq[0].art; memmove(g_fdq, g_fdq + 1, sizeof g_fdq - sizeof g_fdq[0]); memset(&g_fdq[31], 0, sizeof g_fdq[0]); g_fd57_out--; apcf_antwort(art, st); }
             else if (g_arm && g_arm < LISTE) {
-                int st = ql >= 4 ? q[3] : 0xff;
-                if (st) { logf_("Weckfilter Schritt %d: Status 0x%02x", g_arm, st); arm_end("Fehler"); }
+                if (st) { logf_("Weckfilter Schritt %d: Status 0x%02x", g_arm, st); arm_end("Fehler", APCF_FEHLER); }
                 else if (g_arm < arm_steps()) arm_send(g_arm + 1);
-                else arm_end(arm_steps() > 2 ? "Index 5 und weitere gesetzt" : "Index 5 gesetzt");
+                else arm_end(arm_steps() > 2 ? "Index 5 und weitere gesetzt" : "Index 5 gesetzt", APCF_GESETZT);
                 return 1;
             }
         }
@@ -738,7 +767,7 @@ static int filter_evt(const uint8_t *p, int n) {
             } else if (g_arm >= LISTE) {
                 logf_("Filterliste: Remote %d %s, Status 0x%02x", g_arm - LISTE + 1, op == 0x2011 ? "nachgetragen" : "entfernt", q[3]);
                 if (!q[3]) g_drin[g_arm - LISTE] = op == 0x2011;
-                g_soll[g_arm - LISTE] = 0; if (!liste_send()) arm_end(NULL);
+                g_soll[g_arm - LISTE] = 0; if (!liste_send()) arm_end(NULL, 0);
                 return 1;
             }
         }
@@ -896,7 +925,7 @@ static void *relay(void *arg) {
 }
 
 /* Zustand fuer ein neu geoeffnetes Geraet */
-static void neu_start(void) { g_rpa_state = 0; g_held_len = 0; g_wob = 0; g_opens++; g_apcf5 = 0; g_fd57_out = 0; g_arm = 0; g_armn = 0; memset(g_drin, 0, sizeof g_drin); memset(g_conn, 0, sizeof g_conn); }
+static void neu_start(void) { g_rpa_state = 0; g_held_len = 0; g_wob = 0; g_opens++; g_apcf = APCF_UNBEKANNT; g_apcf_teil = g_apcf_vers = g_arm_spaet = 0; g_fd57_out = 0; g_arm = 0; g_armn = 0; g_ln = 0; memset(g_soll, 0, sizeof g_soll); memset(g_drin, 0, sizeof g_drin); memset(g_conn, 0, sizeof g_conn); }
 static int relay_start(int fd) {
     pthread_t t; pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
     return pthread_create(&t, &a, relay, (void *)(intptr_t)fd);
@@ -967,7 +996,7 @@ int open64(const char *path, int flags, ...) {
 int close(int fd) {
     init_syms();
     int warte = 0;
-    if (fd >= 0 && fd == g_stack_fd) { logf_("close(Proxy fd %d)", fd); g_stack_fd = -1; warte = g_paket || g_warte; } /* wie ohne Filter: erst zurueck, wenn das Geraet wirklich zu ist */
+    if (fd >= 0 && fd == g_stack_fd) { logf_("close(Proxy fd %d), Weckfilter %s", fd, g_apcf_text[g_apcf]); g_stack_fd = -1; warte = g_paket || g_warte; } /* wie ohne Filter: erst zurueck, wenn das Geraet wirklich zu ist */
     int r = real_close(fd);
     if (warte) warte_frei();
     return r;
