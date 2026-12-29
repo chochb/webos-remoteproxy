@@ -72,12 +72,14 @@ RemoteProxy runs on rooted LG TVs with webOS. The remotes connect to the TV over
 - Use at your own risk, without any warranty.
 
 ## Devices
-| | LG OLED CX (OLED55CX9LA) | LG OLED C5 (65") |
-|---|---|---|
-| webOS | 5.6.0 | 10.3.1 |
-| Siri Remote 1st generation, black (with and without the white ring) | ✅ | ✅ |
-| Siri Remote 2nd generation, silver, Lightning | ✅ | ✅ |
-| Siri Remote 3rd generation, silver, USB-C | ✅ | ✅ |
+| | LG OLED C9 (OLED65C97LA) | LG OLED CX (OLED55CX9LA) | LG OLED C5 (65") |
+|---|---|---|---|
+| webOS | 4.10.2 | 5.6.0 | 10.3.1 |
+| Siri Remote 1st generation, black (with and without the white ring) | not tested | ✅ | ✅ |
+| Siri Remote 2nd generation, silver, Lightning | ✅ | ✅ | ✅ |
+| Siri Remote 3rd generation, silver, USB-C | not tested | ✅ | ✅ |
+
+The C9 needs a [few extra steps](#webos-4-experimental).
 
 The C5 switches off completely between 1 and about 6 a.m. The option “Can be turned on at night” keeps it reachable for the remote and uses more power.
 
