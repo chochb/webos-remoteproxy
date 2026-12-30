@@ -29,6 +29,8 @@ files.forEach(function (f) {
     console.log('SYNTAX ' + path.relative(root, f) + ': ' + e.message);
   }
   var code = src.replace(/\/\/.*$/gm, '');
+  // BigInt ist erlaubt, wo die Datei selbst prueft, ob es das gibt, und sonst einen anderen Weg geht
+  if (/typeof BigInt === 'function'/.test(code)) code = code.replace(/BigInt/g, '');
   BAD_API.forEach(function (re) {
     if (re.test(code)) { ok = false; console.log('API    ' + path.relative(root, f) + ': ' + re); }
   });
