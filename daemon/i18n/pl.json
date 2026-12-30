@@ -957,5 +957,16 @@
  "RemoteProxy {0} wird installiert. Die Fernbedienungen können kurz ausfallen.": "Trwa instalacja RemoteProxy {0}. Piloty mogą na chwilę przestać działać.",
  "RemoteProxy {0} ist installiert": "RemoteProxy {0} jest zainstalowany",
  "Das Update auf {0} hat nicht geklappt. Bitte den Fernseher neu starten.": "Aktualizacja do {0} nie powiodła się. Uruchom ponownie telewizor.",
- "Das Update auf {0} hat nicht geklappt. Die bisherige Version läuft weiter.": "Aktualizacja do {0} nie powiodła się. Poprzednia wersja nadal działa."
+ "Das Update auf {0} hat nicht geklappt. Die bisherige Version läuft weiter.": "Aktualizacja do {0} nie powiodła się. Poprzednia wersja nadal działa.",
+ "Glasshouse Leiste": "Pasek Glasshouse",
+ "Glasshouse Einstellungen": "Ustawienia Glasshouse",
+ "Glasshouse Eingänge": "Wejścia Glasshouse",
+ "Home-Assistant-Leiste": "Pasek Home Assistant",
+ "Bild heller": "Jaśniejszy obraz",
+ "Bild dunkler": "Ciemniejszy obraz",
+ "Nächste Tonausgabe": "Następne wyjście dźwięku",
+ "Ambiente-Licht an/aus": "Światło nastrojowe wł./wył.",
+ "Signal-Info": "Informacje o sygnale",
+ "{0} wird eingerichtet und öffnet gleich": "{0} jest konfigurowane i zaraz się otworzy",
+ "{0} geht gerade nicht": "{0} teraz nie działa"
 }

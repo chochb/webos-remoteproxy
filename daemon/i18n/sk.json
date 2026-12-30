@@ -957,5 +957,16 @@
  "RemoteProxy {0} wird installiert. Die Fernbedienungen können kurz ausfallen.": "Inštaluje sa RemoteProxy {0}. Ovládače môžu nakrátko prestať fungovať.",
  "RemoteProxy {0} ist installiert": "RemoteProxy {0} je nainštalovaný",
  "Das Update auf {0} hat nicht geklappt. Bitte den Fernseher neu starten.": "Aktualizácia na {0} sa nepodarila. Reštartujte televízor.",
- "Das Update auf {0} hat nicht geklappt. Die bisherige Version läuft weiter.": "Aktualizácia na {0} sa nepodarila. Predchádzajúca verzia beží ďalej."
+ "Das Update auf {0} hat nicht geklappt. Die bisherige Version läuft weiter.": "Aktualizácia na {0} sa nepodarila. Predchádzajúca verzia beží ďalej.",
+ "Glasshouse Leiste": "Panel Glasshouse",
+ "Glasshouse Einstellungen": "Nastavenia Glasshouse",
+ "Glasshouse Eingänge": "Vstupy Glasshouse",
+ "Home-Assistant-Leiste": "Panel Home Assistant",
+ "Bild heller": "Jasnejší obraz",
+ "Bild dunkler": "Tmavší obraz",
+ "Nächste Tonausgabe": "Ďalší výstup zvuku",
+ "Ambiente-Licht an/aus": "Ambientné svetlo zap./vyp.",
+ "Signal-Info": "Informácie o signáli",
+ "{0} wird eingerichtet und öffnet gleich": "{0} sa nastavuje a o chvíľu sa otvorí",
+ "{0} geht gerade nicht": "{0} teraz nefunguje"
 }
