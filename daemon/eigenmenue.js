@@ -139,4 +139,4 @@ Menue.prototype.meldung = function (m) {
   if (m.was === 'wahl') { var p = Number.isInteger(m.i) && o.punkte[m.i]; if (!p) return false; this.log('[menue] gewaehlt', p.label); this.starte(p); } else this.log('[menue] geschlossen');
   return true;
 };
-module.exports = { Menue: Menue, APP: APP };
+module.exports = { CODE: CODE, Menue: Menue, APP: APP };

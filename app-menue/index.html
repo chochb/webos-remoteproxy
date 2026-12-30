@@ -324,8 +324,10 @@ function mAuf(x) {
   x.aktionen.forEach(function (t, i) { var b = document.createElement('button'); b.textContent = t; b.onclick = function () { if (mt !== x || !x.auf) return; mMelde('wahl', i); mZu(); }; b.onmouseenter = function () { b.focus(); }; p.appendChild(b); });
   if (x.offen) mOffen(x); else mBild(x);
   x.strom = new EventSource('http://127.0.0.1:' + x.port + '/api/mitteilung/strom?token=' + x.token); x.strom.onerror = function () { if (mt === x) mZu(); };
-  x.strom.onmessage = function (e) { if (mt !== x) return; var n = JSON.parse(e.data); if (n.zu) mZu(); else if (n.offen) mOffen(x); };
+  x.strom.onmessage = function (e) { if (mt !== x) return; var n = JSON.parse(e.data); if (n.zu) mZu(); else if (n.taste) mFern(n.taste); else if (n.offen) mOffen(x); };
 }
+// webOS 4: Pfeil oder OK vom Daemon, siehe kFern
+function mFern(c) { var a = document.activeElement; if (c !== 13) mTaste({ keyCode: c, preventDefault: function () {} }); else if (a && a.parentNode === $('mknoepfe')) a.click(); }
 function mTaste(e) {
   var k = e.keyCode, l = [].slice.call($('mknoepfe').children), i = l.indexOf(document.activeElement);
   if (!mt.auf) { e.preventDefault(); mMelde('taste', k); return mZu(); }

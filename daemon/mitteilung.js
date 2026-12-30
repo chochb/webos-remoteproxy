@@ -2,7 +2,7 @@
 // Mitteilungen aus Home Assistant mit bis zu vier Aktionen. Erst kommt nur ein Hinweis, die Remote steuert weiter den Film. Die Siri-Taste oeffnet die Aktionen, die Wahl geht als Ereignis zurueck.
 // Aussehen (Einstellung mitteilungen.design): 'siri' und 'ha' zeichnet die Seite des eigenen Menues (siriremote.menu), 'lg' sind Hinweis und Dialog des LG. Meldet die Seite sich nicht, springt 'lg' ein.
 // Titel, Text und Aktionen stehen nie im Log.
-var crypto = require('crypto'), APP = require('./eigenmenue').APP, icons = require('./icons'), TX = require('./i18n').T;
+var crypto = require('crypto'), APP = require('./eigenmenue').APP, STEUER = require('./eigenmenue').CODE, icons = require('./icons'), TX = require('./i18n').T;
 var LAUNCH = 'luna://com.webos.applicationManager/launch', TOAST = 'luna://com.webos.notification/createToast', ALERT = 'luna://com.webos.notification/createAlert', ZU = 'luna://com.webos.notification/closeAlert';
 var EREIGNIS = 'esphome.siri_remote_mitteilung', SCHLIESST = ['BACK', 'EXIT', 'HOME', 'QMENU', 'POWER'], AKTIONEN = 4, WARTEN = 10;
 var ZEIT = { da: 2500, offen: 60000, pause: 700, wieder: 1000, alt: 600000, weiter: 150 };
@@ -112,8 +112,10 @@ Mitteilung.prototype.meldung = function (x) {
 Mitteilung.prototype.onKey = function (k) { if (this.offen() && SCHLIESST.indexOf(k) >= 0 && (k !== 'BACK' || this.m.lg)) this.ende('geschlossen'); };
 // true = die Taste gehoert der Mitteilung. Ein Druck von vorher geht seinen alten Weg zu Ende
 Mitteilung.prototype.taste = function (addr, name, down) {
-  var m = this.m; if (name !== 'Siri') return false;
-  if (!down) { if (!this.eigen[addr]) return false; delete this.eigen[addr]; return true; }
+  var m = this.m, steuer = this.fokuslos && STEUER[name], n = steuer ? addr + ' ' + name : addr; if (name !== 'Siri' && !steuer) return false;
+  if (!down) { if (!this.eigen[n]) return false; delete this.eigen[n]; return true; }
+  // webOS 4 gibt der Ansicht nicht den Fokus: Bei offenen Aktionen bekommt sie die Tasten von hier
+  if (steuer) { if (!this.offen() || m.lg) return false; this.eigen[n] = true; if (name === 'Back') this.ende('geschlossen'); else this.schreib(m, { taste: steuer }); return true; }
   if (!m || !m.n.aktionen.length) return false; this.eigen[addr] = true; this.oeffne(); return true;
 };
 module.exports = { Mitteilung: Mitteilung, EREIGNIS: EREIGNIS, CODES: CODES };

@@ -3,10 +3,10 @@
 // Siri-Taste = rangehen: Livebild und Ton ueber RTSP. Siri halten, sprechen, loslassen: Der Satz wird danach an der Tuer abgespielt. TV-Taste halten = Tuer oeffnen.
 // Sprechen und Oeffnen laufen als Aktion in Home Assistant (Integration abb_welcome). Weder Bild noch Ton landen in einer Datei oder im Log.
 var fs = require('fs'), path = require('path'), crypto = require('crypto'), rtsp = require('./rtsp'), sprache = require('./sprache'), TX = require('./i18n').T;
-var APP = require('./eigenmenue').APP, LAUNCH = 'luna://com.webos.applicationManager/launch', H264 = path.join(__dirname, 'h264');
+var APP = require('./eigenmenue').APP, STEUER = require('./eigenmenue').CODE, LAUNCH = 'luna://com.webos.applicationManager/launch', H264 = path.join(__dirname, 'h264');
 var ZEIT = { hinweis: 30000, live: 120000, laenger: 60000, da: 4000, bild: 20000, halten: 400, oeffnen: 1000, satz: 30000, text: 4000, ton: 12000 };
 var STUECK_MS = 100, VOR = 3, STUECK = 1600; // je 100 ms Ton (8 kHz, 16 Bit), 300 ms Vorlauf: Die Integration puffert hoechstens 500 ms
-var STAU = 512 * 1024, CLOSING = ['EXIT', 'HOME', 'QMENU', 'POWER'], STEUER = { Up: 38, Down: 40, Left: 37, Right: 39, Select: 13, Back: 461 };
+var STAU = 512 * 1024, CLOSING = ['EXIT', 'HOME', 'QMENU', 'POWER'];
 
 // Decoder fuer den Worker der Seite: Dateien aus tinyh264, unveraendert bis auf die Exporte
 function dekoder() { return ['TinyH264.js', 'TinyH264Decoder.js', 'arbeiter.js'].map(function (f) { return fs.readFileSync(path.join(H264, f), 'utf8').replace(/^export default \w+;?\s*$/m, ''); }).join('\n'); }

@@ -119,7 +119,7 @@ function fenster4() {
   if (!WEBOS4 || state.foreground === undefined || state.foreground === null) return;
   if (state.foreground !== MENUE4) unten4 = state.foreground; // unser Menue liegt darueber, das Bild dahinter bleibt
   var l = unten4 ? [{ appId: unten4, windowType: '_WEBOS_WINDOW_TYPE_CARD' }] : [];
-  if (state.foreground === MENUE4 || menu.offen && menu.offen.da || klingel && klingel.k && klingel.k.seite) l.push({ appId: MENUE4, windowType: '_WEBOS_WINDOW_TYPE_OVERLAY' });
+  if (state.foreground === MENUE4 || menu.offen && menu.offen.da || klingel && klingel.k && klingel.k.seite || mitteilung && mitteilung.offen() && !mitteilung.m.lg) l.push({ appId: MENUE4, windowType: '_WEBOS_WINDOW_TYPE_OVERLAY' });
   if (Object.keys(dialoge4).length) l.push({ appId: 'com.webos.app.notification', windowType: '_WEBOS_WINDOW_TYPE_ALERT' });
   fenster({ windows: l.concat(ueber4.fenster()) });
 }
@@ -254,6 +254,7 @@ var mitteilung = new Mitteilung({ log: log, luna: quickmenu.lunaOnce, port: PORT
   // Kein anderes Fenster von uns, kein Dialog und keine Tastatur des LG
   frei: function () { return !klingel.aktiv() && !sprechbild.s && !menueDa() && !lgFeld.offen && !(windows || []).some(function (w) { return /ALERT|KEYBOARD/.test(w.windowType); }); },
   sende: function (k) { if (control.enabled) sender.send(k); }, melde: function (n, d) { return satellit.geraet.melde(n, d); } });
+if (WEBOS4) { mitteilung.fokuslos = true; mitteilung.o.geaendert = function () { setImmediate(fenster4); }; }
 function ohneHinweis(l) { l = glh.ohneBalken(l); return mitteilung.nurHinweis() ? (l || []).filter(function (w) { return w.appId !== 'siriremote.menu'; }) : l; }
 function mitteilungAktionen() {
   function zeig(x) { mitteilung.neu(x); }
@@ -461,7 +462,7 @@ function atvDirekt() { return control.enabled && conf.atvNetz && istAppleTv(); }
 function wischen(addr) {
   function regel() { return settings.fuer(conf, addr).touch; }
   // Pfeil aus einem Wisch: gleicher Weg wie eine Taste, im App-Umschalter gedreht
-  function pfeil(ev) { if (ev.down) { log('[touch]', ev.name); benutzt(addr); } var w = umschalter.swipe(ev, istAppleTv(), addr); w.address = addr; if (!menu.taste('wisch ' + addr, ev.name, ev.down) && !klingel.taste('wisch ' + addr, ev.name, ev.down)) merge.button('wisch ' + addr, w); }
+  function pfeil(ev) { if (ev.down) { log('[touch]', ev.name); benutzt(addr); } var w = umschalter.swipe(ev, istAppleTv(), addr); w.address = addr; if (!menu.taste('wisch ' + addr, ev.name, ev.down) && !klingel.taste('wisch ' + addr, ev.name, ev.down) && !mitteilung.taste('wisch ' + addr, ev.name, ev.down)) merge.button('wisch ' + addr, w); }
   if (!swipes[addr]) {
     swipes[addr] = new finger.Weiche(new touch.Touch(pfeil), new finger.Finger({ platz: fingerPlatz, aktiv: atvDirekt, taste: pfeil,
       sende: function (x, y, was, zeit) { return !!netz && netz.touch(x, y, was, zeit); },
