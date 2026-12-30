@@ -6,7 +6,7 @@ var fs = require('fs'), path = require('path'), crypto = require('crypto'), rtsp
 var APP = require('./eigenmenue').APP, LAUNCH = 'luna://com.webos.applicationManager/launch', H264 = path.join(__dirname, 'h264');
 var ZEIT = { hinweis: 30000, live: 120000, laenger: 60000, da: 4000, bild: 20000, halten: 400, oeffnen: 1000, satz: 30000, text: 4000, ton: 12000 };
 var STUECK_MS = 100, VOR = 3, STUECK = 1600; // je 100 ms Ton (8 kHz, 16 Bit), 300 ms Vorlauf: Die Integration puffert hoechstens 500 ms
-var STAU = 512 * 1024, CLOSING = ['EXIT', 'HOME', 'QMENU', 'POWER'], STEUER = ['Up', 'Down', 'Left', 'Right', 'Select', 'Back'];
+var STAU = 512 * 1024, CLOSING = ['EXIT', 'HOME', 'QMENU', 'POWER'], STEUER = { Up: 38, Down: 40, Left: 37, Right: 39, Select: 13, Back: 461 };
 
 // Decoder fuer den Worker der Seite: Dateien aus tinyh264, unveraendert bis auf die Exporte
 function dekoder() { return ['TinyH264.js', 'TinyH264Decoder.js', 'arbeiter.js'].map(function (f) { return fs.readFileSync(path.join(H264, f), 'utf8').replace(/^export default \w+;?\s*$/m, ''); }).join('\n'); }
@@ -116,10 +116,10 @@ Klingel.prototype.bild = function (k, b, idr) {
 
 // ---- Tasten. true = gehoert der Klingel. Ein Druck von vorher geht seinen alten Weg zu Ende
 Klingel.prototype.taste = function (addr, name, down) {
-  var self = this, n = addr + ' ' + name, k = this.k; var steuer = this.fokuslos && STEUER.indexOf(name) >= 0; if (name !== 'Siri' && name !== 'TV' && !steuer) return false;
+  var self = this, n = addr + ' ' + name, k = this.k; var steuer = this.fokuslos && STEUER[name]; if (name !== 'Siri' && name !== 'TV' && !steuer) return false;
   if (!down) { if (!this.eigen[n]) return false; delete this.eigen[n]; if (name === 'Siri') this.satzEnde(addr); else if (k) clearTimeout(k.tTv); return true; }
-  // webOS 4 gibt der Ansicht nicht den Fokus: Zurueck schliesst sie von hier aus, die uebrigen Tasten sollen nicht den Film dahinter bedienen
-  if (steuer) { if (!k || !k.seite) return false; this.eigen[n] = true; if (name === 'Back') this.ende('von Hand'); return true; }
+  // webOS 4 gibt der Ansicht nicht den Fokus: Zurueck schliesst sie von hier aus, Pfeile und OK gehen ueber die Verbindung an die Seite statt an den Film dahinter
+  if (steuer) { if (!k || !k.seite) return false; this.eigen[n] = true; if (name === 'Back') this.ende('von Hand'); else this.schick(k, 'K', Buffer.from([steuer])); return true; }
   if (!k || k.probe === 'ton') return false; this.eigen[n] = true; if (k.aus) return true;
   if (name === 'TV') { clearTimeout(k.tTv); k.tTv = setTimeout(function () { if (self.k === k) self.oeffne(); }, this.Z.oeffnen); return true; }
   this.annehmen(); if (k.satz) return true;

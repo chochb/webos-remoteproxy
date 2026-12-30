@@ -127,6 +127,7 @@ if (ALT) (function () {
     var ohne = !document.hasFocus(), a = document.querySelector('.fokus'); f.call(this); if (a === this) return;
     if (a) { a.classList.remove('fokus'); if (ohne && a.onblur) a.onblur(); } this.classList.add('fokus'); if (ohne && this.onfocus) this.onfocus();
   };
+  var w = HTMLElement.prototype.blur; HTMLElement.prototype.blur = function () { w.call(this); this.classList.remove('fokus'); };
 })();
 var strom = null, d = null, uhr = null, spalten = 0, gebaut = '', logos = {}, S = window.webOSSystem || window.PalmSystem || {};
 function $(i) { return document.getElementById(i); }
@@ -215,7 +216,7 @@ function naechster(el, l) {
   function mitte(b) { var r = b.getBoundingClientRect(); return r.left + r.width / 2; }
   var x = mitte(el); return l.reduce(function (a, b) { return Math.abs(mitte(b) - x) < Math.abs(mitte(a) - x) ? b : a; });
 }
-// ---- Video-Klingel (klingel.js im Daemon). Eine Verbindung bringt Bloecke: Art (1 Zeichen), Laenge (4 Byte), Daten. Z = Stand, B = Bild (H.264), T = Ton (PCMA 8 kHz)
+// ---- Video-Klingel (klingel.js im Daemon). Eine Verbindung bringt Bloecke: Art (1 Zeichen), Laenge (4 Byte), Daten. Z = Stand, B = Bild (H.264), T = Ton (PCMA 8 kHz), K = Taste (webOS 4)
 var kl = null;
 function kMelde(was, text) { if (kl) sende(kl.port, { token: kl.token, was: was, text: text }); }
 function kZu(bleib) {
@@ -237,7 +238,7 @@ function kLies(k, a, n) {
   while (kl === k && b.length - i >= 5) {
     var l = (b[i + 1] << 24 | b[i + 2] << 16 | b[i + 3] << 8 | b[i + 4]) >>> 0; if (b.length - i < 5 + l) break;
     var art = String.fromCharCode(b[i]), t = b.slice(i + 5, i + 5 + l); i += 5 + l;
-    if (art === 'Z') kStand(k, JSON.parse(new TextDecoder().decode(t))); else if (art === 'B') kBild(k, t); else if (art === 'T') kTon(k, t);
+    if (art === 'Z') kStand(k, JSON.parse(new TextDecoder().decode(t))); else if (art === 'B') kBild(k, t); else if (art === 'T') kTon(k, t); else if (art === 'K') kFern(t[0]);
   }
   return b.slice(i);
 }
@@ -245,6 +246,8 @@ function kStand(k, s) {
   if (s.zu) return kZu(); $('ktext').textContent = s.text; $('kfuss').textContent = s.fuss; $('kknopf').style.display = s.knopf ? 'block' : 'none'; k.leise = s.leise; k.auf = s.aufnahme; kKlasse(k);
   if (s.phase !== 'klingelt' && s.phase !== 'ton') kDecoder(k); else if (s.phase === 'ton' && !k.misst) { k.misst = true; kMessen(k); } // schon beim Verbinden laden
 }
+// webOS 4: Pfeil oder OK vom Daemon, das Fenster hat dort keinen Fokus
+function kFern(c) { var b = $('kknopf'); if (c !== 13) kTaste({ keyCode: c, preventDefault: function () {} }); else if (document.activeElement === b && b.style.display !== 'none') b.click(); }
 function kKlasse(k) { $('kl').className = 'an' + (k.da ? ' bild' : '') + (k.auf ? ' auf' : ''); }
 // Der Decoder rechnet in einem Worker: Ein <video> koennte dem HDMI-Bild den Bildweg des LG wegnehmen
 function kDecoder(k) {
