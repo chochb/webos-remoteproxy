@@ -971,5 +971,16 @@
  "Abschalten": "Wyłącz",
  "Geht mit dieser Remote nicht": "Niemożliwe z tym pilotem",
  "Unbekannt": "Nieznane",
- "Abschalten, wenn die Lautstärke doppelt springt oder Stumm gleich wieder ausgeht.": "Wyłącz, jeśli głośność przeskakuje o dwa stopnie lub wyciszenie od razu znika."
+ "Abschalten, wenn die Lautstärke doppelt springt oder Stumm gleich wieder ausgeht.": "Wyłącz, jeśli głośność przeskakuje o dwa stopnie lub wyciszenie od razu znika.",
+ "Glasshouse Leiste": "Pasek Glasshouse",
+ "Glasshouse Einstellungen": "Ustawienia Glasshouse",
+ "Glasshouse Eingänge": "Wejścia Glasshouse",
+ "Home-Assistant-Leiste": "Pasek Home Assistant",
+ "Bild heller": "Jaśniejszy obraz",
+ "Bild dunkler": "Ciemniejszy obraz",
+ "Nächste Tonausgabe": "Następne wyjście dźwięku",
+ "Ambiente-Licht an/aus": "Światło nastrojowe wł./wył.",
+ "Signal-Info": "Informacje o sygnale",
+ "{0} wird eingerichtet und öffnet gleich": "{0} jest konfigurowane i zaraz się otworzy",
+ "{0} geht gerade nicht": "{0} teraz nie działa"
 }

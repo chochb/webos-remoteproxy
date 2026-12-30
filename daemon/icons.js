@@ -61,10 +61,11 @@ var BEDIEN = {
 var TASTE = { NONE: 'nichts', HOME: 'haus', QMENU: 'regler', MENU: 'apps', FAV: 'stern', EXIT: 'beenden', BACK: 'zurueck', INFO: 'info', MUTE: 'stumm', PLAYPAUSE: 'pause' };
 var VORGABE = { 'SET:': 'zahnrad', 'SET:picture': 'bild', 'SET:PictureModeSettings': 'regler', 'SET:sound': 'ton', 'SET:SoundOut': 'lautsprecher', 'SET:Timer': 'timer',
   'AKT:home': 'haus', 'AKT:apps': 'apps', 'AKT:eingaenge': 'eingang', 'AKT:aktionen': 'mehr', 'AKT:cec': 'liste', 'AKT:bildaus': 'aus', 'AKT:schoner': 'mond', 'AKT:app': 'remote', 'APP:com.webos.app.homeconnect': 'dashboard' };
+var GLH = { home: 'haus', iptv: 'satellit', leiste: 'dashboard', einstellungen: 'regler', eingaenge: 'eingang', wechsler: 'inhalte', ha: 'haus', heller: 'licht', dunkler: 'mond', ton: 'lautsprecher', ambiente: 'palette', signal: 'info' };
 var CEC = { ALLE: 'liste', HOME: 'haus', SETUP: 'zahnrad', CONTENTS: 'inhalte', FAVORITES: 'stern', TOPMENU: 'disc', OPTIONS: 'mehr', INFO: 'info', GUIDE: 'programm', INPUT: 'eingang', SOUND: 'ton', SUBTITLE: 'untertitel', STOP: 'stopp' };
 function hat(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 function kennt(n) { return typeof n === 'string' && hat(ICONS, n); }
-function vorgabe(a) { var c = /^CEC[1-4]:(\w+)$/.exec(a); if (c && hat(CEC, c[1])) return CEC[c[1]]; return hat(VORGABE, a) ? VORGABE[a] : /^APP:com\.webos\.app\.hdmi/.test(a) ? 'eingang' : 'apps'; }
+function vorgabe(a) { var g = /^GLH:(\w+)$/.exec(a); if (g && hat(GLH, g[1])) return GLH[g[1]]; var c = /^CEC[1-4]:(\w+)$/.exec(a); if (c && hat(CEC, c[1])) return CEC[c[1]]; return hat(VORGABE, a) ? VORGABE[a] : /^APP:com\.webos\.app\.hdmi/.test(a) ? 'eingang' : 'apps'; }
 // Name des Symbols fuer eine Aktion, wahl: gespeicherte Auswahl { Aktion: Name }
 function name(a, wahl) { return wahl && hat(wahl, a) && kennt(wahl[a]) ? wahl[a] : vorgabe(a); }
 // Symbol einer Aktion in den Auswahllisten

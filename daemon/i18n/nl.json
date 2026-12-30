@@ -971,5 +971,16 @@
  "Abschalten": "Uitschakelen",
  "Geht mit dieser Remote nicht": "Kan niet met deze afstandsbediening",
  "Unbekannt": "Onbekend",
- "Abschalten, wenn die Lautstärke doppelt springt oder Stumm gleich wieder ausgeht.": "Uitschakelen als het volume dubbel springt of dempen meteen weer uitgaat."
+ "Abschalten, wenn die Lautstärke doppelt springt oder Stumm gleich wieder ausgeht.": "Uitschakelen als het volume dubbel springt of dempen meteen weer uitgaat.",
+ "Glasshouse Leiste": "Glasshouse-balk",
+ "Glasshouse Einstellungen": "Glasshouse-instellingen",
+ "Glasshouse Eingänge": "Glasshouse-ingangen",
+ "Home-Assistant-Leiste": "Home Assistant-balk",
+ "Bild heller": "Beeld lichter",
+ "Bild dunkler": "Beeld donkerder",
+ "Nächste Tonausgabe": "Volgende geluidsuitgang",
+ "Ambiente-Licht an/aus": "Sfeerlicht aan/uit",
+ "Signal-Info": "Signaalinfo",
+ "{0} wird eingerichtet und öffnet gleich": "{0} wordt ingesteld en opent zo",
+ "{0} geht gerade nicht": "{0} werkt nu niet"
 }

@@ -54,7 +54,7 @@ var ATV_WAHL = { exec: function (m) { var r = null; i18n.alle(ATV_TEXT).forEach(
 // Ebenso der Eintrag Favoriten (fav).
 // items: [{ label, params, url }, { label, atv } oder { label, fav }]; mehr als 7 passen nicht, der Rest fehlt hier; ab dem fuenften kommt eine zweite Seite dazu. kopf: siehe kopfzeile
 function build(items, kopf) {
-  var b = items.map(function (i, n) { return i.atv || i.fav || i.cec || i.liste ? { label: i.label, onclick: ALERT, params: { message: T(ATV_TEXT, n), modal: false, buttons: [{ label: 'OK' }] } } : { label: i.label, onclick: i.url || LAUNCH, params: i.params }; });
+  var b = items.map(function (i, n) { return i.atv || i.fav || i.cec || i.liste || i.glh ? { label: i.label, onclick: ALERT, params: { message: T(ATV_TEXT, n), modal: false, buttons: [{ label: 'OK' }] } } : { label: i.label, onclick: i.url || LAUNCH, params: i.params }; });
   if (b.length <= 4) return page(b, kopf);
   return page(b.slice(0, 3).concat({ label: T('Mehr …'), onclick: ALERT, params: page(b.slice(3, 7), kopf) }), kopf);
 }

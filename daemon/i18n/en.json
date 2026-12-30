@@ -971,5 +971,16 @@
  "Abschalten": "Turn off",
  "Geht mit dieser Remote nicht": "Not possible with this remote",
  "Unbekannt": "Unknown",
- "Abschalten, wenn die Lautstärke doppelt springt oder Stumm gleich wieder ausgeht.": "Turn this off if the volume jumps two steps or mute cancels itself right away."
+ "Abschalten, wenn die Lautstärke doppelt springt oder Stumm gleich wieder ausgeht.": "Turn this off if the volume jumps two steps or mute cancels itself right away.",
+ "Glasshouse Leiste": "Glasshouse Bar",
+ "Glasshouse Einstellungen": "Glasshouse Settings",
+ "Glasshouse Eingänge": "Glasshouse inputs",
+ "Home-Assistant-Leiste": "Home Assistant bar",
+ "Bild heller": "Picture brighter",
+ "Bild dunkler": "Picture darker",
+ "Nächste Tonausgabe": "Next sound output",
+ "Ambiente-Licht an/aus": "Ambient light on/off",
+ "Signal-Info": "Signal info",
+ "{0} wird eingerichtet und öffnet gleich": "{0} is being set up and opens shortly",
+ "{0} geht gerade nicht": "{0} isn’t available right now"
 }

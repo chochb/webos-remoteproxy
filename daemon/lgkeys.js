@@ -70,8 +70,8 @@ Holder.prototype.set = function (key, down) {
   return ok;
 };
 
-// Interne Aktionen, gehen nicht als Taste an den LG: Shortcuts, Favoriten, SET:<Einstellung>, APP:<id>, AKT:<Aktion>, ATV:<App auf dem Apple TV>
-var ACTION = /^(MENU$|FAV$|SET:|APP:|AKT:|ATV:|CEC[1-4]:)/;
+// Interne Aktionen, gehen nicht als Taste an den LG: Shortcuts, Favoriten, SET:<Einstellung>, APP:<id>, AKT:<Aktion>, ATV:<App auf dem Apple TV>, GLH:<Funktion von Glasshouse>
+var ACTION = /^(MENU$|FAV$|SET:|APP:|AKT:|ATV:|GLH:|CEC[1-4]:)/;
 // warten (Siri, wenn doppelklicken und halten etwas startet): Der zweite Druck entscheidet erst beim Loslassen, short wartet den Doppelklick ab
 // Diese Menues teilen sich ein Fenster: short oeffnet sofort, double wechselt darin zum anderen. Das spart die Wartezeit
 var FENSTER = /^(MENU|FAV|CEC[1-4]:ALLE)$/;

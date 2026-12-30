@@ -971,5 +971,16 @@
  "Abschalten": "Disattiva",
  "Geht mit dieser Remote nicht": "Non possibile con questo telecomando",
  "Unbekannt": "Sconosciuto",
- "Abschalten, wenn die Lautstärke doppelt springt oder Stumm gleich wieder ausgeht.": "Disattiva se il volume salta di due passi o il muto si annulla subito."
+ "Abschalten, wenn die Lautstärke doppelt springt oder Stumm gleich wieder ausgeht.": "Disattiva se il volume salta di due passi o il muto si annulla subito.",
+ "Glasshouse Leiste": "Barra di Glasshouse",
+ "Glasshouse Einstellungen": "Impostazioni di Glasshouse",
+ "Glasshouse Eingänge": "Ingressi di Glasshouse",
+ "Home-Assistant-Leiste": "Barra di Home Assistant",
+ "Bild heller": "Immagine più chiara",
+ "Bild dunkler": "Immagine più scura",
+ "Nächste Tonausgabe": "Uscita audio successiva",
+ "Ambiente-Licht an/aus": "Luce ambientale sì/no",
+ "Signal-Info": "Info segnale",
+ "{0} wird eingerichtet und öffnet gleich": "{0} è in fase di configurazione e si apre a breve",
+ "{0} geht gerade nicht": "{0} non è disponibile al momento"
 }

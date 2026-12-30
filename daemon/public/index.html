@@ -100,7 +100,7 @@
   .stufen { padding:.5em 1.2em; } .stufen > div { display:flex; padding:.5em 0; } .stufen i { flex:none; width:1.8em; height:1.8em; line-height:1.7em; margin-right:.8em; border:1px solid var(--dim); border-radius:50%; text-align:center; font-style:normal; color:var(--dim); }
   .stufen div div { padding-top:.2em; } .stufen small { display:block; color:var(--dim); font-size:.85em; } .stufen .fertig i { background:var(--ok); border-color:var(--ok); color:#000; }
   @media (max-width:1000px) { .paar { display:block; } .links { position:static; margin-bottom:1em; } .gross { font-size:.5em; margin:.4em auto 1em; } }
-  @media (max-width:700px) { .geste { flex-wrap:nowrap; } .geste .was { flex:none; } .geste .fuss { flex:none; width:100%; white-space:normal; padding:0; } .kacheln.haupt { grid-template-columns:repeat(3, minmax(0, 1fr)); } .reihe, .zwei .reihe { display:block; margin-bottom:1em; } .taste, .zwei .taste { width:auto; padding:0 1em .4em; } .geste { flex-direction:column; justify-content:flex-start; text-align:center; padding:.7em .4em; -webkit-hyphens:auto; hyphens:auto; } .geste .feld { margin:0 0 .4em; } .geste > .was { width:100%; } #list .kacheln { grid-template-columns:repeat(3, 1fr); } #list .kachel { font-size:.75em; -webkit-hyphens:auto; hyphens:auto; } .hk { display:block; } .hkcode { margin:0 auto 1.2em; } #cards, .two { display:block; } #cards button { width:calc(100% - 1em); margin-bottom:.6em; } .two section + section { margin-top:1.4em; } }
+  @media (max-width:700px) { .geste { flex-wrap:nowrap; } .geste .was { flex:none; } .geste .fuss { flex:none; width:100%; white-space:normal; padding:0; } .kacheln.haupt { grid-template-columns:repeat(3, minmax(0, 1fr)); } .reihe, .zwei .reihe { display:block; margin-bottom:1em; } .taste, .zwei .taste { width:auto; padding:0 1em .4em; } .geste { flex-direction:column; justify-content:flex-start; text-align:center; padding:.7em .4em; -webkit-hyphens:auto; hyphens:auto; } .geste .feld { margin:0 0 .4em; } .geste > .was { width:100%; } #list .kacheln { grid-template-columns:repeat(3, minmax(0, 1fr)); } #list .kachel { font-size:.75em; -webkit-hyphens:auto; hyphens:auto; } .hk { display:block; } .hkcode { margin:0 auto 1.2em; } #cards, .two { display:block; } #cards button { width:calc(100% - 1em); margin-bottom:.6em; } .two section + section { margin-top:1.4em; } }
 </style>
 </head>
 <body>
@@ -543,10 +543,10 @@ try { if (Date.now() - localStorage.getItem('einrichtung') < 300000) location.re
     row(r, 'sperre', a.gesperrt ? T('Siri Remote freigeben') : T('Siri Remote sperren'), a.gesperrt ? T('Gesperrt') : '', function () { sperrFrage(a); }, a.gesperrt); if (!a.gesperrt) klein(r, T('Bleibt gekoppelt, der LG reagiert aber nicht mehr auf sie.'));
     row(r, 'weg', T('Siri Remote entkoppeln'), '', function () { einrichtung('#weg'); });
   }
-  var HDMI = /^APP:com\.webos\.app\.hdmi([1-4])$/;
+  var GLHZIEL = /^GLH:(home|iptv)$/, HDMI = /^APP:com\.webos\.app\.hdmi([1-4])$/;
   function bildIn(f, c, name) {
     var i = el('img'); i.alt = '';
-    if (c.pfad && !/^(APP|ATV):/.test(c.id) || /^APP:com\.webos\.app\.(hdmi\d|homeconnect)$/.test(c.id)) f.appendChild(symbol(c.pfad || icon(c.sym).pfad)); else f.appendChild(el('i', '', name.charAt(0).toUpperCase()));
+    if (c.pfad && !/^(APP|ATV):/.test(c.id) || /^APP:com\.webos\.app\.(hdmi\d|homeconnect)$/.test(c.id) || GLHZIEL.test(c.id)) f.appendChild(symbol(c.pfad || icon(c.sym).pfad)); else f.appendChild(el('i', '', name.charAt(0).toUpperCase()));
     i.onload = function () { f.innerHTML = ''; f.appendChild(i); }; if (c.logo || /^(APP|ATV):/.test(c.id) && !HDMI.test(c.id)) i.src = '/api/bild?id=' + encodeURIComponent(c.logo || c.id);
   }
   // Zeile einer Taste (oder eines Ortes), dahinter je Geste eine Karte. o: { id, spalte, titel, sagt, was: Aktion, pfad, name, klein: [Zeilen], low, wahl }
@@ -625,8 +625,8 @@ try { if (Date.now() - localStorage.getItem('einrichtung') < 300000) location.re
     if (access === 'tv') row(r, 'zeig', T('Favoriten ansehen'), '', function () { post('/api/menue', { art: 'fav', address: a ? a.address : D.aktiv }).catch(function (e) { say(e.message); }); });
     if (!a) zumAussehen(m);
     if (fest) return;
-    [['Eing\u00e4nge', T('Eing\u00e4nge')], ['Apps', T('Apps am LG')], ['Apps auf dem Apple TV', T('Apps auf dem Apple TV')]].forEach(function (x) {
-      var l = D.catalog.filter(function (c) { return c.group === x[0] && /^(APP|ATV):/.test(c.id); }); if (!l.length) return;
+    [['Eing\u00e4nge', T('Eing\u00e4nge')], ['Apps', T('Apps am LG')], ['Glasshouse', 'Glasshouse'], ['Apps auf dem Apple TV', T('Apps auf dem Apple TV')]].forEach(function (x) {
+      var l = D.catalog.filter(function (c) { return c.group === x[0] && (/^(APP|ATV):/.test(c.id) || GLHZIEL.test(c.id)); }); if (!l.length) return;
       g = feld(x[1]); l.forEach(function (c) {
         var i = d.indexOf(c.id); kachel(g, 'f-' + c.id, c, i + 1, setze(function (go) {
           if (i < 0 && d.length >= D.favMax) return say(T('H\u00f6chstens {0} Favoriten', D.favMax)); go(function (n) { if (i < 0) n.fav.push(c.id); else n.fav.splice(i, 1); });
@@ -688,7 +688,7 @@ try { if (Date.now() - localStorage.getItem('einrichtung') < 300000) location.re
       weg();
     } else {
       r = rows(m, '', T('Aktionen, Einstellungen und Eing\u00e4nge. Apps stehen unter Favoriten.') + (fest ? '' : ' ' + T('Bis zu {0} Eintr\u00e4ge.', D.menuMax)));
-      var items = D.catalog.filter(function (c) { return /^(FAV$|(SET|AKT|CEC[1-4]):)/.test(c.id) || c.id === 'APP:com.webos.app.homeconnect' || HDMI.test(c.id); });
+      var items = D.catalog.filter(function (c) { return /^(FAV$|(SET|AKT|CEC[1-4]):)/.test(c.id) || c.group === 'Glasshouse' && !GLHZIEL.test(c.id) || c.id === 'APP:com.webos.app.homeconnect' || HDMI.test(c.id); });
       m.removeChild(r); r = el('div', 'kacheln'); m.appendChild(r);
       d.forEach(function (x, i) {
         var c = bildchen(x) || { sym: 'apps' }; kachel(r, 'm-' + i, { id: '', label: label(x), logo: c.logo, pfad: icon(x === 'FAV' ? 'stern' : HDMI.test(x) ? c.sym : s.icons[x] || c.sym).pfad }, i + 1, setze(function (go) {
@@ -778,7 +778,7 @@ try { if (Date.now() - localStorage.getItem('einrichtung') < 300000) location.re
     var fn = apple ? [] : D.cecMenue.map(function (c) { var w = nein.indexOf(c.id) >= 0; return { id: c.id, label: w ? T('{0} (kennt das Ger\u00e4t nicht)', c.label) : c.label, group: name || D.inputs[p - 1], weg: w }; });
     // Die Liste aller Befehle steht vorn beim Geraet, nicht erst hinter den Apps
     var liste = apple ? [] : D.catalog.filter(function (c) { return c.id === 'CEC' + p + ':ALLE'; }).map(function (c) { return { id: c.id, label: T('Alle Befehle'), group: name || D.inputs[p - 1] }; });
-    var wahl = [{ id: 'NONE', label: T('Nichts') }].concat(liste, fn.filter(function (c) { return !c.weg; }), fn.filter(function (c) { return c.weg; }), D.catalog.filter(function (c) { return c.id !== 'NONE' && !(liste.length && (c.id === liste[0].id || c.id === 'AKT:cec')); }).map(function (c) { return { id: c.id, label: c.label + (/^(APP|ATV|CEC\d):|^AKT:cec$/.test(c.id) ? '' : ' (LG)'), group: c.group }; }));
+    var wahl = [{ id: 'NONE', label: T('Nichts') }].concat(liste, fn.filter(function (c) { return !c.weg; }), fn.filter(function (c) { return c.weg; }), D.catalog.filter(function (c) { return c.id !== 'NONE' && !(liste.length && (c.id === liste[0].id || c.id === 'AKT:cec')); }).map(function (c) { return { id: c.id, label: c.label + (/^(APP|ATV|CEC\d):|^AKT:cec$|^GLH:/.test(c.id) ? '' : ' (LG)'), group: c.group }; }));
     function von(id) { return wahl.filter(function (x) { return x.id === id; })[0]; }
     // Was ohne eigene Belegung passiert: Aktion oder null, dann geht die Taste ans Geraet
     function sonst(k) { var a = s.keys[k]; return k === 'TV.short' || k === 'Back.long' ? 'CEC:HOME' : /^TV/.test(k) ? 'NONE' : /^(Select|PlayPause\.short)/.test(k) || /^PlayPause/.test(k) && a === 'NONE' ? null : a; }

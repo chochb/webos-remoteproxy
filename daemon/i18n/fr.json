@@ -971,5 +971,16 @@
  "Abschalten": "Désactiver",
  "Geht mit dieser Remote nicht": "Impossible avec cette télécommande",
  "Unbekannt": "Inconnu",
- "Abschalten, wenn die Lautstärke doppelt springt oder Stumm gleich wieder ausgeht.": "À désactiver si le volume saute de deux crans ou si la mise en sourdine s'annule aussitôt."
+ "Abschalten, wenn die Lautstärke doppelt springt oder Stumm gleich wieder ausgeht.": "À désactiver si le volume saute de deux crans ou si la mise en sourdine s'annule aussitôt.",
+ "Glasshouse Leiste": "Barre Glasshouse",
+ "Glasshouse Einstellungen": "Réglages Glasshouse",
+ "Glasshouse Eingänge": "Entrées Glasshouse",
+ "Home-Assistant-Leiste": "Barre Home Assistant",
+ "Bild heller": "Image plus claire",
+ "Bild dunkler": "Image plus sombre",
+ "Nächste Tonausgabe": "Sortie audio suivante",
+ "Ambiente-Licht an/aus": "Lumière d’ambiance oui/non",
+ "Signal-Info": "Infos du signal",
+ "{0} wird eingerichtet und öffnet gleich": "{0} est en cours d’installation et s’ouvre bientôt",
+ "{0} geht gerade nicht": "{0} n’est pas disponible pour le moment"
 }

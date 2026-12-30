@@ -971,5 +971,16 @@
  "Abschalten": "Vypnúť",
  "Geht mit dieser Remote nicht": "S týmto ovládačom to nejde",
  "Unbekannt": "Neznáme",
- "Abschalten, wenn die Lautstärke doppelt springt oder Stumm gleich wieder ausgeht.": "Vypnite, ak hlasitosť skáče o dva kroky alebo sa stlmenie hneď zruší."
+ "Abschalten, wenn die Lautstärke doppelt springt oder Stumm gleich wieder ausgeht.": "Vypnite, ak hlasitosť skáče o dva kroky alebo sa stlmenie hneď zruší.",
+ "Glasshouse Leiste": "Panel Glasshouse",
+ "Glasshouse Einstellungen": "Nastavenia Glasshouse",
+ "Glasshouse Eingänge": "Vstupy Glasshouse",
+ "Home-Assistant-Leiste": "Panel Home Assistant",
+ "Bild heller": "Jasnejší obraz",
+ "Bild dunkler": "Tmavší obraz",
+ "Nächste Tonausgabe": "Ďalší výstup zvuku",
+ "Ambiente-Licht an/aus": "Ambientné svetlo zap./vyp.",
+ "Signal-Info": "Informácie o signáli",
+ "{0} wird eingerichtet und öffnet gleich": "{0} sa nastavuje a o chvíľu sa otvorí",
+ "{0} geht gerade nicht": "{0} teraz nefunguje"
 }
