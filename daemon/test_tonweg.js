@@ -24,6 +24,10 @@ var assert = require('assert'), fs = require('fs'), os = require('os'), path = r
   function neu4() { var x = neu(); x.o.luna = luna4; return x; }
   t = neu4(); assert(!t.gemeinsam); await t.lies('hdmi1'); assert(t.gemeinsam); a = t.an('alle'); await t.kette; assert(eins === 'pcm' && da()); b = t.an('hdmi3'); await t.kette; a(); await t.kette; assert.strictEqual(eins, 'pcm'); b(); await t.kette; assert(eins === 'passThrough' && !da()); assert.deepStrictEqual(sets, ['pcm', 'passThrough']);
   t.an('alle'); await t.kette; assert(eins === 'pcm' && da()); t = neu4(); await t.nachholen(); assert(eins === 'passThrough' && !da(), 'nach einem Absturz, gemeinsam'); eins = 'auto'; await t.pruefe('passThrough'); assert.strictEqual(eins, 'passThrough');
-  t = neu(); await t.lies('hdmi1'); assert(!t.gemeinsam, 'fehlender Eingang allein heisst nicht gemeinsam');
+  // Geraet mit einem Wert je Eingang, auf dem HDMI 1 bis 3 nie benutzt wurden: nicht gemeinsam
+  t = neu(); sets = []; t.o.luna = function (u, p, cb) { setTimeout(function () { var e = p.dimension && p.dimension.audioInput; if (/setSystem/.test(u)) { sets.push(p); return cb({ returnValue: true }); } if (e && e !== 'hdmi4') return cb({ returnValue: false, errorText: 'There is no matched result from DB' }); cb({ returnValue: true, dimension: e ? { audioInput: e } : {}, settings: { soundOutputDigital: 'passThrough', soundOutput: 'external_arc' } }); }, 2); };
+  assert.strictEqual(await t.lies('hdmi1'), null); assert.strictEqual(t.gemeinsam, false); assert.strictEqual(await t.lies('alle'), null); a = t.an('hdmi1'); await t.kette; b = t.an('alle'); await t.kette; a(); b(); await t.kette; assert(!sets.length && !da(), 'nie benutzter Eingang: nichts umstellen'); assert.strictEqual((await t.lies('hdmi4')).soundOutputDigital, 'passThrough');
+  // Gar keine Antwort (LG startet noch): offen lassen, spaeter noch einmal fragen
+  t = neu(); t.o.luna = function (u, p, cb) { cb(null); }; assert.strictEqual(await t.lies('hdmi1'), null); assert.strictEqual(t.gemeinsam, undefined);
   fs.writeFileSync(file, '{"ein":"x"}'); await t.nachholen(); console.log('OK tonweg'); process.exit(0);
 })().catch(function (e) { console.error(e); process.exit(1); });
