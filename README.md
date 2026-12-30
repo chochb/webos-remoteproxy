@@ -55,8 +55,9 @@ RemoteProxy runs on rooted LG TVs with webOS. The remotes connect to the TV over
 - Long press, double press, shortcuts and favorites in a menu of its own on top of the picture
 - Battery level, several remotes with their own names and settings, locking single remotes
 - Siri button: Siri on the Apple TV (paired through Apple Home) or a voice satellite for Home Assistant (ESPHome protocol, encrypted), selectable per input and gesture, plus dictation into text fields
+- With [Glasshouse](https://github.com/rorygallagher2024/glasshouse) on the same TV: its home screen, bars, app switcher, brightness, sound output and signal info on buttons, taps and shortcuts, Home and IPTV also as favorites
 - Shortcuts as a wheel with icons, with adjustable look and position
-- Video doorbell on the TV (experimental): picture, talking, opening the door (through Home Assistant and an RTSP camera)
+- Video doorbell on the TV (experimental): picture, talking, opening the door (through Home Assistant and an RTSP camera). The camera needs H.264 Baseline without a login, and PCMA (G.711 A-law) for sound. Talking needs the ABB Welcome integration (`abb_welcome`), opening the door works with any `button` entity
 - Notifications with actions from Home Assistant
 - HDMI inputs with a symbol, your own picture or a downloaded brand icon
 - Live log and error report without private data

@@ -2,7 +2,7 @@
 // Fehlerbericht zum Weitergeben: Zustand, Einstellungen und Protokoll als Text, ohne Namen, Adressen, fremde Apps und (wenn nicht gewuenscht) ohne Tasten.
 // Er wird nur angezeigt. Verschickt wird nichts, das macht der Nutzer selbst. Neue Protokollbereiche muessen in BEREICHE stehen, sonst bleibt nur ihr Name uebrig.
 var fs = require('fs');
-var BEREICHE = ('akku app apps atv atv-apps bild bilder bildton cec companion einrichten einrichtung einstellungen esphome fg freigabe hds hidraw homekit i18n klingel koppeln lg mdns menue mitteilung nacht protokoll update ' +
+var BEREICHE = ('akku app apps atv atv-apps bild bilder bildton cec companion einrichten einrichtung einstellungen esphome fg freigabe glasshouse hds hidraw homekit i18n klingel koppeln lg mdns menue mitteilung nacht protokoll update ' +
   'remote schlaf siri sperren sprache start tastentest tonweg touch wache weckfilter ziel zugang').split(' ');
 var EIGENE = /^(com\.webos\.|com\.palm\.|siriremote|io\.github\.chochb\.|org\.webosbrew\.)/, ALLGEMEIN = /^(apple( ?tv)?|siri.*|lge?\b.*|hdmi ?\d?|home ?assistant|remote|tv)$/i;
 var FEHLER = /(?:^|\D |[1-9]\d* )Fehler|fehler|NICHT|geht nicht|nicht m(oe|\u00f6)glich|nicht erreichbar|Timeout|Zeitlimit|E(CONN|HOST|PIPE|IO|NOENT|ACCES)|uncaught|verworfen|unlesbar|LG-Dialog|node beendet|keine Verbindung/;
@@ -61,7 +61,7 @@ Maske.prototype.wert = function (v) {
   if (v && typeof v === 'object') { var o = {}; Object.keys(v).forEach(function (k) { o[self.text(k)] = self.wert(v[k]); }); return o; }
   if (typeof v !== 'string') return v;
   var a = /^(APP|ATV):(.*)$/.exec(v); if (a) return a[1] + ':' + this.app(a[2]);
-  return /^(|[A-Z]{3,10}|(SET|AKT):\w*|CEC[1-4]?:[A-Z]+|apple|ha|aus|auto|[a-z]{2})$/.test(v) ? v : '(gesetzt)';
+  return /^(|[A-Z]{3,10}|(SET|AKT|GLH):\w*|CEC[1-4]?:[A-Z]+|apple|ha|aus|auto|[a-z]{2})$/.test(v) ? v : '(gesetzt)';
 };
 // Was von der Vorgabe abweicht, je Eintrag
 function abweichend(ist, vorgabe) {

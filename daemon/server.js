@@ -18,7 +18,7 @@ var i18n = require('./i18n'), T = i18n.T, M = i18n.M;
 var remote = require('./remote');
 var lgkeys = require('./lgkeys');
 var atvkeys = require('./atvkeys'), cecmenue = require('./cecmenue');
-var quickmenu = require('./quickmenu');
+var quickmenu = require('./quickmenu'), glasshouse = require('./glasshouse');
 var eigenmenue = require('./eigenmenue'), klingeln = require('./klingel'), Tonweg = require('./tonweg').Tonweg, Pruefung = require('./klingelpruefung').Pruefung, Mitteilung = require('./mitteilung').Mitteilung, Update = require('./update').Update;
 var woble = require('./woble');
 var touch = require('./touch');
@@ -29,7 +29,7 @@ var einrichten = require('./einrichten'), bericht = require('./bericht'), protok
 var akku = require('./akku'), namen = require('./namen'), Tastentest = require('./tastentest').Tastentest, Sperren = require('./sperren').Sperren, Start = require('./start').Start, nachts = require('./nacht');
 var Link = require('./companion/link').Link, Tasten = require('./companion/tasten').Tasten, Koppeln = require('./companion/koppeln').Koppeln, AtvApps = require('./companion/apps').Apps, Bilder = require('./bilder').Bilder, finger = require('./companion/finger');
 
-var VERSION = '1.4.1';
+var VERSION = '1.5.0';
 var PORT = parseInt(process.env.PORT || '8765', 10);
 var PUBLIC = path.join(__dirname, 'public');
 var REPORT_HISTORY = 300;
@@ -122,6 +122,8 @@ lunaSubscribe('foreground', 'luna://com.webos.applicationManager/getForegroundAp
 // Auswahl fuer die Einstellungen: installierte Apps und Namen der Eingaenge
 var apps = [], inputs = [], cecNein = new cecmenue.Merker({ file: path.join(__dirname, 'cec-abgelehnt.json'), log: log });
 var lgApps = new (require('./lgapps').LgApps)({ luna: quickmenu.lunaOnce, neu: function (l) { apps = l; log('[apps]', l.length, 'auf dem LG'); applySettings(); melden(); } });
+// Glasshouse auf demselben LG, siehe glasshouse.js
+var glh = new (require('./glasshouse').Glasshouse)({ luna: quickmenu.lunaOnce, log: log, hinweis: hinweis, neu: function () { melden(); }, ordner: process.env.GLASSHOUSE });
 lunaSubscribe('apps', require('./lgapps').URL, { subscribe: true }, function (m) { lgApps.meldung(m); });
 // Geraete, die sich an diesem Anschluss per CEC gemeldet haben. Der LG merkt sie sich, auch wenn sie nicht mehr stecken
 function cecNamen(d) { return (Array.isArray(d.subList) ? d.subList : []).filter(function (x) { return x && x.id === 'SIMPLINK'; }).map(function (x) { return String(x.osdName || '').slice(0, 40); }); }
@@ -222,7 +224,7 @@ var mitteilung = new Mitteilung({ log: log, luna: quickmenu.lunaOnce, port: PORT
   // Kein anderes Fenster von uns, kein Dialog und keine Tastatur des LG
   frei: function () { return !klingel.aktiv() && !sprechbild.s && !menueDa() && !lgFeld.offen && !(windows || []).some(function (w) { return /ALERT|KEYBOARD/.test(w.windowType); }); },
   sende: function (k) { if (control.enabled) sender.send(k); }, melde: function (n, d) { return satellit.geraet.melde(n, d); } });
-function ohneHinweis(l) { return mitteilung.nurHinweis() ? (l || []).filter(function (w) { return w.appId !== 'siriremote.menu'; }) : l; }
+function ohneHinweis(l) { l = glh.ohneBalken(l); return mitteilung.nurHinweis() ? (l || []).filter(function (w) { return w.appId !== 'siriremote.menu'; }) : l; }
 function mitteilungAktionen() {
   function zeig(x) { mitteilung.neu(x); }
   return [{ name: 'mitteilung', felder: [['titel', 'text'], ['text', 'text'], ['aktionen', 'liste']], tu: zeig },
@@ -255,6 +257,7 @@ function ausfuehren(ruf, cb) {
   }
   if (ruf.cec) { cecSende(ruf.cec, ruf.port); return cb(null); } // Ablehnung meldet cecSende selbst
   if (ruf.atv) return atvStart(ruf.atv, cb);
+  if (ruf.glh) return glh.tu(ruf.glh, cb);
   quickmenu.lunaOnce(ruf.url, ruf.params, function (m) {
     if (!m.returnValue && ruf.sonst) return ausfuehren(ruf.sonst, cb);
     cb(m.returnValue ? null : m.errorText || 'Fehler');
@@ -470,7 +473,7 @@ function wischEnde() { Object.keys(swipes).forEach(function (a) { swipes[a].end(
 
 // ---------------------------------------------------------------- Einstellungen
 var CONF_FILE = path.join(__dirname, 'einstellungen.json'), conf = settings.load(CONF_FILE, log), belegung = { alle: lgkeys.DEFAULT_MAP };
-function catalog() { return settings.catalog(apps, inputs, netz && conf.atvNetz && conf.atvPort ? atvApps.liste : [], cecPorts()); }
+function catalog() { return settings.catalog(apps, inputs, netz && conf.atvNetz && conf.atvPort ? atvApps.liste : [], cecPorts(), glh.liste()); }
 // Gesteuerte Anschluesse ohne den Apple TV, dazu die schon belegten
 function cecPorts() { var b = settings.benutzt(conf).join(' '); return [1, 2, 3, 4].filter(function (p) { return conf.cec[p - 1] && p !== conf.atvPort || b.indexOf('CEC' + p + ':') >= 0; }); }
 function label(a) { var c = catalog().filter(function (x) { return x.id === a; })[0]; return c ? c.label : a.slice(4); }
@@ -523,6 +526,7 @@ function favSeite(addr) {
   var p = settings.fuer(conf, addr).fav.map(function (a) {
     var r = settings.aufruf(a), x, h;
     if (r.atv) return { label: atvApps.name(r.atv), unter: 'Apple TV', atv: r.atv, bild: a };
+    if (r.glh) return { label: n[a] || glasshouse.label(a), glh: r.glh, pfad: icons.pfad(icons.name(a, conf.icons)) };
     x = lgApp(a.slice(4)); h = /^(HDMI \d)(?: \((.*)\))?$/.exec(n[a] || '');
     var p = anschluss.port(a), b = p && hdmiBild(p), g = p && !h[2] && settings.cecName(inputs, p); if (g && g !== h[1]) h[2] = g;
     return { label: h ? h[2] || h[1] : n[a] || a.slice(4), unter: imBild(r) ? T('L\u00e4uft gerade') : h && h[2] ? h[1] : '', aktiv: imBild(r), url: r.url, params: r.params, farbe: p ? '' : x && x.farbe, bild: b ? b.logo : x ? a : '', pfad: b ? icons.pfad(b.sym) : '' };
@@ -540,7 +544,7 @@ function kurzPunkte(l, addr) {
   return l.map(function (a) {
     if (a === 'FAV') return { label: T('Favoriten'), pfad: icons.pfad('stern'), fav: true, addr: addr };
     var r = settings.aufruf(a), p = anschluss.port(a), b = p && hdmiBild(p);
-    return Object.assign({}, r, { label: p ? settings.cecName(inputs, p) : n[a] || (r.atv ? atvApps.name(r.atv) : a.slice(4)), pfad: icons.pfad(b ? b.sym : icons.name(a, conf.icons)), logo: b ? b.logo : '', addr: addr, aktiv: imBild(r) });
+    return Object.assign({}, r, { label: p ? settings.cecName(inputs, p) : n[a] || (r.atv ? atvApps.name(r.atv) : r.glh ? glasshouse.label(a) : a.slice(4)), pfad: icons.pfad(b ? b.sym : icons.name(a, conf.icons)), logo: b ? b.logo : '', addr: addr, aktiv: imBild(r) });
   });
 }
 // Alle CEC-Befehle fuer das Geraet am Anschluss; was es schon abgelehnt hat, ist blass
@@ -574,14 +578,14 @@ function settingsState() { var zg = zugang.liste(); var mitRing = setup.remotes(
 var probe = new Tastentest({ log: log, lgAn: function () { return lgAn; } });
 var setup = new einrichten.Setup({ log: log, test: function (an) { probe.setze(an); }, vergessen: function (a) { sperren.vergiss(a); siri.vergiss(a); weck.vergiss(a); stand.vergiss(a); rufname.vergiss(a); eigeneWeg(a); if (aktiv === a) aktiv = null; if (swipes[a]) { swipes[a].end(); delete swipes[a]; } broadcast('remote-link', siri.state.link); melden(); }, emit: function (s) { broadcast('setup', s); if (!s.laeuft && weck) weck.nachholen(); }, luna: quickmenu.lunaOnce, dir: path.join(__dirname, '../hcifilter'), merk: path.join(__dirname, 'lg-werte-vorher.json') });
 new (require('./appweg').Appweg)({ log: log, sagen: function (t) { hinweis(T(t)); }, entfernen: function () { setup.entfernen(); } }).start(); // App deinstalliert: auch der Rest geht
-setup.anlauf();
+setup.anlauf(); glh.start();
 // Entkoppelt: ihre eigenen Einstellungen loeschen
 function eigeneWeg(a) { if (!conf.remotes[a]) return; delete conf.remotes[a]; applySettings(); try { settings.save(CONF_FILE, conf); } catch (e) { log('[einstellungen]', e.message); } }
 // Nur Aktionen aus der angezeigten Auswahl annehmen; schon gespeicherte (App inzwischen entfernt) bleiben gueltig
 function saveSettings(o) {
   var known = catalog().map(function (c) { return c.id; }).concat(settings.benutzt(conf));
   var n = settings.check(o, function (a) { return known.indexOf(a) >= 0; });
-  settings.save(CONF_FILE, n); conf = n; applySettings(); log('[einstellungen] gespeichert'); melden();
+  settings.save(CONF_FILE, n); conf = n; applySettings(); glh.belegt(settings.benutzt(conf)); log('[einstellungen] gespeichert'); melden();
 }
 // Aendern nur von der eigenen Seite: JSON erzwingt bei fremden Seiten eine Vorabfrage, die hier niemand erlaubt;
 // Host nur als IP oder localhost, gegen umgebogene DNS-Namen
@@ -754,7 +758,7 @@ var server = http.createServer(function (req, res) {
     return sendJson(res, h ? h.history : []);
   }
   if (url === '/api/settings') {
-    if (req.method === 'GET') { lgApps.auffrischen(); var st = settingsState(); st.access = zugang.local(req) ? 'tv' : 'ok'; st.ich = (zugang.liste().filter(function (x) { var e = zugang.eintrag(req); return e && e.hash.indexOf(x.id) === 0; })[0] || {}).id; return sendJson(res, st); }
+    if (req.method === 'GET') { lgApps.auffrischen(); glh.auffrischen(); var st = settingsState(); st.access = zugang.local(req) ? 'tv' : 'ok'; st.ich = (zugang.liste().filter(function (x) { var e = zugang.eintrag(req); return e && e.hash.indexOf(x.id) === 0; })[0] || {}).id; return sendJson(res, st); }
     return post(req, res, function (o) {
       saveSettings(o); answer(res, 200, settingsState());
     });

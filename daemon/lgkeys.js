@@ -47,8 +47,10 @@ function findDevice(text) {
   var b = text.split(/\n\s*\n/).filter(function (x) { return x.indexOf('Name="' + DEVICE + '"') >= 0; })[0], m = b && /\bevent\d+/.exec(b);
   return m ? '/dev/input/' + m[0] : null;
 }
-// struct input_event, 32 Bit: Zeit (8 Byte, setzt der Kernel), type, code, value; danach SYN
-function inputEvent(code, value) { var b = Buffer.alloc(32); b.writeUInt16LE(1, 8); b.writeUInt16LE(code, 10); b.writeInt32LE(value, 12); return b; }
+// struct input_event: Zeit (setzt der Kernel; 8 Byte, bei einem 64-Bit-Node 16), type, code, value; danach SYN
+function inputEvent(code, value, arch) {
+  var z = /64$/.test(arch || process.arch) ? 16 : 8, b = Buffer.alloc(2 * (z + 8)); b.writeUInt16LE(1, z); b.writeUInt16LE(code, z + 2); b.writeInt32LE(value, z + 4); return b;
+}
 function Holder(log, list) { this.fd = null; this.log = log; this.list = list; this.open(); }
 Holder.prototype.open = function () {
   var log = this.log;
@@ -70,8 +72,8 @@ Holder.prototype.set = function (key, down) {
   return ok;
 };
 
-// Interne Aktionen, gehen nicht als Taste an den LG: Shortcuts, Favoriten, SET:<Einstellung>, APP:<id>, AKT:<Aktion>, ATV:<App auf dem Apple TV>
-var ACTION = /^(MENU$|FAV$|SET:|APP:|AKT:|ATV:|CEC[1-4]:)/;
+// Interne Aktionen, gehen nicht als Taste an den LG: Shortcuts, Favoriten, SET:<Einstellung>, APP:<id>, AKT:<Aktion>, ATV:<App auf dem Apple TV>, GLH:<Funktion von Glasshouse>
+var ACTION = /^(MENU$|FAV$|SET:|APP:|AKT:|ATV:|GLH:|CEC[1-4]:)/;
 // warten (Siri, wenn doppelklicken und halten etwas startet): Der zweite Druck entscheidet erst beim Loslassen, short wartet den Doppelklick ab
 // Diese Menues teilen sich ein Fenster: short oeffnet sofort, double wechselt darin zum anderen. Das spart die Wartezeit
 var FENSTER = /^(MENU|FAV|CEC[1-4]:ALLE)$/;
