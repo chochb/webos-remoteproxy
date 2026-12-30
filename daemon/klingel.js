@@ -92,11 +92,11 @@ Klingel.prototype.onKey = function (t) { if (this.k && CLOSING.indexOf(t) >= 0) 
 
 // ---- Rangehen
 Klingel.prototype.annehmen = function () {
-  var self = this, k = this.k, c = this.o.konf(); if (!k || k.phase !== 'klingelt') return; k.phase = 'verbindet'; this.frist(this.Z.live); this.o.log('[klingel] rangehen'); k.weiter = this.o.pause ? this.o.pause() : null; k.tonAus = this.o.tonAn ? this.o.tonAn() : null;
+  var self = this, k = this.k, c = this.o.konf(); if (!k || k.phase !== 'klingelt') return; k.phase = 'verbindet'; this.frist(this.Z.live); this.o.log('[klingel] rangehen'); k.weiter = this.o.pause ? this.o.pause() : null; if (k.probe) k.tonAus = this.o.tonAn ? this.o.tonAn() : null; // sonst erst, wenn die Kamera auch Ton hat
   k.tBild = setTimeout(function () { self.keinBild(k, 'kein Bild nach ' + self.Z.bild / 1000 + ' s'); }, this.Z.bild);
   if (k.probe) { var l = probeBilder(), i = 0, t = probeTon(), j = 0; k.tProbe = setInterval(function () { self.bild(k, l[i], !i); i = (i + 1) % l.length; self.ton(k, t.slice(j, j + 320)); j = (j + 320) % t.length; }, 40); return; }
   k.strom = (this.o.strom || function (o) { return new rtsp.Strom(o); })({ url: c.kamera, log: this.o.log,
-    info: function (s) { var p = s.video.sps[0]; self.o.log('[klingel] H.264 Profil', p ? p.slice(1, 4).toString('hex') : 'unbekannt', s.ton ? 'mit Ton' : 'ohne Ton'); },
+    info: function (s) { var p = s.video.sps[0]; self.o.log('[klingel] H.264 Profil', p ? p.slice(1, 4).toString('hex') : 'unbekannt', s.ton ? 'mit Ton' : 'ohne Ton'); if (s.ton && self.o.tonAn) k.tonAus = self.o.tonAn(); },
     bild: function (b, idr) { self.bild(k, b, idr); }, ton: function (b) { self.ton(k, b); }, ende: function (e) { self.keinBild(k, e); } });
 };
 Klingel.prototype.keinBild = function (k, warum) {

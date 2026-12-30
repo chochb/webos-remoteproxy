@@ -79,6 +79,8 @@ assert.strictEqual(K.halbiere(ton(440, 1600)).length, 1600); assert(Math.abs(lau
   // Tonausgang: umstellen beim Rangehen und beim Testton, immer zurueck
   var tw = []; k.o.tonAn = function () { tw.push('an'); return function () { tw.push('zurueck'); }; };
   k.klingelt(true); assert(!tw.length); k.taste(A, 'Siri', true); k.taste(A, 'Siri', false); k.ende('LG aus'); assert.deepStrictEqual(tw, ['an', 'zurueck']); tw = []; k.klingelt('ton'); p = await seite(k.k.token); assert.deepStrictEqual(tw, ['an']); k.onKey('HOME'); assert.deepStrictEqual(tw, ['an', 'zurueck']);
+  // Echte Kamera: nur umstellen, wenn sie Ton hat
+  [[true, ['an', 'zurueck']], [false, []]].forEach(function (x) { var info; tw = []; k.o.strom = function (o) { info = o.info; return { zu: function () {} }; }; k.klingelt(false); k.annehmen(); assert(!tw.length); info({ video: { sps: [] }, ton: x[0] ? {} : null }); k.ende('LG aus'); assert.deepStrictEqual(tw, x[1]); }); k.o.strom = null;
   var los; film = []; k.o.tonAn = function () { return function () { return new Promise(function (r) { los = r; }); }; }; k.klingelt(true); k.taste(A, 'Siri', true); k.taste(A, 'Siri', false); k.ende('von Hand'); await wait(20); assert.deepStrictEqual(film, ['halt']); los(); await wait(20); assert.deepStrictEqual(film, ['halt', 'weiter'], 'Film erst nach dem Tonausgang'); k.o.tonAn = null;
   film = []; k.klingelt(true); k.ende('von Hand'); assert(!film.length, 'ohne Rangehen bleibt der Film');
   var L = require('./companion/link').Link, l = new L({ creds: { host: 'h', port: 1 } }), ge = []; [[null, null], [0, null], [2, true], [1, false], [3, null], [2 | 256, true]].forEach(function (x) { l.medien = x[0]; assert.strictEqual(l.spielt(), x[1]); });
