@@ -57,7 +57,7 @@ RemoteProxy läuft auf gerooteten LG-TVs mit webOS. Die Remotes verbinden sich p
 - Siri-Taste: Siri auf dem Apple TV (über Apple Home gekoppelt) oder Sprachsatellit für Home Assistant (ESPHome-Protokoll, verschlüsselt), je Eingang und Geste wählbar, dazu Diktat in Textfelder
 - Mit [Glasshouse](https://github.com/rorygallagher2024/glasshouse) auf demselben Fernseher: Startseite, Leisten, App-Umschalter, Helligkeit, Tonausgabe und Signal-Info auf Tasten, Antippen und Shortcuts, Home und IPTV auch als Favoriten
 - Shortcuts als Rad mit Symbolen, Aussehen und Position einstellbar
-- Video-Klingel am Fernseher (experimentell): Bild, Sprechen, Tür öffnen (über Home Assistant und eine RTSP-Kamera)
+- Video-Klingel am Fernseher (experimentell): Bild, Sprechen, Tür öffnen (über Home Assistant und eine RTSP-Kamera). Die Kamera muss H.264 Baseline ohne Anmeldung liefern, für Ton PCMA (G.711 A-law). Sprechen braucht die Integration ABB Welcome (`abb_welcome`), Öffnen geht mit jeder `button`-Entität
 - Mitteilungen mit Aktionen aus Home Assistant
 - HDMI-Anschlüsse mit Symbol, eigenem Bild oder nachgeladenem Hersteller-Icon
 - Live-Protokoll und Fehlerbericht ohne private Daten
