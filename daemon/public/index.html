@@ -483,7 +483,7 @@ try { if (Date.now() - localStorage.getItem('einrichtung') < 300000) location.re
     z('hdmi', 'eingang', T('HDMI-Ger\u00e4te'), an ? T('{0} gesteuert', an) : T('Aus'));
     if (s.atvPort || (D.siri || {}).gekoppelt) z('siri', 'mikrofon', 'Siri', siriStand(), !!(D.siri || {}).gekoppelt && !D.siri.bereit); else if (h.ha) z('sprechen', 'mikrofon', T('Sprachassistenten'), sprechStand());
     z('homeassistant', 'haus', 'Home Assistant', haStand(), !!h.ha && !h.verbunden);
-    z('klingel', 'glocke', T('Video-Klingel'), klSeite.stand());
+    if (!D.ohneKlingel) z('klingel', 'glocke', T('Video-Klingel'), klSeite.stand());
     if (!s.atvPort && !D.atvGekoppelt) z('appletv', 'plus', 'Apple TV', D.atvFund.length ? T('Gefunden, einrichten') : T('Hinzuf\u00fcgen'), false, function () { try { sessionStorage.setItem('gang', 'atv'); } catch (e) {} einrichtung('#atv'); });
     w = el('div', 'two'); m.appendChild(w); a = el('section'); b = el('section'); w.appendChild(a); w.appendChild(b);
     r = gruppe(a, T('Fernseher'));

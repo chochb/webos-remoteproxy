@@ -123,7 +123,7 @@ Getestet auf einem OLED C9 (webOS 4.10, MT7668) mit einer Remote der 2. Generati
 tools/build_node4.sh
 ssh root@<TV-IP> 'tar -xzf - -C /media/developer' < dist/c9-node.tar.gz
 ```
-RemoteProxy kann auf dieser webOS-Version selbst keine HDMI-CEC-Tasten senden. Ohne Netzverbindung zum Apple TV gehen die Tasten an den Fernseher, der die einfachen per SIMPLINK weitergibt. Der App-Umschalter braucht die Netzverbindung. Quick Start+ einschalten, damit die Remote den Fernseher wecken kann. Das Wecken aus dem Tiefschlaf wird unter webOS 4 noch erprobt. Hat sich der Fernseher im Standby selbst neu gestartet, weckt ihn die Remote dieses eine Mal eventuell nicht, die LG-Fernbedienung schon.
+RemoteProxy kann auf dieser webOS-Version selbst keine HDMI-CEC-Tasten senden. Ohne Netzverbindung zum Apple TV gehen die Tasten an den Fernseher, der die einfachen per SIMPLINK weitergibt. Der App-Umschalter braucht die Netzverbindung. Quick Start+ einschalten, damit die Remote den Fernseher wecken kann. Das Wecken aus dem Tiefschlaf wird unter webOS 4 noch erprobt. Hat sich der Fernseher im Standby selbst neu gestartet, weckt ihn die Remote dieses eine Mal eventuell nicht, die LG-Fernbedienung schon. Die Video-Klingel ist auf webOS 4 vorerst abgeschaltet.
 
 ### Aktualisieren
 Eine neuere Version auf demselben Weg darüber installieren und die App öffnen, sie bietet dann „Aktualisieren“ an. Bis 1.0.1 hatte die App eine andere Kennung: die neue daneben installieren und dort „Aktualisieren“ wählen. Kopplungen und Einstellungen bleiben, die alte App wird entfernt.

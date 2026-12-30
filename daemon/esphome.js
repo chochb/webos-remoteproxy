@@ -156,7 +156,7 @@ Geraet.prototype.von = function (k, t, b) {
   else if (t === T.ping) this.an(k, T.pong);
   else if (t === T.ende) { this.an(k, T.endeR); k.zu = true; k.s.end(); }
   else if (t === T.info) this.an(k, T.infoR, [[2, this.name], [3, o.mac], [4, '2026.12.0'], [6, 'Siri Remote am LG'], [8, 'siriremote.proxy'], [9, o.version], [10, o.web || 0], [12, 'RemoteProxy'], [13, o.anzeige], [17, KANN], [19, true], [26, !this.psk]]);
-  else if (t === T.liste) { this.eigene().forEach(function (e, i) { var s = !!e.an; self.an(k, e.stand ? T.listeUpdate : s ? T.listeSchalter : T.listeKnopf, [[1, e.id], [2, { fix: i + 1 }], [3, e.name], [5, e.icon], [s ? 8 : 7, e.art || 0], [8, e.stand ? 'firmware' : 0]]); }); this.aktionen().forEach(function (a, i) { self.an(k, T.listeAktion, [[1, a.name], [2, { fix: 1001 + i }]].concat(a.felder.map(function (f) { return [3, pb([[1, f[0]], [2, ART[f[1]]]])]; }))); }); this.an(k, T.listeR); }
+  else if (t === T.liste) { this.eigene().forEach(function (e, i) { if (e.weg) return; var s = !!e.an; self.an(k, e.stand ? T.listeUpdate : s ? T.listeSchalter : T.listeKnopf, [[1, e.id], [2, { fix: i + 1 }], [3, e.name], [5, e.icon], [s ? 8 : 7, e.art || 0], [8, e.stand ? 'firmware' : 0]]); }); this.aktionen().forEach(function (a, i) { self.an(k, T.listeAktion, [[1, a.name], [2, { fix: 1001 + i }]].concat(a.felder.map(function (f) { return [3, pb([[1, f[0]], [2, ART[f[1]]]])]; }))); }); this.an(k, T.listeR); }
   else if (t === T.fuehre) { if (k.stand !== 2 || k.null_) return; m = lies(b); var a = this.aktionen()[(m[1] ? m[1][0].readUInt32LE(0) : 0) - 1001]; if (a) a.tu(werte(a.felder, m[2] || [])); }
   else if (t === T.staende) { if (k.stand !== 2 || k.null_) return; k.staende = {}; this.zeige(); o.ereignis('staende'); }
   else if (t === T.aktualisiere) { if (k.stand !== 2 || k.null_) return; m = lies(b); var u = this.eigene()[(m[1] ? m[1][0].readUInt32LE(0) : 0) - 1], w = m[2] ? m[2][0] : 0; if (u && u.stand && (w === 1 || w === 2)) u.tu(w === 1); } // 1 = installieren, 2 = nachsehen
@@ -183,13 +183,13 @@ Geraet.prototype.melde = function (name, daten) {
   var k = this.alle.filter(function (x) { return x.dienste && !x.s.destroyed && !x.zu; }).pop(); if (!k) return false;
   this.an(k, T.dienst, [[1, name]].concat(Object.keys(daten).map(function (n) { return [2, pb([[1, n], [2, daten[n]]])]; }), [[5, true]])); return true;
 };
-// Eigene Entitaeten in Home Assistant: o.eigene() -> [{ id, name, icon, art, an()->bool nur beim Schalter, tu(an) }], mit stand() statt an() eine Update-Entitaet, tu(true) installiert, tu(false) sieht nach. Name und Reihenfolge nicht aendern,
+// Eigene Entitaeten in Home Assistant: o.eigene() -> [{ id, name, icon, art, an()->bool nur beim Schalter, tu(an) }], weg: fuer Home Assistant nicht da, die Nummern der anderen bleiben; mit stand() statt an() eine Update-Entitaet, tu(true) installiert, tu(false) sieht nach. Name und Reihenfolge nicht aendern,
 // Home Assistant erkennt sie daran wieder. art 1 = Konfiguration, 2 = Diagnose
 Geraet.prototype.eigene = function () { return this.o.eigene ? this.o.eigene() : []; };
 // Geaenderte Schalter melden
 Geraet.prototype.zeige = function () {
   var self = this, l = this.eigene();
-  this.alle.forEach(function (k) { if (k.staende) l.forEach(function (e, i) { if (e.stand) return self.zeigeUpdate(k, e.stand(), i); if (!e.an) return; var an = e.an(); if (k.staende[i] === an) return; k.staende[i] = an; self.an(k, T.schalter, [[1, { fix: i + 1 }], [2, an]]); }); });
+  this.alle.forEach(function (k) { if (k.staende) l.forEach(function (e, i) { if (e.stand) return self.zeigeUpdate(k, e.stand(), i); if (!e.an || e.weg) return; var an = e.an(); if (k.staende[i] === an) return; k.staende[i] = an; self.an(k, T.schalter, [[1, { fix: i + 1 }], [2, an]]); }); });
 };
 // Update-Entitaet: s ist update.js, stand(). Ohne bekannte Version bleibt sie in Home Assistant unbekannt
 Geraet.prototype.zeigeUpdate = function (k, s, i) {
