@@ -119,7 +119,7 @@ function fenster4() {
   if (!WEBOS4 || state.foreground === undefined || state.foreground === null) return;
   if (state.foreground !== MENUE4) unten4 = state.foreground; // unser Menue liegt darueber, das Bild dahinter bleibt
   var l = unten4 ? [{ appId: unten4, windowType: '_WEBOS_WINDOW_TYPE_CARD' }] : [];
-  if (state.foreground === MENUE4 || menu.offen && menu.offen.da) l.push({ appId: MENUE4, windowType: '_WEBOS_WINDOW_TYPE_OVERLAY' });
+  if (state.foreground === MENUE4 || menu.offen && menu.offen.da || klingel && klingel.k && klingel.k.seite) l.push({ appId: MENUE4, windowType: '_WEBOS_WINDOW_TYPE_OVERLAY' });
   if (Object.keys(dialoge4).length) l.push({ appId: 'com.webos.app.notification', windowType: '_WEBOS_WINDOW_TYPE_ALERT' });
   fenster({ windows: l.concat(ueber4.fenster()) });
 }
@@ -248,6 +248,7 @@ if (WEBOS4) {
 // Video-Klingel, siehe klingel.js. Siri-Taste und TV-Taste gehoeren ihr, solange sie zu sehen ist
 var klingel = new klingeln.Klingel({ log: log, luna: quickmenu.lunaOnce, port: PORT, konf: function () { return conf.klingel; }, darf: function () { return control.enabled && lgAn && !bildAus; }, vorher: function () { menu.raus(); mitteilung.unterbrich(); }, farbe: function () { return bildton.ton(bild, conf.menueTon); },
   ruf: function (d, x, cb) { return satellit.geraet.ruf(d, x, cb); }, dekoder: sprache.dekoder, hinweis: function (t) { satellit.o.hinweis(t); }, pause: function () { return conf.klingel.pause ? filmPause('[klingel]') : null; }, tonAn: tonAn });
+if (WEBOS4) { klingel.fokuslos = true; klingel.fenster = function () { setImmediate(fenster4); }; } // sonst gingen Zurueck und Wischen an den Apple TV (C9, 30.12.2026)
 // Mitteilungen aus Home Assistant, siehe mitteilung.js. Solange nur der Hinweis zu sehen ist, gehen die Tasten weiter an den Film (ohneHinweis)
 var mitteilung = new Mitteilung({ log: log, luna: quickmenu.lunaOnce, port: PORT, konf: function () { return conf.mitteilungen; }, darf: function () { return control.enabled && lgAn && !bildAus; }, farbe: function () { return bildton.ton(bild, conf.menueTon); },
   // Kein anderes Fenster von uns, kein Dialog und keine Tastatur des LG
@@ -460,7 +461,7 @@ function atvDirekt() { return control.enabled && conf.atvNetz && istAppleTv(); }
 function wischen(addr) {
   function regel() { return settings.fuer(conf, addr).touch; }
   // Pfeil aus einem Wisch: gleicher Weg wie eine Taste, im App-Umschalter gedreht
-  function pfeil(ev) { if (ev.down) { log('[touch]', ev.name); benutzt(addr); } var w = umschalter.swipe(ev, istAppleTv(), addr); w.address = addr; if (!menu.taste('wisch ' + addr, ev.name, ev.down)) merge.button('wisch ' + addr, w); }
+  function pfeil(ev) { if (ev.down) { log('[touch]', ev.name); benutzt(addr); } var w = umschalter.swipe(ev, istAppleTv(), addr); w.address = addr; if (!menu.taste('wisch ' + addr, ev.name, ev.down) && !klingel.taste('wisch ' + addr, ev.name, ev.down)) merge.button('wisch ' + addr, w); }
   if (!swipes[addr]) {
     swipes[addr] = new finger.Weiche(new touch.Touch(pfeil), new finger.Finger({ platz: fingerPlatz, aktiv: atvDirekt, taste: pfeil,
       sende: function (x, y, was, zeit) { return !!netz && netz.touch(x, y, was, zeit); },
