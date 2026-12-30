@@ -1,10 +1,11 @@
 'use strict';
 // Einstellungen der Remote: Vorgaben, Pruefung, Speichern (einstellungen.json neben dem Daemon).
 // Aktionen: LG-Taste (HOME ...), MENU (Shortcuts), FAV (Favoriten), PLAYPAUSE, NONE, SET:<Ziel> (LG-Einstellung), APP:<id> (App oder Eingang),
-// AKT:<Name> (eigener Aufruf, siehe AKTIONEN), CEC<Anschluss>:<Funktion> (CEC-Funktion ans Geraet dort, siehe cecmenue.js), CEC<Anschluss>:ALLE (Liste davon), ATV:<Kennung> (App auf dem Apple TV).
+// AKT:<Name> (eigener Aufruf, siehe AKTIONEN), CEC<Anschluss>:<Funktion> (CEC-Funktion ans Geraet dort, siehe cecmenue.js), CEC<Anschluss>:ALLE (Liste davon), ATV:<Kennung> (App auf dem Apple TV),
+// GLH:<Name> (Ansicht oder Funktion von Glasshouse, siehe glasshouse.js).
 // Fest und nicht waehlbar: Pfeile, OK, Zurueck kurz, Lautstaerke, Ein/Aus (sonst sperrt man sich aus); Siri lang ist fuer Sprache vorgesehen.
 // Kein Doppelklick fuer Pfeile, OK, Zurueck, Lautstaerke: Die drueckt man schnell hintereinander, und er verzoegert den einfachen Druck.
-var fs = require('fs'), cecmenue = require('./cecmenue'), anschluss = require('./anschluss'), tippen = require('./tippen'), icons = require('./icons'), i18n = require('./i18n'), T = i18n.T, M = i18n.M;
+var fs = require('fs'), cecmenue = require('./cecmenue'), anschluss = require('./anschluss'), tippen = require('./tippen'), icons = require('./icons'), glasshouse = require('./glasshouse'), i18n = require('./i18n'), T = i18n.T, M = i18n.M;
 
 var SPEEDS = [[460, 700], [350, 500], [260, 350], [200, 250], [165, 200]]; // [erster Schritt, jeder weitere], gilt auch fuer den Apple TV (finger.faktor); Klicks rutschen bis etwa 80
 var HALTEN = [320, 200, 130, 100, 75]; // ms zwischen zwei Schritten, solange ein Pfeil am LG gehalten wird
@@ -66,7 +67,7 @@ var AKTIONEN = {
   'AKT:aktionen': [M('Aktionen'), 'luna://com.webos.service.systemUIManager/launch', { appId: 'com.webos.app.screenremote' }], // LGs "Weitere Aktionen"
   'AKT:cec': [M('Alle CEC-Befehle')], // Liste aus cecmenue.js fuer das Geraet im Bild, siehe cecmenue.listePort
   'AKT:bildaus': [M('Bildschirm aus'), POWER + 'turnOffScreen', {}], 'AKT:schoner': [M('Bildschirmschoner'), POWER + 'turnOnScreenSaver', {}], 'AKT:app': [M('Siri Remote App'), LAUNCH, { id: SELBST }] };
-var MENUE = /^(FAV$|(SET|APP|AKT|ATV|CEC[1-4]):)/, CEC = /^CEC([1-4]):([A-Z]+)$/; // in den Shortcuts erlaubt
+var MENUE = /^(FAV$|(SET|APP|AKT|ATV|GLH|CEC[1-4]):)/, CEC = /^CEC([1-4]):([A-Z]+)$/; // in den Shortcuts erlaubt
 var ZEITEN = [10, 20, 30, 60]; // hoechstens 60: eigenmenue.js haelt ein Menue nach 65 s fuer geschlossen
 var MENU_MAX = 8, FAV_MAX = 12, FAVORIT = /^(APP|ATV):/;
 var BASIC = [['NONE', M('Nichts')], ['HOME', M('Startseite')], ['QMENU', M('Schnellmenü')], ['MENU', M('Shortcuts')], ['FAV', M('Favoriten')], ['EXIT', M('Beenden')], ['BACK', M('Zurück')], ['INFO', M('Info')], ['MUTE', M('Stumm')], ['PLAYPAUSE', M('Play/Pause')]];
@@ -76,12 +77,14 @@ var APP = /^APP:[A-Za-z0-9][\w.-]{0,99}$/, ATV = /^ATV:[A-Za-z0-9][\w.-]{0,150}$
 // Kamera nur ohne Zugangsdaten in der Adresse: Die Einstellungen liest jeder freigegebene Browser
 var KLINGEL = { sensor: /^(binary_sensor|input_boolean)\.[a-z0-9_]+$/, kamera: /^rtsp:\/\/[A-Za-z0-9.-]+(:\d{1,5})?\/[\w.\/-]*$/, oeffner: /^button\.[a-z0-9_]+$/ };
 
+// Von Glasshouse sind Home und IPTV Ziele, der Rest gehoert in die Shortcuts
+function favorit(a) { return FAVORIT.test(a) || glasshouse.ziel(a); }
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 function opt(a, group) { return { id: a[0], label: a[1], group: group }; }
 
 // Auswahl fuer die Oberflaeche, label fertig uebersetzt, group deutsch als Kennung (die Seite uebersetzt). apps: launchPoints, inputs: Geraete von eim, atv: Apps auf dem Apple TV
-// cec: HDMI-Anschluesse, deren Geraet die CEC-Funktionen bekommen kann
-function catalog(apps, inputs, atv, cec) {
+// cec: HDMI-Anschluesse, deren Geraet die CEC-Funktionen bekommen kann, glh: was Glasshouse hier kann
+function catalog(apps, inputs, atv, cec, glh) {
   var c = BASIC.map(function (a) { return opt([a[0], T(a[1])], M('Tasten')); }).concat(SETTINGS.map(function (a) { return opt([a[0], T(a[1])], M('Einstellungen')); }));
   function mitFarbe(e, a) { if (a && a.farbe) e.farbe = a.farbe; return e; }
   for (var i = 1; i <= 4; i++) c.push(mitFarbe(opt(['APP:com.webos.app.hdmi' + i, inputName(inputs, i)], M('Eingänge')), (apps || []).filter(function (a) { return a.id === 'com.webos.app.hdmi' + i; })[0]));
@@ -91,6 +94,7 @@ function catalog(apps, inputs, atv, cec) {
     if (APP.test(id) && !HDMI.test(a.id) && a.id !== SELBST && a.id !== SELBST_ALT && !c.some(function (x) { return x.id === id; })) c.push(mitFarbe(opt([id, String(a.title || a.id)], M('Apps')), a));
   });
   (atv || []).forEach(function (a) { if (ATV.test('ATV:' + a.id)) c.push(opt(['ATV:' + a.id, a.title + ' (Apple TV)'], M('Apps auf dem Apple TV'))); });
+  (glh || []).forEach(function (g) { c.push(opt([g.id, g.label], 'Glasshouse')); });
   (cec || []).forEach(function (p) {
     var n = cecName(inputs, p), g = n.indexOf('HDMI') ? n + ' (HDMI ' + p + ')' : n;
     [['CEC:ALLE', M('Alle Befehle')]].concat(cecmenue.LISTE).forEach(function (x) { c.push(opt(['CEC' + p + x[0].slice(3), n + ': ' + T(x[1])], g)); });
@@ -141,11 +145,11 @@ function check(s, ok) {
   function eigen(x, alle, pruefe) { var g = pruefe(x, alle), o = {}; Object.keys(alle).forEach(function (n) { if (s.einzeln === true ? x[n] !== undefined : g[n] !== alle[n]) o[n] = g[n]; }); return o; }
   function menu(m) {
     if (!Array.isArray(m) || !m.length || m.length > MENU_MAX) throw new Error('menu: 1 bis ' + MENU_MAX + ' Einträge');
-    return m.map(function (v) { v = act(v, 'menu'); if (!MENUE.test(v)) throw new Error('menu: Eintrag nicht erlaubt'); return v; });
+    return m.map(function (v) { v = act(v, 'menu'); if (!MENUE.test(v) || glasshouse.ziel(v)) throw new Error('menu: Eintrag nicht erlaubt'); return v; });
   }
   function fav(l) {
     if (!Array.isArray(l) || l.length > FAV_MAX) throw new Error('fav: höchstens ' + FAV_MAX + ' Favoriten');
-    l = l.map(function (v) { v = act(v, 'fav'); if (!FAVORIT.test(v)) throw new Error('fav: Eintrag nicht erlaubt'); return v; });
+    l = l.map(function (v) { v = act(v, 'fav'); if (!favorit(v)) throw new Error('fav: Eintrag nicht erlaubt'); return v; });
     return l.filter(function (v, i) { return l.indexOf(v) === i; });
   }
   function alt(x) { return JSON.stringify(x.menu) === JSON.stringify(MENU_ALT); }
@@ -202,7 +206,7 @@ function check(s, ok) {
   return r;
 }
 // Beim Laden kann die App-Liste noch fehlen: dann reicht die Form
-function shape(v) { return BASIC.concat(SETTINGS).some(function (a) { return a[0] === v; }) || Object.prototype.hasOwnProperty.call(AKTIONEN, v) || APP.test(v) || ATV.test(v) || cecTeil(v) !== null; }
+function shape(v) { return BASIC.concat(SETTINGS).some(function (a) { return a[0] === v; }) || Object.prototype.hasOwnProperty.call(AKTIONEN, v) || APP.test(v) || ATV.test(v) || cecTeil(v) !== null || glasshouse.name(v) !== null; }
 // { port, id } zu CEC<Anschluss>:<Funktion>, id null = alle Befehle; sonst null
 function cecTeil(v) { var m = CEC.exec(v), id = m && 'CEC:' + m[2]; return !m ? null : m[2] === 'ALLE' ? { port: +m[1], id: null } : cecmenue.code(id) !== null ? { port: +m[1], id: id } : null; }
 
@@ -229,10 +233,10 @@ function keyMap(base, s) {
   ['TV', 'PlayPause', 'Mute'].forEach(function (n) { if (m[n].short && !m[n].long && !m[n].double) m[n] = { key: m[n].short }; });
   return m;
 }
-// Aufruf zu einer Aktion: { url, params }, dazu sonst: Aufruf, falls der erste scheitert, fuer den Apple TV { atv: Kennung }, fuer CEC { cec: Funktion, port } oder { liste: Anschluss oder 'bild' }
+// Aufruf zu einer Aktion: { url, params }, dazu sonst: Aufruf, falls der erste scheitert, fuer den Apple TV { atv: Kennung }, fuer Glasshouse { glh: Name }, fuer CEC { cec: Funktion, port } oder { liste: Anschluss oder 'bild' }
 function aufruf(a) {
   var c = cecTeil(a); if (c) return c.id ? { cec: c.id, port: c.port } : { liste: c.port }; if (a === 'AKT:cec') return { liste: 'bild' };
-  if (ATV.test(a)) return { atv: a.slice(4) }; var x = Object.prototype.hasOwnProperty.call(AKTIONEN, a) && AKTIONEN[a]; return x ? x[3] ? { url: x[1], params: x[2], sonst: x[3] } : { url: x[1], params: x[2] } : { url: LAUNCH, params: launchParams(a) }; }
+  if (ATV.test(a)) return { atv: a.slice(4) }; var g = glasshouse.name(a); if (g) return { glh: g }; var x = Object.prototype.hasOwnProperty.call(AKTIONEN, a) && AKTIONEN[a]; return x ? x[3] ? { url: x[1], params: x[2], sonst: x[3] } : { url: x[1], params: x[2] } : { url: LAUNCH, params: launchParams(a) }; }
 // Ziel fuer applicationManager/launch
 function launchParams(a) {
   if (a.indexOf('SET:') === 0) return { id: 'com.palm.app.settings', params: a.length > 4 ? { target: a.slice(4) } : {} };

@@ -8,7 +8,7 @@ function Menue(o) { this.log = o.log; this.ruhe = o.ruhe || function () { return
 Menue.prototype.onKey = function (k) { this.dialog.onKey(k); if (CLOSING.indexOf(k) >= 0) this.offen = null; };
 Menue.prototype.onAlert = function (m) {
   var a = m.alertInfo, w = a && a.alertId && ATV_WAHL.exec(a.message), p = w && this.punkte[w[1]];
-  if (!p || !p.atv && !p.fav && !p.cec && !p.liste) return this.dialog.onAlert(m);
+  if (!p || !p.atv && !p.fav && !p.cec && !p.liste && !p.glh) return this.dialog.onAlert(m);
   this.dialog.id = null; this.luna('luna://com.webos.notification/closeAlert', { alertId: a.alertId }, function () {});
   this.log('[menue] gewaehlt', p.label); this.starte(p);
 };
