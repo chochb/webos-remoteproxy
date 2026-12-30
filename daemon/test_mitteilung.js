@@ -25,6 +25,8 @@ Object.keys(M.CODES).forEach(function (k) { assert(keys.ALLOWED.indexOf(M.CODES[
   s = await seite(); await wait(20); assert.deepStrictEqual(s.l, [{ offen: true }]); s.zu(); await wait(20); assert(m.aktiv(), 'wartet noch auf eine Wahl'); await wait(80); assert.strictEqual(letzt().ergebnis, 'geschlossen');
   // OK: Das Ende der Verbindung kommt vor der Wahl an (C9, 29.12.2026)
   m = neu(); m.neu(X); s = await seite(); m.taste(A, 'Siri', true); s.zu(); await wait(20); assert(m.meldung({ token: s.token, was: 'wahl', i: 1 })); await wait(80); assert.deepStrictEqual(ev.map(function (e) { return e.ergebnis + ':' + e.aktion; }), ['aktion:Lassen']);
+  // Verbindet sich die Seite waehrend des Wartens neu, bleibt die Mitteilung offen; geht sie danach wirklich weg, wird sie geschlossen
+  m = neu(); m.neu(X); s = await seite(); m.taste(A, 'Siri', true); s.zu(); await wait(20); s = await seite(); assert.strictEqual(s.code, 200); await wait(100); assert(m.aktiv() && !ev.length, 'neu verbunden, bleibt offen'); s.zu(); await wait(100); assert(!m.aktiv() && letzt().ergebnis === 'geschlossen');
   // Seite schweigt: LGs Hinweis und Dialog, Knopf ueber die Marke
   m = neu(); m.neu(X); await wait(120); assert.deepStrictEqual(luna.map(function (l) { return l[0]; }), ['launch', 'createToast']); assert(/Garage &lt;b&gt;/.test(luna[1][1].message)); m.taste(A, 'Siri', true); var d = luna[2]; assert(d[0] === 'createAlert' && d[1].buttons.length === 4 && /&lt;b&gt;/.test(d[1].message));
   m.onAlert({ alertInfo: { alertId: 'q', message: 'fremd' } }); assert(m.aktiv()); m.onAlert({ alertInfo: { alertId: 'q', message: d[1].buttons[1].params.message } }); assert(letzt().aktion === 'Lassen' && luna.filter(function (l) { return l[0] === 'closeAlert'; }).length === 2);

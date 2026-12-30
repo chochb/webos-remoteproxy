@@ -96,7 +96,7 @@ Mitteilung.prototype.aus = function () { var self = this, l = this.liste; this.l
 
 // Verbindung der Seite (Server-Sent Events). false = Token gilt nicht
 Mitteilung.prototype.verbinde = function (token, res) {
-  var m = this.m, self = this; if (!m || m.token !== token || m.seite || m.lg) return false; clearTimeout(m.tDa); this.o.log('[mitteilung] offen nach ' + (Date.now() - m.los) + ' ms');
+  var m = this.m, self = this; if (!m || m.token !== token || m.seite || m.lg) return false; clearTimeout(m.tDa); clearTimeout(m.tNach); this.o.log('[mitteilung] offen nach ' + (Date.now() - m.los) + ' ms');
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); m.seite = res; this.schreib(m, { offen: m.phase === 'offen' });
   // Ansicht weg: Der Hinweis bleibt bis zum Ablauf beantwortbar, die offenen Aktionen nicht.
   // Bei OK schickt die Seite die Wahl und schliesst sich sofort. Das Ende der Verbindung kann vor der Wahl ankommen, darum noch kurz warten
