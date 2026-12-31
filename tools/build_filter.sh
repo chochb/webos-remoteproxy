@@ -15,7 +15,10 @@ lauf test_weck
 clang -g -fsanitize=address,undefined -Wno-everything -o "$T/test_hci" hcifilter/test_hci.c
 lauf test_hci
 clang -g -fsanitize=address,undefined -Wno-everything -o "$T/test_werbung" hcifilter/test_werbung.c
-lauf test_werbung; rm -rf "$T"
+lauf test_werbung
+# Lasttest, nur unter Linux: Das Schliessen darf den Bluetooth-Dienst nie beenden
+if [ "$(uname)" = Linux ]; then clang -g -w -o "$T/test_schliessen" hcifilter/test_schliessen.c -lpthread -ldl; HCIFILTER_LOG=/dev/null; export HCIFILTER_LOG; lauf test_schliessen; fi
+rm -rf "$T"
 .venv-zig/bin/python -m ziglang cc -target arm-linux-gnueabi.2.24 -mcpu=cortex_a9 -shared -fPIC -O2 -s -Wall -Wno-pointer-bool-conversion \
   -o hcifilter/hcifilter.so hcifilter/hcifilter.c -ldl -lpthread
 ls -la hcifilter/hcifilter.so

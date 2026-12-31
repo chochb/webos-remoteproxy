@@ -73,7 +73,9 @@
 #include <time.h>
 #include <unistd.h>
 
+#ifndef DEV_PATH /* test_schliessen.c */
 #define DEV_PATH "/dev/stpbt"
+#endif
 #define MAX_PEERS 8
 #define MAX_CONN 16
 #define BUFSZ 4096
