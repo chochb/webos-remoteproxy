@@ -128,6 +128,11 @@ akt; soll "Nach Abbruch ohne Neustart: abgelehnt" 'grep -q "^ENDE 1" $T/aus.txt'
 sh "$W/var/lib/webosbrew/init.d/siriremote"; /bin/sleep 1.5; soll "Strom weg im Update: Autostart stellt den alten Stand her" '[ ! -e $BS/unterbrochen ] && [ -x $Z/daemon/run.sh ] && [ -e $Z/daemon/remote.js ] && tail -1 $Z/daemon/server.js | grep -q alt && [ "$(cat $Z/hcifilter/hcifilter.so)" = altfilter ] && grep -q b $Z/daemon/einstellungen.json && tail -1 $T/run.log | grep -q start'
 akt; soll "Danach laesst es sich wieder aktualisieren" 'grep -q "^ENDE 0" $T/aus.txt && cmp -s $P/daemon/server.js $Z/daemon/server.js'
 
+# Der Autostart gehoert zur Sicherung
+IS=$W/var/lib/webosbrew/init.d/siriremote; rm -rf "$BS/vorher"; echo "# alt" >> "$IS"; DAEMON_TOT=1; export DAEMON_TOT; akt; unset DAEMON_TOT
+soll "Rueckweg holt auch den Autostart zurueck" 'grep -q "^FEHLER" $T/aus.txt && tail -1 $IS | grep -q alt && [ -x $IS ] && [ ! -e $BS/unterbrochen ]'
+akt; soll "Danach wieder der neue Autostart" 'grep -q "^ENDE 0" $T/aus.txt && cmp -s $P/init.d/siriremote $IS'
+
 # webOS 4: Ordner webos4 und Autostart gehoeren zur Sicherung
 NODE4=$X/node; export NODE4; mkdir "$Z/webos4"; cp "$P"/webos4/* "$Z/webos4/"; chmod 755 "$Z"/webos4/*; IS=$W/var/lib/webosbrew/init.d/siriremote; rm -rf "$BS/vorher"
 altvier() { echo "# alt" >> "$Z/webos4/systemctl"; echo "# alt" >> "$Z/webos4/start.sh"; echo "# alt" >> "$IS"; }
