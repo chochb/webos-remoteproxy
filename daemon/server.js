@@ -235,7 +235,7 @@ var tonweg = new Tonweg({ log: log, luna: quickmenu.lunaOnce, file: path.join(__
 // Gleich nach dem Start und noch einmal, falls der LG da noch nicht antwortet
 function tonPruefen() { [5000, 45000].forEach(function (ms) { setTimeout(function () { if (!lgAn) return; tonweg.nachholen(); tonweg.pruefe(conf.klingel.tonStart); }, ms); }); }
 tonPruefen();
-function tonAn() { var m = /^com\.webos\.app\.(hdmi[1-4])$/.exec(state.foreground || ''); return conf.klingel.tonweg && m ? tonweg.an(m[1]) : null; }
+function tonAn() { var m = /^com\.webos\.app\.(hdmi[1-4])$/.exec(state.foreground || ''); return conf.klingel.tonweg && (m || tonweg.gemeinsam !== false) ? tonweg.an(m ? m[1] : 'alle') : null; }
 // Film auf dem Apple TV anhalten, wenn er hinter der Klingelansicht oder Sprachanzeige liegt -> Funktion zum Weiterlaufen; null, wenn er vorher sicher stand
 function atvDahinter() { return !!conf.atvPort && (windows || []).some(function (w) { return w.appId === 'com.webos.app.hdmi' + conf.atvPort; }); }
 function filmPause(wer) {
