@@ -202,6 +202,7 @@ function modPow(baseBuf, expBuf, nBuf) {
 }
 function modPowBig(baseBuf, expBuf, nBuf) {
   var gross = function (b) { return BigInt('0x' + (b.toString('hex') || '0')); }, n = gross(nBuf), b = gross(baseBuf) % n, r = BigInt(1), i, k, h;
+  if (b < BigInt(2) || b === n - BigInt(1)) throw new Error('modPow: Basis unzulaessig'); // wie OpenSSL: Damit stuende das Ergebnis ohne Kenntnis des Exponenten fest
   for (i = 0; i < expBuf.length; i++) for (k = 7; k >= 0; k--) { r = r * r % n; if (expBuf[i] >> k & 1) r = r * b % n; }
   h = r.toString(16); while (h.length < nBuf.length * 2) h = '0' + h;
   return Buffer.from(h, 'hex');

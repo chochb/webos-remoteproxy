@@ -9,6 +9,7 @@ Q=$(cd "$(dirname "$0")/.." && pwd); Z=$W/home/root/siriremote; B=$W/home/root/s
 ENV=$W/var/systemd/system/env/webos-bluetooth-service.env; N=siriremote.proxy.service
 S=$W/media/developer/apps/usr/palm/services; I=$W/var/lib/webosbrew/init.d
 URL=${URL:-http://127.0.0.1:8765/api/status}
+[ -d "$Z/webos4" ] && PATH=$Z/webos4:$PATH
 nichts() { echo "Abbruch: $*. Nichts veraendert"; echo "ENDE 1"; exit 1; }
 version() { sed -n "s/^var VERSION = '\(.*\)';/\1/p" "$1/daemon/server.js" 2>/dev/null; }
 [ -x "$Z/daemon/run.sh" ] && [ -d "$B" ] || nichts "Keine Installation gefunden"
@@ -18,8 +19,9 @@ exec 8>>"$B/sperre"; flock -x -n 8 || nichts "Es laeuft schon ein Update"
 m=$(LD_PRELOAD=$Q/hcifilter/hcifilter.so ${PROBE:-/bin/true} 2>&1) && [ -z "$m" ] || nichts "Der Filter laesst sich nicht laden: $m"
 [ -e "$B/unterbrochen" ] && nichts "Das letzte Update wurde unterbrochen, TV neu starten"
 rm -rf "${B:?}/vorher"; mkdir -p "$V" && cp -a "$Z/daemon" "$Z/hcifilter" "$Z/pairing" "$V/" || nichts "Sicherung nicht moeglich"
+if [ -d "$Z/webos4" ]; then cp -a "$Z/webos4" "$V/" || nichts "Sicherung nicht moeglich"; fi
 if [ -d "$S/$N" ]; then cp -a "$S/$N" "$V/dienst" || nichts "Sicherung nicht moeglich"; fi
-if [ -e "$I/siriremote" ]; then cp "$Q/init.d/siriremote" "$I/siriremote.neu" && chmod 755 "$I/siriremote.neu" && mv "$I/siriremote.neu" "$I/siriremote" || nichts "Autostart"; fi
+if [ -e "$I/siriremote" ]; then cp -p "$I/siriremote" "$V/autostart" || nichts "Sicherung nicht moeglich"; cp "$Q/init.d/siriremote" "$I/siriremote.neu" && chmod 755 "$I/siriremote.neu" && mv "$I/siriremote.neu" "$I/siriremote" || nichts "Autostart"; fi
 echo "Von $(version "$Z") auf $(version "$Q")"
 
 antwortet() { # $1 = erwartete Version
@@ -31,7 +33,7 @@ filter_an() { # laedt den Filter, der jetzt in $Z liegt
   p=$(pidof webos-bluetooth-service | cut -d' ' -f1); grep -q hcifilter "$W/proc/$p/maps" 2>/dev/null
 }
 # Umbenennen statt ueberschreiben: Der laufende Bluetooth-Dienst behaelt die alte Datei
-tausch() { cp "$1" "$2.neu" && mv "$2.neu" "$2"; }
+tausch() { cp -p "$1" "$2.neu" && mv "$2.neu" "$2"; }
 filter=
 # Der neue Daemon darf die Sperre nicht erben
 starte() { "$Z/daemon/run.sh" start 8>&-; }
@@ -39,9 +41,12 @@ zurueck() {
   trap '' INT TERM HUP; echo "FEHLER: $*"; echo "Alter Stand wird wiederhergestellt"; r=0
   "$Z/daemon/run.sh" stop; rm -rf "${Z:?}/daemon" "${Z:?}/pairing"; cp -a "$V/daemon" "$V/pairing" "$Z/" || r=1
   for f in "$V"/hcifilter/*.sh; do cp -p "$f" "$Z/hcifilter/"; done
+  if [ -d "$V/webos4" ]; then for f in "$V"/webos4/*; do tausch "$f" "$Z/webos4/${f##*/}" || r=1; done; fi
   if [ -d "$V/dienst" ]; then cp -p "$V"/dienst/* "$S/$N/" || r=1; fi
   if [ -n "$filter" ]; then tausch "$V/hcifilter/hcifilter.so" "$Z/hcifilter/hcifilter.so" || r=1; fi
   sync; [ $r = 0 ] && rm -f "$B/unterbrochen"   # alle Dateien wieder alt
+  # Zuletzt der Autostart: Solange die Marke liegt, muss der neue bleiben, er heilt auch webos4
+  if [ $r = 0 ] && [ -e "$V/autostart" ]; then tausch "$V/autostart" "$I/siriremote" || r=1; fi
   if [ -n "$filter" ]; then filter_an || { echo "REST: Der alte Filter laeuft nicht, TV neu starten"; r=1; }; fi
   starte; antwortet "$(version "$V")" || { echo "REST: Der alte Daemon antwortet nicht, TV neu starten"; r=1; }
   [ $r = 0 ] && echo "Der alte Stand laeuft wieder"; echo "ENDE 1"; exit 1
@@ -53,12 +58,14 @@ echo "Daemon"
 "$Z/daemon/run.sh" stop || zurueck "Der Daemon laesst sich nicht beenden"
 rm -f "$Z/daemon/cechalten"   # laeuft es noch einen Moment, liesse es sich nicht ueberschreiben (Text file busy)
 cp -R "$Q/daemon" "$Q/pairing" "$Z/" || zurueck "Kopieren"
+if [ -d "$Z/webos4" ]; then for f in "$Q"/webos4/*; do tausch "$f" "$Z/webos4/${f##*/}" && chmod 755 "$Z/webos4/${f##*/}" || zurueck "Kopieren"; done; fi
 for f in "$Q"/hcifilter/*.sh; do cp "$f" "$Z/hcifilter/" || zurueck "Kopieren"; done
 chmod 755 "$Z/daemon/run.sh" "$Z/daemon/cechalten" "$Z"/hcifilter/*.sh
 if ! cmp -s "$Q/hcifilter/hcifilter.so" "$Z/hcifilter/hcifilter.so"; then
   echo "Bluetooth-Filter (alle Fernbedienungen sind kurz weg)"; filter=1
   tausch "$Q/hcifilter/hcifilter.so" "$Z/hcifilter/hcifilter.so" || zurueck "Kopieren"
   filter_an || zurueck "Bluetooth startet mit dem neuen Filter nicht"
+  rm -f "$Z/webos4/fehlstarts"   # sicherer Modus (webos4/start.sh) galt dem alten Filter
 fi
 # Vor dem Start: Der Daemon startet den Schlafdienst neu, sonst liefe dessen alter Stand weiter
 if [ -d "$S/$N" ]; then cp "$Q/daemon/schlaf/service.js" "$Q/daemon/schlaf/package.json" "$Q/daemon/schlaf/services.json" "$S/$N/" || zurueck "Schlafdienst"; fi
