@@ -20,4 +20,4 @@ for i in 1 2 3 4 5 6; do
   grep -q '"powered":true' $D/status.out && { ok=1; break; }
   sleep 3
 done
-if [ $ok = 1 ]; then echo "OK: Dienst laeuft mit Filter"; tail -5 $D/hcifilter.log; else echo "FEHLER: Dienst antwortet nicht -> Rollback"; $D/hcifilter_off.sh; fi
+if [ $ok = 1 ]; then echo "OK: Dienst laeuft mit Filter"; tail -5 $D/hcifilter.log; else echo "FEHLER: Dienst antwortet nicht -> Rollback"; $D/hcifilter_off.sh; exit 1; fi

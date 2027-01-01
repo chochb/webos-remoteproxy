@@ -99,6 +99,15 @@
   .hk h2 { margin:0 0 .5em; } .hk p { margin:0; } .stufen + .hk { margin-top:1em; } .hk ol { margin:0; padding-left:1.4em; } .hk li { margin:.55em 0; padding-left:.3em; } .hk + .rows, .stufen + .rows { margin-top:1em; }
   .stufen { padding:.5em 1.2em; } .stufen > div { display:flex; padding:.5em 0; } .stufen i { flex:none; width:1.8em; height:1.8em; line-height:1.7em; margin-right:.8em; border:1px solid var(--dim); border-radius:50%; text-align:center; font-style:normal; color:var(--dim); }
   .stufen div div { padding-top:.2em; } .stufen small { display:block; color:var(--dim); font-size:.85em; } .stufen .fertig i { background:var(--ok); border-color:var(--ok); color:#000; }
+  /* webOS 4 (Chrome 53) kennt kein grid: dieselben Spalten mit flex */
+  @supports not (display:grid) {
+    .paar, .kacheln, .gesten { display:flex; } .paar { align-items:flex-start; } .paar > .links { flex:none; width:19em; margin-right:3em; } .paar > :last-child { flex:1; min-width:0; }
+    .kacheln { flex-wrap:wrap; align-items:flex-start; } .kacheln > .kachel, .kacheln > .kachel:hover, .kacheln > .kachel:focus { flex:none; width:7.8em; } #list .kacheln > .kachel { width:9em; }
+    .kacheln.haupt > .kachel, .kacheln.haupt > .kachel:hover, .kacheln.haupt > .kachel:focus { width:20%; } #list .kacheln.platz > .kachel { width:33.33%; }
+    .gesten > .geste { flex:none; width:calc((100% - 1em) / 3); margin-right:.5em; } .gesten > .geste.g3, .zwei .gesten > .geste.g2 { margin-right:0; }
+    .gesten > .geste.g2:first-child { margin-left:calc((100% + .5em) / 3); } .gesten > .geste.g3:first-child { margin-left:calc((200% + 1em) / 3); } .gesten > .geste:not(.g2) + .geste.g3 { margin-left:calc((100% + .5em) / 3); }
+    .zwei .gesten > .geste { width:calc((100% - .5em) / 2); } .zwei .gesten > .geste.g2:first-child { margin-left:calc((100% + .5em) / 2); }
+  }
   @media (max-width:1000px) { .paar { display:block; } .links { position:static; margin-bottom:1em; } .gross { font-size:.5em; margin:.4em auto 1em; } }
   @media (max-width:700px) { .geste { flex-wrap:nowrap; } .geste .was { flex:none; } .geste .fuss { flex:none; width:100%; white-space:normal; padding:0; } .kacheln.haupt { grid-template-columns:repeat(3, minmax(0, 1fr)); } .reihe, .zwei .reihe { display:block; margin-bottom:1em; } .taste, .zwei .taste { width:auto; padding:0 1em .4em; } .geste { flex-direction:column; justify-content:flex-start; text-align:center; padding:.7em .4em; -webkit-hyphens:auto; hyphens:auto; } .geste .feld { margin:0 0 .4em; } .geste > .was { width:100%; } #list .kacheln { grid-template-columns:repeat(3, minmax(0, 1fr)); } #list .kachel { font-size:.75em; -webkit-hyphens:auto; hyphens:auto; } .hk { display:block; } .hkcode { margin:0 auto 1.2em; } #cards, .two { display:block; } #cards button { width:calc(100% - 1em); margin-bottom:.6em; } .two section + section { margin-top:1.4em; } }
 </style>
@@ -474,7 +483,7 @@ try { if (Date.now() - localStorage.getItem('einrichtung') < 300000) location.re
     z('hdmi', 'eingang', T('HDMI-Ger\u00e4te'), an ? T('{0} gesteuert', an) : T('Aus'));
     if (s.atvPort || (D.siri || {}).gekoppelt) z('siri', 'mikrofon', 'Siri', siriStand(), !!(D.siri || {}).gekoppelt && !D.siri.bereit); else if (h.ha) z('sprechen', 'mikrofon', T('Sprachassistenten'), sprechStand());
     z('homeassistant', 'haus', 'Home Assistant', haStand(), !!h.ha && !h.verbunden);
-    z('klingel', 'glocke', T('Video-Klingel'), klSeite.stand());
+    if (!D.ohneKlingel) z('klingel', 'glocke', T('Video-Klingel'), klSeite.stand());
     if (!s.atvPort && !D.atvGekoppelt) z('appletv', 'plus', 'Apple TV', D.atvFund.length ? T('Gefunden, einrichten') : T('Hinzuf\u00fcgen'), false, function () { try { sessionStorage.setItem('gang', 'atv'); } catch (e) {} einrichtung('#atv'); });
     w = el('div', 'two'); m.appendChild(w); a = el('section'); b = el('section'); w.appendChild(a); w.appendChild(b);
     r = gruppe(a, T('Fernseher'));

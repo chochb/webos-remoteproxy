@@ -1,0 +1,3 @@
+#!/bin/sh
+# Das Node von webOS 4 (0.12) ist zu alt. Dieses hier liegt daneben und wird nur von RemoteProxy benutzt.
+exec ${NODE4:-/media/developer/c9-node/node} "$@"

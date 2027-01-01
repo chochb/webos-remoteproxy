@@ -50,6 +50,13 @@
   .kz #punkte button.gross { grid-row:span 2; flex-direction:column; justify-content:center; height:228px; padding:0 20px; border-radius:56px; text-align:center; } .kz .gross .sym { width:110px; height:110px; margin:0 0 14px; stroke-width:1.5; } .kz .gross span { width:100%; }
   .kz #punkte button.breit { grid-column:span 6; justify-content:center; } .kz.zwei #punkte button.rund { grid-column:span 3; }
   .kz #punkte button.rund { grid-column:span 2; justify-self:center; justify-content:center; width:104px; padding:0; border-radius:50%; } .kz .rund .sym { margin:0; } .kz .rund span { display:none; } .kz.drei #fuss { display:block; margin-top:0; }
+  /* webOS 4 (Chrome 53) kennt kein grid */
+  @supports not (display:grid) {
+    .fav #punkte { display:flex; flex-wrap:wrap; justify-content:center; margin:-12px auto; } .fav #punkte button { flex:none; margin:12px 16px; }
+    .kz #punkte { display:block; margin-right:-20px; } .kz #punkte::after { content:""; display:block; clear:both; }
+    .kz #punkte button, .kz.zwei #punkte button { float:left; width:calc(50% - 20px); margin:0 20px 20px 0; } .kz #punkte button.breit { width:calc(100% - 20px); }
+    .kz #punkte button.rund { width:104px; margin:0 calc((33.33% - 84px) / 2) 20px calc((33.33% - 124px) / 2); } .kz.zwei #punkte button.rund { width:104px; margin:0 calc((50% - 84px) / 2) 20px calc((50% - 124px) / 2); }
+  }
   /* Rad: Eintrag 0 oben, weiter im Uhrzeigersinn; in der Mitte Name des gewaehlten, Remote und Akku */
   #rund, #mitte { display:none; }
   #m.rad { --s:.7; transform:translate(-50%,-50%) scale(var(--s)); width:720px; height:720px; border-radius:50%; }
@@ -111,6 +118,17 @@
 <script>
 // Shortcuts, Favoriten und CEC-Befehle (mit art als Kacheln, dazu kacheln: [{ unter, farbe, bild, plus, pfad, matt }]) ueber dem laufenden Bild. Der Daemon startet die Seite mit { token, port, titel, punkte, name, pct, farbe, prozent, fuss: [{ label, pfad }] } und fuehrt die Wahl aus.
 // Mit symbole: [Pfad je Punkt] stehen sie wie im Kontrollzentrum, mit rad: [Pfad je Punkt] die Punkte im Kreis; wohin die Auswahl beim Wischen springt, meldet der Daemon ueber /api/menue/rad.
+// webOS 4 (kein grid): Dort behaelt manchmal die App darunter den Fokus (Glasshouse, 28.12.2026). Dann schickt der Daemon die Tasten ueber den Strom,
+// und die Auswahl zeigt eine eigene Klasse, denn :focus und onfocus gibt es ohne Fokus des Fensters nicht
+var ALT = !CSS.supports('display', 'grid');
+if (ALT) (function () {
+  var c = document.querySelector('style'), s = document.createElement('style'), f = HTMLElement.prototype.focus; s.textContent = c.textContent.replace(/:focus/g, '.fokus'); document.head.appendChild(s);
+  HTMLElement.prototype.focus = function () {
+    var ohne = !document.hasFocus(), a = document.querySelector('.fokus'); f.call(this); if (a === this) return;
+    if (a) { a.classList.remove('fokus'); if (ohne && a.onblur) a.onblur(); } this.classList.add('fokus'); if (ohne && this.onfocus) this.onfocus();
+  };
+  var w = HTMLElement.prototype.blur; HTMLElement.prototype.blur = function () { w.call(this); this.classList.remove('fokus'); };
+})();
 var strom = null, d = null, uhr = null, spalten = 0, gebaut = '', logos = {}, S = window.webOSSystem || window.PalmSystem || {};
 function $(i) { return document.getElementById(i); }
 // ton: 'rgb(r,g,b)' aus bildton.js oder '' = unveraendert
@@ -159,7 +177,14 @@ function wennFertig(f) {
   nachLogos = los; fertig();
 }
 // Verstecken statt schliessen: Die Seite bleibt geladen, das naechste Oeffnen ist ein webOSRelaunch und spart den Neustart
-function weg() { if (S.hide) S.hide(); else window.close(); }
+// webOS 4 (kein grid): versteckt behielte sie die Tasten, darum beenden
+var sendet = 0, danach = false;
+function weg() { if (S.hide && CSS.supports('display', 'grid')) return S.hide(); if (sendet) { danach = true; return; } window.close(); }
+// Beendet sich die Seite, bevor die Meldung draussen ist, geht sie verloren (C9: Wahl in einer Mitteilung). weg() wartet darum auf sie
+function sende(port, m) {
+  var x = new XMLHttpRequest(); x.open('POST', 'http://127.0.0.1:' + port + '/api/menue/meldung'); x.timeout = 1500; sendet++;
+  x.onloadend = function () { sendet--; if (sendet || !danach) return; danach = false; if (!d && !kl && !sp && !mt) weg(); }; x.send(JSON.stringify(m));
+}
 function sperre(b) { b.classList.add('aktiv'); b.setAttribute('aria-disabled', 'true'); }
 function kachel(b, t, k) {
   var q = document.createElement('div'), n = document.createElement('span'), u = document.createElement('small'), i;
@@ -191,9 +216,9 @@ function naechster(el, l) {
   function mitte(b) { var r = b.getBoundingClientRect(); return r.left + r.width / 2; }
   var x = mitte(el); return l.reduce(function (a, b) { return Math.abs(mitte(b) - x) < Math.abs(mitte(a) - x) ? b : a; });
 }
-// ---- Video-Klingel (klingel.js im Daemon). Eine Verbindung bringt Bloecke: Art (1 Zeichen), Laenge (4 Byte), Daten. Z = Stand, B = Bild (H.264), T = Ton (PCMA 8 kHz)
+// ---- Video-Klingel (klingel.js im Daemon). Eine Verbindung bringt Bloecke: Art (1 Zeichen), Laenge (4 Byte), Daten. Z = Stand, B = Bild (H.264), T = Ton (PCMA 8 kHz), K = Taste (webOS 4)
 var kl = null;
-function kMelde(was, text) { if (!kl) return; var x = new XMLHttpRequest(); x.open('POST', 'http://127.0.0.1:' + kl.port + '/api/menue/meldung'); x.send(JSON.stringify({ token: kl.token, was: was, text: text })); }
+function kMelde(was, text) { if (kl) sende(kl.port, { token: kl.token, was: was, text: text }); }
 function kZu(bleib) {
   if (!kl) return; var k = kl; kl = null; $('kl').className = ''; if (k.arbeiter) k.arbeiter.terminate(); if (k.ac) k.ac.close(); if (k.ab) k.ab.abort(); if (!bleib && !d && !mt) weg();
 }
@@ -213,7 +238,7 @@ function kLies(k, a, n) {
   while (kl === k && b.length - i >= 5) {
     var l = (b[i + 1] << 24 | b[i + 2] << 16 | b[i + 3] << 8 | b[i + 4]) >>> 0; if (b.length - i < 5 + l) break;
     var art = String.fromCharCode(b[i]), t = b.slice(i + 5, i + 5 + l); i += 5 + l;
-    if (art === 'Z') kStand(k, JSON.parse(new TextDecoder().decode(t))); else if (art === 'B') kBild(k, t); else if (art === 'T') kTon(k, t);
+    if (art === 'Z') kStand(k, JSON.parse(new TextDecoder().decode(t))); else if (art === 'B') kBild(k, t); else if (art === 'T') kTon(k, t); else if (art === 'K') kFern(t[0]);
   }
   return b.slice(i);
 }
@@ -221,6 +246,8 @@ function kStand(k, s) {
   if (s.zu) return kZu(); $('ktext').textContent = s.text; $('kfuss').textContent = s.fuss; $('kknopf').style.display = s.knopf ? 'block' : 'none'; k.leise = s.leise; k.auf = s.aufnahme; kKlasse(k);
   if (s.phase !== 'klingelt' && s.phase !== 'ton') kDecoder(k); else if (s.phase === 'ton' && !k.misst) { k.misst = true; kMessen(k); } // schon beim Verbinden laden
 }
+// webOS 4: Pfeil oder OK vom Daemon, das Fenster hat dort keinen Fokus
+function kFern(c) { var b = $('kknopf'); if (c !== 13) kTaste({ keyCode: c, preventDefault: function () {} }); else if (document.activeElement === b && b.style.display !== 'none') b.click(); }
 function kKlasse(k) { $('kl').className = 'an' + (k.da ? ' bild' : '') + (k.auf ? ' auf' : ''); }
 // Der Decoder rechnet in einem Worker: Ein <video> koennte dem HDMI-Bild den Bildweg des LG wegnehmen
 function kDecoder(k) {
@@ -258,7 +285,7 @@ function kTon(k, t) {
 }
 // ---- Sprachanzeige (sprechbild.js im Daemon): { art, text } = Stand, { p } = Lautstaerke, { ton } = Antwort abspielen, { zu }
 var sp = null;
-function sMelde(s, was, sek) { var x = new XMLHttpRequest(); x.open('POST', 'http://127.0.0.1:' + s.port + '/api/menue/meldung'); x.send(JSON.stringify({ token: s.token, was: was, s: sek })); }
+function sMelde(s, was, sek) { sende(s.port, { token: s.token, was: was, s: sek }); }
 function sZu(bleib) { if (!sp) return; var s = sp; sp = null; s.strom.close(); if (s.ac) s.ac.close(); $('sp').className = ''; if (!bleib && !d && !kl && !mt) weg(); }
 function sAuf(x) {
   stromAus(); clearTimeout(uhr); d = null; $('m').classList.remove('an', 'vor'); kZu(true); sZu(true); faerbe(x.ton);
@@ -282,7 +309,7 @@ function sTon(s) {
 }
 // ---- Mitteilung (mitteilung.js im Daemon). Als Hinweis ohne Tasten: Bekommt die Seite trotzdem eine (App des LG im Bild), geht sie aus dem Weg und der Daemon gibt die Taste weiter. { offen } = Aktionen zeigen, { zu }
 var mt = null;
-function mMelde(was, i) { var x = new XMLHttpRequest(); x.open('POST', 'http://127.0.0.1:' + mt.port + '/api/menue/meldung'); x.send(JSON.stringify({ token: mt.token, was: was, i: i })); }
+function mMelde(was, i) { sende(mt.port, { token: mt.token, was: was, i: i }); }
 function mZu(bleib) { if (!mt) return; var x = mt; mt = null; if (x.strom) x.strom.close(); $('mt').className = ''; if (!bleib && !d && !kl && !sp) weg(); }
 function mOffen(x) {
   if (x.auf) return; x.auf = true; x.t = Date.now(); mBild(x); var b = $('mknoepfe').firstChild; if (b) b.focus();
@@ -297,8 +324,10 @@ function mAuf(x) {
   x.aktionen.forEach(function (t, i) { var b = document.createElement('button'); b.textContent = t; b.onclick = function () { if (mt !== x || !x.auf) return; mMelde('wahl', i); mZu(); }; b.onmouseenter = function () { b.focus(); }; p.appendChild(b); });
   if (x.offen) mOffen(x); else mBild(x);
   x.strom = new EventSource('http://127.0.0.1:' + x.port + '/api/mitteilung/strom?token=' + x.token); x.strom.onerror = function () { if (mt === x) mZu(); };
-  x.strom.onmessage = function (e) { if (mt !== x) return; var n = JSON.parse(e.data); if (n.zu) mZu(); else if (n.offen) mOffen(x); };
+  x.strom.onmessage = function (e) { if (mt !== x) return; var n = JSON.parse(e.data); if (n.zu) mZu(); else if (n.taste) mFern(n.taste); else if (n.offen) mOffen(x); };
 }
+// webOS 4: Pfeil oder OK vom Daemon, siehe kFern
+function mFern(c) { var a = document.activeElement; if (c !== 13) mTaste({ keyCode: c, preventDefault: function () {} }); else if (a && a.parentNode === $('mknoepfe')) a.click(); }
 function mTaste(e) {
   var k = e.keyCode, l = [].slice.call($('mknoepfe').children), i = l.indexOf(document.activeElement);
   if (!mt.auf) { e.preventDefault(); mMelde('taste', k); return mZu(); }
@@ -329,7 +358,7 @@ function zeige() {
   // Gleicher Inhalt wie beim letzten Mal: die fertigen Knoepfe bleiben stehen (C5: der Neubau der Favoriten kostet rund 0,1 s)
   var neu = JSON.stringify([d.titel, d.art, d.punkte, d.kacheln, d.fuss, d.rad, d.groesse, d.platz, d.symbole, d.aktiv]), p = $('punkte');
   if (neu !== gebaut) { baue(); gebaut = neu; }
-  wach(); if (d.rad) horche(x);
+  wach(); if (d.rad || ALT) horche(x);
   wennFertig(function () {
     if (d !== x) return; if (!x.still) return an(x);
     // Die Taste ist noch gedrueckt: alles fertig zeichnen, aber erst auf Zuruf zeigen
@@ -345,7 +374,7 @@ function zeige() {
 // Auswahl vom Daemon; kommt sie, bevor das Rad zu sehen ist, beginnt es dort
 function horche(x) {
   strom = new EventSource('http://127.0.0.1:' + x.port + '/api/menue/rad?token=' + x.token);
-  strom.onmessage = function (e) { var ok = /^ok /.test(e.data), i = +e.data.replace('ok ', ''), b = i < 0 ? $('mitte') : $('punkte').children[i]; if (d !== x || !b) return; if (ok) return i < 0 ? ende('zu') : ende('wahl', i); x.i = i; wach(); if ($('m').classList.contains('an')) b.focus(); };
+  strom.onmessage = function (e) { var t = /^taste (\d+)/.exec(e.data); if (t) return d === x && !x.still && taste(+t[1]); var ok = /^ok /.test(e.data), i = +e.data.replace('ok ', ''), b = i < 0 ? $('mitte') : $('punkte').children[i]; if (d !== x || !b) return; if (ok) return i < 0 ? ende('zu') : ende('wahl', i); x.i = i; wach(); if ($('m').classList.contains('an')) b.focus(); };
 }
 function steht(i) { melde('steht', i); }
 // Rad zeichnen: je Eintrag ein Feld, so breit, wie es die Anzahl zulaesst. Die 34 breite Linie rundet die Ecken, das Feld ist deshalb ringsum 17 kleiner
@@ -393,7 +422,7 @@ function neben(l, i, k) {
 function platz(p) { return ['', ' pl', '', ' pr'][(p - 1) % 3 + 1] + [' po', '', ' pu'][Math.floor((p - 1) / 3)]; }
 function baue() {
   var p = $('punkte'), fav = !!d.art, n = d.punkte.length; p.textContent = '';
-  spalten = fav ? n <= 6 ? n : Math.ceil(n / 2) : 0; p.style.gridTemplateColumns = fav ? 'repeat(' + spalten + ', 200px)' : '';
+  spalten = fav ? n <= 6 ? n : Math.ceil(n / 2) : 0; p.style.gridTemplateColumns = fav ? 'repeat(' + spalten + ', 200px)' : ''; if (!CSS.supports('display', 'grid')) p.style.width = fav ? spalten * 232 + 'px' : '';
   $('titel').textContent = d.titel || (fav ? 'Favoriten' : 'Shortcuts'); $('m').setAttribute('aria-label', $('titel').textContent);
   if (d.rad) rad().forEach(function (b, i) { b.onclick = function () { ende('wahl', i); }; p.appendChild(b); });
   else d.punkte.forEach(function (t, i) {
@@ -403,7 +432,9 @@ function baue() {
   fusszeile(fav && d.fuss || [], n); if (!fav && !d.rad && n > 6) $('fuss').className = 'an';
   $('m').className = fav ? 'fav glas' : d.rad ? 'rad glas g' + (d.groesse || 2) + platz(d.platz || 5) : n > 6 ? n === 7 ? 'kz drei zwei' : 'kz drei' : 'kz';
 }
-document.addEventListener('keydown', function (e) {
+function taste(k) { var a = document.querySelector('.fokus'); if (k !== 13) return tasten({ keyCode: k, preventDefault: function () {} }); if (a) a.click(); }
+document.addEventListener('keydown', tasten);
+function tasten(e) {
   if (kl) return kTaste(e); if (mt) return mTaste(e); if (sp) { e.preventDefault(); if (sp.art !== 'hoert') { sMelde(sp, 'zu'); sZu(); } return; } // jede Taste schliesst die Antwort
   if (!d) return; if (d.still) return e.preventDefault(); wach();
   var kn = [].slice.call($('punkte').children), f = [].slice.call($('kurz').children), unten = f.indexOf(document.activeElement) >= 0, l = unten ? f : kn, i = l.indexOf(document.activeElement), k = e.keyCode;
@@ -415,7 +446,7 @@ document.addEventListener('keydown', function (e) {
   else if (spalten && k === 40 && f.length && (i >= spalten || kn.length <= spalten)) { e.preventDefault(); naechster(kn[Math.max(0, i)], f).focus(); }
   else if (spalten && (k === 38 || k === 40)) { e.preventDefault(); i = Math.max(0, i); if (k === 38 && i >= spalten) l[i - spalten].focus(); if (k === 40 && i < spalten && l.length > spalten) l[Math.min(l.length - 1, i + spalten)].focus(); }
   if (k === 13 && e.repeat) e.preventDefault(); // gehaltene Taste waehlt nicht mehrfach
-});
+}
 document.addEventListener('webOSRelaunch', zeige);
 zeige();
 </script>

@@ -112,10 +112,28 @@ lunaSubscribe('devices', 'luna://com.webos.service.bluetooth2/device/getStatus',
   broadcast('devices', state.devices);
 });
 
+// webOS 4 (OLED C9): getForegroundWindowInfo gibt es nicht. Ersatz: die App im Vordergrund, dazu ein offener Dialog des LG
+var WEBOS4 = fs.existsSync(path.join(__dirname, '../webos4')), dialoge4 = {}, unten4 = '', MENUE4 = 'siriremote.menu';
+var ueber4 = WEBOS4 && new (require('./ueberlagerung').Ueberlagerung)(function () { fenster4(); });
+function fenster4() {
+  if (!WEBOS4 || state.foreground === undefined || state.foreground === null) return;
+  if (state.foreground !== MENUE4) unten4 = state.foreground; // unser Menue liegt darueber, das Bild dahinter bleibt
+  var l = unten4 ? [{ appId: unten4, windowType: '_WEBOS_WINDOW_TYPE_CARD' }] : [];
+  if (state.foreground === MENUE4 || menu.offen && menu.offen.da || klingel && klingel.k && klingel.k.seite || mitteilung && mitteilung.offen() && !mitteilung.m.lg) l.push({ appId: MENUE4, windowType: '_WEBOS_WINDOW_TYPE_OVERLAY' });
+  if (Object.keys(dialoge4).length) l.push({ appId: 'com.webos.app.notification', windowType: '_WEBOS_WINDOW_TYPE_ALERT' });
+  fenster({ windows: l.concat(ueber4.fenster()) });
+}
+function dialog4(m) {
+  if (!WEBOS4) return; var a = m.alertInfo || {}, id = a.alertId || a.timestamp || 1;
+  // Die Kennung beim Schliessen kann eine andere sein als beim Oeffnen (alertId oder nur timestamp). Es ist immer nur ein Dialog zu sehen: Schliessen raeumt alle ab
+  if (/close/i.test(m.alertAction || '')) dialoge4 = {}; else if (/open/i.test(m.alertAction || '')) dialoge4[id] = 1; else return;
+  fenster4();
+}
 lunaSubscribe('foreground', 'luna://com.webos.applicationManager/getForegroundAppInfo', { subscribe: true }, function (m) {
   if (m.appId === undefined) return;
+  if (m.appId !== state.foreground) dialoge4 = {}; // ein Dialog ueberlebt den Wechsel der App nicht, sonst blieben die Tasten beim LG
   state.foreground = m.appId;
-  start.fg(m.appId); broadcast('foreground', { appId: m.appId });
+  setImmediate(fenster4); start.fg(m.appId); broadcast('foreground', { appId: m.appId });
   log('[fg]', m.appId);
 });
 
@@ -204,7 +222,7 @@ setInterval(scanHidraw, 2000);
 // Abschalten: Datei "steuerung-aus" neben server.js anlegen (wirkt sofort)
 var OFF_FILE = path.join(__dirname, 'steuerung-aus');
 var control = { enabled: true, ready: false, playState: null, last: null, sent: 0 };
-lunaSubscribe('media', 'luna://com.webos.media/getForegroundAppInfo', { subscribe: true }, function (m) {
+if (!WEBOS4) lunaSubscribe('media', 'luna://com.webos.media/getForegroundAppInfo', { subscribe: true }, function (m) {
   var f = (m.foregroundAppInfo || [])[0];
   // HDMI/Live-TV melden immer 'playing' -> nicht auswertbar, dann wechselt der Mapper selbst ab
   control.playState = f && f.type === 'media' ? f.playState || null : null;
@@ -216,14 +234,28 @@ var bild = {};
 function bildGelesen(m) { if (m.returnValue !== false && bildton.lies(bild, m)) log('[bildton]', bild.bereich, bild.farbton, bild.licht); }
 lunaSubscribe('bildton', 'luna://com.webos.settingsservice/getSystemSettings', Object.assign({ subscribe: true }, bildton.ABO), bildGelesen);
 var menu = new eigenmenue.Menue({ ruhe: function () { return conf.menueZeit; }, belegt: function () { return klingel.aktiv() || mitteilung.offen(); }, wach: function () { return lgAn; }, bilder: function () { return settings.benutzt(conf).map(function (a) { var p = anschluss.port(a); return p ? hdmiBild(p).logo : a; }).filter(function (a) { return /^(APP|ATV|LOGO|EIGEN):/.test(a); }); }, ton: function () { setTimeout(function () { quickmenu.lunaOnce('luna://com.webos.settingsservice/getSystemSettings', bildton.ABO, bildGelesen); }, 1000); return bildton.ton(bild, conf.menueTon); }, log: log, luna: quickmenu.lunaOnce, dialog: new quickmenu.QuickMenu(log), port: PORT, starte: function (p) { ausfuehren(p, function (e) { if (e) log('[menue] Start', e); }); } });
+// webOS 4: Eine vorab geladene oder versteckte Seite behaelt dort die Tasten, der LG wirkt eingefroren (C9, 28.12.2026). Darum erst beim Oeffnen starten und danach beenden
+if (WEBOS4) {
+  menu.tasten = true; menu.erst = menu.frist = 6000; menu.laden = menu.nachladen = function () { menu.laedt = false; };
+  // Das Ende der vorigen Seite meldet der LG manchmal erst, wenn die naechste schon offen ist. Haelt sie ihre Verbindung, lebt sie noch
+  menu.leben = function (ev) {
+    var o = menu.offen; function ende() { eigenmenue.Menue.prototype.leben.call(menu, ev); fenster4(); }
+    if (!ev || ev.appId !== MENUE4 || ev.event !== 'stop' || !o || !o.da) return ende();
+    setTimeout(function () { if (menu.offen !== o || !o.strom) { if (menu.offen === o) ende(); } }, 400);
+  };
+  menu.zu = function (cb) { eigenmenue.Menue.prototype.zu.call(menu, cb || function () {}); setImmediate(fenster4); };
+}
 // Video-Klingel, siehe klingel.js. Siri-Taste und TV-Taste gehoeren ihr, solange sie zu sehen ist
-var klingel = new klingeln.Klingel({ log: log, luna: quickmenu.lunaOnce, port: PORT, konf: function () { return conf.klingel; }, darf: function () { return control.enabled && lgAn && !bildAus; }, vorher: function () { menu.raus(); mitteilung.unterbrich(); }, farbe: function () { return bildton.ton(bild, conf.menueTon); },
+var OHNE_KLINGEL = WEBOS4; // bis auf weiteres: Chrome 53 kann das Bild nicht entpacken (kein WebAssembly)
+var klingel = new klingeln.Klingel({ log: log, luna: quickmenu.lunaOnce, port: PORT, konf: function () { return conf.klingel; }, darf: function () { return !OHNE_KLINGEL && control.enabled && lgAn && !bildAus; }, vorher: function () { menu.raus(); mitteilung.unterbrich(); }, farbe: function () { return bildton.ton(bild, conf.menueTon); },
   ruf: function (d, x, cb) { return satellit.geraet.ruf(d, x, cb); }, dekoder: sprache.dekoder, hinweis: function (t) { satellit.o.hinweis(t); }, pause: function () { return conf.klingel.pause ? filmPause('[klingel]') : null; }, tonAn: tonAn });
+if (WEBOS4) { klingel.fokuslos = true; klingel.fenster = function () { setImmediate(fenster4); }; } // sonst gingen Zurueck und Wischen an den Apple TV (C9, 30.12.2026)
 // Mitteilungen aus Home Assistant, siehe mitteilung.js. Solange nur der Hinweis zu sehen ist, gehen die Tasten weiter an den Film (ohneHinweis)
 var mitteilung = new Mitteilung({ log: log, luna: quickmenu.lunaOnce, port: PORT, konf: function () { return conf.mitteilungen; }, darf: function () { return control.enabled && lgAn && !bildAus; }, farbe: function () { return bildton.ton(bild, conf.menueTon); },
   // Kein anderes Fenster von uns, kein Dialog und keine Tastatur des LG
   frei: function () { return !klingel.aktiv() && !sprechbild.s && !menueDa() && !lgFeld.offen && !(windows || []).some(function (w) { return /ALERT|KEYBOARD/.test(w.windowType); }); },
   sende: function (k) { if (control.enabled) sender.send(k); }, melde: function (n, d) { return satellit.geraet.melde(n, d); } });
+if (WEBOS4) { mitteilung.fokuslos = true; mitteilung.o.geaendert = function () { setImmediate(fenster4); }; }
 function ohneHinweis(l) { l = glh.ohneBalken(l); return mitteilung.nurHinweis() ? (l || []).filter(function (w) { return w.appId !== 'siriremote.menu'; }) : l; }
 function mitteilungAktionen() {
   function zeig(x) { mitteilung.neu(x); }
@@ -233,7 +265,7 @@ function mitteilungAktionen() {
 }
 var tonweg = new Tonweg({ log: log, luna: quickmenu.lunaOnce, file: path.join(__dirname, 'tonweg.json'), gerichtet: function () { satellit.o.hinweis(T('Tonausgang war verstellt und ist wieder richtig')); } });
 // Gleich nach dem Start und noch einmal, falls der LG da noch nicht antwortet
-function tonPruefen() { [5000, 45000].forEach(function (ms) { setTimeout(function () { if (!lgAn) return; tonweg.nachholen(); tonweg.pruefe(conf.klingel.tonStart); }, ms); }); }
+function tonPruefen() { [5000, 45000].forEach(function (ms) { setTimeout(function () { if (!lgAn) return; tonweg.nachholen(); if (!OHNE_KLINGEL) tonweg.pruefe(conf.klingel.tonStart); }, ms); }); }
 tonPruefen();
 function tonAn() { var m = /^com\.webos\.app\.(hdmi[1-4])$/.exec(state.foreground || ''); return conf.klingel.tonweg && (m || tonweg.gemeinsam !== false) ? tonweg.an(m ? m[1] : 'alle') : null; }
 // Film auf dem Apple TV anhalten, wenn er hinter der Klingelansicht oder Sprachanzeige liegt -> Funktion zum Weiterlaufen; null, wenn er vorher sicher stand
@@ -272,7 +304,12 @@ var start = new Start({ log: log, ziel: function () { return conf && control.ena
   grund: function (cb) { quickmenu.lunaOnce('luna://com.webos.service.tvpower/power/getPowerOnReason', {}, function (m) { cb(m.reason); }); },
   frisch: function () { try { if (fs.existsSync(START_MARKE)) return false; fs.writeFileSync(START_MARKE, ''); return parseFloat(fs.readFileSync('/proc/uptime', 'utf8')) < 120; } catch (e) { return false; } } });
 function sent(key, ok) { control.last = { key: key, ok: ok, t: Date.now() }; broadcast('sent', control.last); }
-lunaSubscribe('alerts', 'luna://com.webos.notification/getAlertNotification', { subscribe: true }, function (m) { menu.onAlert(m); pinDialog.onAlert(m); freigaben.onAlert(m); mitteilung.onAlert(m); });
+lunaSubscribe('alerts', 'luna://com.webos.notification/getAlertNotification', { subscribe: true }, function (m) { dialog4(m); menu.onAlert(m); pinDialog.onAlert(m); freigaben.onAlert(m); mitteilung.onAlert(m); });
+// webOS 4: Lauter und Leiser an ein Audiosystem am ARC im Takt, siehe lautakt.js
+var tonAusgang = '', lautakt = new (require('./lautakt').Lautakt)({ sende: function (k) { return control.enabled && sender.send(k); }, an: function () { return WEBOS4 && tonAusgang === 'external_arc'; } });
+if (WEBOS4) lunaSubscribe('tonausgang', 'luna://com.webos.settingsservice/getSystemSettings', { category: 'sound', keys: ['soundOutput'], subscribe: true }, function (m) {
+  var a = (m.settings || {}).soundOutput; if (a && a !== tonAusgang) { tonAusgang = a; log('[tonweg] Ausgang', a); }
+});
 var mapper = new lgkeys.Mapper({
   frueh: function (a, addr, ja) { if (!ja) return menu.verwirf(); if (control.enabled && lgAn && !bildAus && (a === 'FAV' || a === 'MENU')) menu.bereit(a === 'FAV' ? favSeite(addr) : menuSeite(addr)); },
   mapFor: function (ev) { var m = belegung[ev.address] || belegung.alle; return ev.name === 'Siri' && siriWeg(true, ev.address) ? Object.assign({}, m, { Siri: Object.assign({ warten: true }, m.Siri) }) : m; },
@@ -284,7 +321,7 @@ var mapper = new lgkeys.Mapper({
     ausfuehren(ruf, function (e) { log('[start]', a, e ? 'Fehler: ' + e : 'ok'); sent(label(a), !e); });
   },
   // Faehrt der LG nachts neu hoch und bleibt im Standby, gibt es seinen Tasten-Socket noch nicht: Dann schaltet Ein/Aus ueber tvpower ein
-  send: function (k) { return control.enabled && (k === 'MUTE' && tonAtv() ? stummAtv() : sender.send(k) || (k === 'POWER' && !lgAn && (weck.schalteEin(), true))); },
+  send: function (k, halten) { return control.enabled && (/^VOLUME/.test(k) ? lautakt.send(k, halten) : k === 'MUTE' && tonAtv() ? stummAtv() : sender.send(k) || (k === 'POWER' && !lgAn && (weck.schalteEin(), true))); },
   press: function (k, down) { return (control.enabled || !down) && halter.set(k, down); },
   isPlaying: function () { return control.playState === null ? null : control.playState === 'playing'; },
   onSent: function (k, ok) {
@@ -302,15 +339,17 @@ var mapper = new lgkeys.Mapper({
 var windows = null;
 // Anschluss, der gerade gesteuert wird, 0 = keiner (Tasten an den LG)
 function cecPort() { for (var i = 1; i <= 4; i++) if (conf && conf.cec[i - 1] && atvkeys.onlyApp(ohneHinweis(windows), 'com.webos.app.hdmi' + i)) return i; return 0; }
-function atvActive() { return cecPort() > 0; }
+// webOS 4 laesst uns keine CEC-Tasten senden. Ohne Netzverbindung gehen sie darum an den LG, der sie per SIMPLINK selbst weitergibt
+function atvActive() { return cecPort() > 0 && (!WEBOS4 || atvDirekt() && !!netz && netz.ready); }
 function istAppleTv() { var p = cecPort(); return p > 0 && p === conf.atvPort; }
-lunaSubscribe('fenster', 'luna://com.webos.surfacemanager/getForegroundWindowInfo', { subscribe: true }, function (m) {
+if (!WEBOS4) lunaSubscribe('fenster', 'luna://com.webos.surfacemanager/getForegroundWindowInfo', { subscribe: true }, fenster);
+function fenster(m) {
   if (!m.windows) return;
   var a = windows ? cecPort() : null; windows = m.windows;
   var b = cecPort();
   if (a !== b) log('[ziel]', b ? 'HDMI ' + b : 'LG', windows.map(function (w) { return w.appId; }).join(' + '));
   netzWunsch(); if (pinDialog) pinZeigen();
-});
+}
 var atvSender = new atvkeys.Sender(quickmenu.lunaOnce, log, new atvkeys.Helper(path.join(__dirname, 'cechalten'), log));
 var umschalter = new atvkeys.Switcher(log);
 var atvMapper = new lgkeys.Mapper({
@@ -377,7 +416,9 @@ function pinZeigen() { pinDialog.setze(pinWunsch && atvImBild() ? pinWunsch : nu
 var pinDialog = new quickmenu.PinDialog(log, 'io.github.chochb.remoteproxy', function () { koppeln.uebernehmen(); });
 var APP_ID = 'io.github.chochb.remoteproxy', PIN_BILD = '/tmp/siriremote-pin.bmp', appVorher = false;
 function luna(url, p) { return new Promise(function (ok, no) { quickmenu.lunaOnce(url, p, function (m) { if (m.returnValue === false) no(new Error(m.errorText || 'luna')); else ok(m); }); }); }
-var atvTasten = new Tasten({ link: { key: function (k, down) { return !!netz && netz.key(k, down); } }, cec: atvMapper,
+// Kommt eine Taste nicht ueber das Netz: sonst per CEC, auf webOS 4 an den LG (SIMPLINK, siehe atvActive). Lautstaerke fiele auch per CEC weg
+var ohneNetz = !WEBOS4 ? atvMapper : { release: function (n) { mapper.release(n); }, button: function (ev) { if (!/^Vol/.test(ev.name)) mapper.button(ev); } };
+var atvTasten = new Tasten({ link: { key: function (k, down) { return !!netz && netz.key(k, down); } }, cec: ohneNetz,
   direkt: function (name) { return /^Vol/.test(name) ? tonAtv() : atvDirekt(); },
   onSent: function (k) {
     umschalter.key(k); control.last = { key: 'Apple TV: ' + k, ok: true, t: Date.now() }; control.sent++;
@@ -387,7 +428,7 @@ var router = new atvkeys.Router({ lg: mapper, atv: atvTasten, active: atvActive,
   eigen: new atvkeys.Eigen({ lg: mapper, atv: atvTasten, belegung: function (ev) { return belegung[ev.address] || belegung.alle; } }), geraet: new cecmenue.Geraet({
     port: cecPort, apple: function (p) { return p === conf.atvPort; }, belegung: function (p) { return conf.hdmi[p - 1]; }, allgemein: function (ev) { return belegung[ev.address] || belegung.alle; },
     dort: function (n, down) { atvTasten.button({ name: n, down: down }); },
-    home: function () { atvMapper.out('HOME'); }, sende: cecSende, lg: function (a, addr) { mapper.out(a, addr); } }) });
+    home: function () { if (!WEBOS4) return atvMapper.out('HOME'); atvTasten.button({ name: 'TV', down: true }); atvTasten.button({ name: 'TV', down: false }); }, sende: cecSende, lg: function (a, addr) { mapper.out(a, addr); } }) });
 // CEC-Funktion ans Geraet senden. Was das Geraet ablehnt, zeigt der LG als Hinweis und die App in der Auswahl
 function cecSende(id, port) {
   if (!control.enabled) return;
@@ -422,7 +463,7 @@ function atvDirekt() { return control.enabled && conf.atvNetz && istAppleTv(); }
 function wischen(addr) {
   function regel() { return settings.fuer(conf, addr).touch; }
   // Pfeil aus einem Wisch: gleicher Weg wie eine Taste, im App-Umschalter gedreht
-  function pfeil(ev) { if (ev.down) { log('[touch]', ev.name); benutzt(addr); } var w = umschalter.swipe(ev, istAppleTv(), addr); w.address = addr; merge.button('wisch ' + addr, w); }
+  function pfeil(ev) { if (ev.down) { log('[touch]', ev.name); benutzt(addr); } var w = umschalter.swipe(ev, istAppleTv(), addr); w.address = addr; if (!menu.taste('wisch ' + addr, ev.name, ev.down) && !klingel.taste('wisch ' + addr, ev.name, ev.down) && !mitteilung.taste('wisch ' + addr, ev.name, ev.down)) merge.button('wisch ' + addr, w); }
   if (!swipes[addr]) {
     swipes[addr] = new finger.Weiche(new touch.Touch(pfeil), new finger.Finger({ platz: fingerPlatz, aktiv: atvDirekt, taste: pfeil,
       sende: function (x, y, was, zeit) { return !!netz && netz.touch(x, y, was, zeit); },
@@ -573,7 +614,7 @@ var stand = new akku.Akku({ name: function (a) { return rufname.lang(a); }, file
   jedesmal: function () { return conf.akkuAn; }, laden: function () { return conf.akkuLaden; }, neu: function () { melden(); }, gesperrt: function (a) { return sperren.ist(a); }, kalt: function () { try { return parseFloat(fs.readFileSync('/proc/uptime', 'utf8')) < 180; } catch (e) { return false; } } });
 // Alle offenen Seiten bekommen den neuen Stand; ohne offene Seite gar nicht erst zusammenstellen
 function melden() { if (clients.length) broadcast('settings', settingsState()); }
-function settingsState() { var zg = zugang.liste(); var mitRing = setup.remotes().filter(function (r) { return r.ring; }).map(function (r) { return r.address; }); return { freigaben: zg, settings: conf, akku: stand.liste(weck ? weck.addrs : [], weck ? weck.gen1 : {}).map(function (r) { r.name = rufname.name(r.address); r.vorgabe = rufname.vorgabe(r.address); r.gen = weck.gen1[r.address] ? 1 : 2; r.ring = mitRing.indexOf(r.address) >= 0; r.gesperrt = sperren.ist(r.address); return r; }), aktiv: aktiv, namen: { max: namen.MAX, vorschlag: namen.VORSCHLAG.map(function (n) { return T(n); }) }, nacht: nacht ? nacht.stand() : null, geraete: inputs.filter(function (d) { return /^HDMI_/.test(d.id) && d.steckt; }).map(function (d) { return { port: d.port, label: settings.inputName(inputs, d.port), cec: d.cec.map(function (n) { return n || T('Ger\u00e4t'); }) }; }), cecMenue: cecmenue.LISTE.map(function (x) { return { id: x[0], label: T(x[1]), sym: icons.fuer('CEC1' + x[0].slice(3)) }; }), hdmiTasten: { alle: cecmenue.TASTEN, atv: cecmenue.AM_APPLETV }, atvFund: inputs.filter(function (d) { return /^HDMI_/.test(d.id) && d.steckt && istApple(d); }).map(function (d) { return d.port; }), cecNein: [1, 2, 3, 4].map(function (n) { return cecNein.liste(n); }), sprache: { code: i18n.code(), liste: i18n.LISTE }, defaults: settings.DEFAULTS, catalog: catalog().map(function (c) { var p = anschluss.port(c.id), b = p && hdmiBild(p); c.sym = b ? b.sym : icons.fuer(c.id); if (b) c.logo = b.logo; return c; }), hdmiBild: [1, 2, 3, 4].map(function (p) { var b = hdmiBild(p); b.auto = anschluesse.auto(hdmiEingang(p), p === conf.atvPort); b.eigen = anschluesse.eigen(p); b.name = marken.name(b.sym); return b; }), hdmiWahl: anschluesse.liste(), sym: symPfade(), menuMax: settings.MENU_MAX, favMax: settings.FAV_MAX, icons: icons.liste(), iconVorgabe: iconVorgabe(), inputs: [1, 2, 3, 4].map(function (n) { return settings.inputName(inputs, n); }), touchFileOff: !touchOn, atvGekoppelt: netz ? netz.creds.device_name : null, atvApps: atvApps.liste.length, atv: koppeln.state(), ha: satellit ? satellit.geraet.zustand() : {}, siri: apple ? apple.zustand() : {} }; }
+function settingsState() { var zg = zugang.liste(); var mitRing = setup.remotes().filter(function (r) { return r.ring; }).map(function (r) { return r.address; }); return { freigaben: zg, ohneKlingel: OHNE_KLINGEL, settings: conf, akku: stand.liste(weck ? weck.addrs : [], weck ? weck.gen1 : {}).map(function (r) { r.name = rufname.name(r.address); r.vorgabe = rufname.vorgabe(r.address); r.gen = weck.gen1[r.address] ? 1 : 2; r.ring = mitRing.indexOf(r.address) >= 0; r.gesperrt = sperren.ist(r.address); return r; }), aktiv: aktiv, namen: { max: namen.MAX, vorschlag: namen.VORSCHLAG.map(function (n) { return T(n); }) }, nacht: nacht ? nacht.stand() : null, geraete: inputs.filter(function (d) { return /^HDMI_/.test(d.id) && d.steckt; }).map(function (d) { return { port: d.port, label: settings.inputName(inputs, d.port), cec: d.cec.map(function (n) { return n || T('Ger\u00e4t'); }) }; }), cecMenue: cecmenue.LISTE.map(function (x) { return { id: x[0], label: T(x[1]), sym: icons.fuer('CEC1' + x[0].slice(3)) }; }), hdmiTasten: { alle: cecmenue.TASTEN, atv: cecmenue.AM_APPLETV }, atvFund: inputs.filter(function (d) { return /^HDMI_/.test(d.id) && d.steckt && istApple(d); }).map(function (d) { return d.port; }), cecNein: [1, 2, 3, 4].map(function (n) { return cecNein.liste(n); }), sprache: { code: i18n.code(), liste: i18n.LISTE }, defaults: settings.DEFAULTS, catalog: catalog().map(function (c) { var p = anschluss.port(c.id), b = p && hdmiBild(p); c.sym = b ? b.sym : icons.fuer(c.id); if (b) c.logo = b.logo; return c; }), hdmiBild: [1, 2, 3, 4].map(function (p) { var b = hdmiBild(p); b.auto = anschluesse.auto(hdmiEingang(p), p === conf.atvPort); b.eigen = anschluesse.eigen(p); b.name = marken.name(b.sym); return b; }), hdmiWahl: anschluesse.liste(), sym: symPfade(), menuMax: settings.MENU_MAX, favMax: settings.FAV_MAX, icons: icons.liste(), iconVorgabe: iconVorgabe(), inputs: [1, 2, 3, 4].map(function (n) { return settings.inputName(inputs, n); }), touchFileOff: !touchOn, atvGekoppelt: netz ? netz.creds.device_name : null, atvApps: atvApps.liste.length, atv: koppeln.state(), ha: satellit ? satellit.geraet.zustand() : {}, siri: apple ? apple.zustand() : {} }; }
 // Einrichtung (onboarding.html): Siri Remote koppeln, LG-Einstellungen; Verlauf als Ereignis "setup"
 var probe = new Tastentest({ log: log, lgAn: function () { return lgAn; } });
 var setup = new einrichten.Setup({ log: log, test: function (an) { probe.setze(an); }, vergessen: function (a) { sperren.vergiss(a); siri.vergiss(a); weck.vergiss(a); stand.vergiss(a); rufname.vergiss(a); eigeneWeg(a); if (aktiv === a) aktiv = null; if (swipes[a]) { swipes[a].end(); delete swipes[a]; } broadcast('remote-link', siri.state.link); melden(); }, emit: function (s) { broadcast('setup', s); if (!s.laeuft && weck) weck.nachholen(); }, luna: quickmenu.lunaOnce, dir: path.join(__dirname, '../hcifilter'), merk: path.join(__dirname, 'lg-werte-vorher.json') });
@@ -633,9 +674,9 @@ function klingelSchalter(an) {
 }
 // Eigene Entitaeten in Home Assistant, neue nur hinten anhaengen
 function haEigene() {
-  return [{ id: 'video_klingel', name: 'Video-Klingel', icon: 'mdi:doorbell-video', an: function () { return conf.klingel.an; }, tu: klingelSchalter },
-    { id: 'klingel_probe', name: 'Klingel Probe', icon: 'mdi:television-play', art: 2, tu: function () { log('[klingel] Probe aus Home Assistant', klingel.klingelt(true) ? '' : 'nicht moeglich'); } },
-    { id: 'klingel_testton', name: 'Klingel Testton', icon: 'mdi:volume-high', art: 2, tu: function () { log('[klingel] Testton aus Home Assistant', klingel.klingelt('ton') ? '' : 'nicht moeglich'); } },
+  return [{ id: 'video_klingel', name: 'Video-Klingel', icon: 'mdi:doorbell-video', weg: OHNE_KLINGEL, an: function () { return conf.klingel.an; }, tu: klingelSchalter },
+    { id: 'klingel_probe', name: 'Klingel Probe', icon: 'mdi:television-play', weg: OHNE_KLINGEL, art: 2, tu: function () { log('[klingel] Probe aus Home Assistant', klingel.klingelt(true) ? '' : 'nicht moeglich'); } },
+    { id: 'klingel_testton', name: 'Klingel Testton', icon: 'mdi:volume-high', weg: OHNE_KLINGEL, art: 2, tu: function () { log('[klingel] Testton aus Home Assistant', klingel.klingelt('ton') ? '' : 'nicht moeglich'); } },
     { id: 'remoteproxy_update', name: 'RemoteProxy', icon: 'mdi:remote-tv', art: 1, stand: function () { return update.stand(); }, tu: function (los) { log('[update] Home Assistant:', los ? 'installieren' : 'nachsehen'); if (los) update.installiere(); else update.pruefe(); } }];
 }
 var update = new Update({ log: log, version: VERSION, datei: path.join(__dirname, 'update.json'), neu: function () { satellit.geraet.zeige(); }, gebraucht: function () { return satellit.geraet.hoert(); }, sagen: function (t) { if (lgAn) hinweis(t); },
@@ -644,16 +685,20 @@ var update = new Update({ log: log, version: VERSION, datei: path.join(__dirname
     if (setup.state().laeuft) return T('Gerade wird gekoppelt, versuche es danach noch einmal');
     if (klingel.aktiv()) return T('Gerade klingelt es, versuche es danach noch einmal'); return '';
   } });
-var satellit = new sprache.Sprache({ web: PORT, feld: textfeld, bild: sprechbild, stimme: function () { return conf.stimme; }, eigene: haEigene, staende: function () { update.faellig(); }, aktionen: mitteilungAktionen, log: log, abos: function () { return (conf.klingel.an ? [conf.klingel.sensor] : []).concat(klingelPruefung.abos()); }, wert: function (e, z) { klingel.zustand(e, z); klingelPruefung.wert(e, z); }, wertWeg: function () { klingel.vergiss(); klingelPruefung.vergiss(); }, konf: path.join(__dirname, 'sprache.json'), ip: function () { return process.env.SPRACHE_IP || mdns.eigeneIp(); }, zustand: function () { broadcast('ha', satellit.geraet.zustand()); }, port: process.env.SPRACHE_PORT ? +process.env.SPRACHE_PORT : undefined,
+var satellit = new sprache.Sprache({ web: PORT, feld: textfeld, bild: sprechbild, stimme: function () { return conf.stimme; }, eigene: haEigene, staende: function () { update.faellig(); }, aktionen: mitteilungAktionen, log: log, abos: function () { return (conf.klingel.an && !OHNE_KLINGEL ? [conf.klingel.sensor] : []).concat(klingelPruefung.abos()); }, wert: function (e, z) { klingel.zustand(e, z); klingelPruefung.wert(e, z); }, wertWeg: function () { klingel.vergiss(); klingelPruefung.vergiss(); }, konf: path.join(__dirname, 'sprache.json'), ip: function () { return process.env.SPRACHE_IP || mdns.eigeneIp(); }, zustand: function () { broadcast('ha', satellit.geraet.zustand()); }, port: process.env.SPRACHE_PORT ? +process.env.SPRACHE_PORT : undefined,
   name: 'siri-remote', anzeige: 'Siri Remote', mac: esphome.mac(), version: VERSION, datei: path.join(__dirname, 'esphome-schluessel.json'), dekoder: sprache.dekoder, kodierer: sprache.kodierer, weg: siriWeg, apple: function () { return apple; }, neuKodieren: function () { return fs.existsSync(path.join(__dirname, 'siri-neu-kodieren')); }, an: function () { return control.enabled && lgAn; },
   hinweis: function (t) { hinweis(t.slice(0, 200), function (m) { if (!m.returnValue) log('[sprache] Hinweis', m.errorText || ''); }); } });
 update.start();
 setTimeout(function () { satellit.vorab(); }, 8000);
-var weck = new woble.Arm({ log: log, off: path.join(__dirname, 'weckfilter-aus'), merk: path.join(__dirname, 'remote-adresse'),
+var weck = new woble.Arm({ log: log, immer: WEBOS4, pausezeit: function () { return nacht ? nacht.zeit : null; }, off: path.join(__dirname, 'weckfilter-aus'), merk: path.join(__dirname, 'remote-adresse'),
   ein: function () { quickmenu.lunaOnce('luna://com.webos.service.tvpower/power/powerOn', { reason: 'remoteKey' }, function (m) { if (m.returnValue !== true) log('[weckfilter] powerOn', m.errorText || JSON.stringify(m)); }); }, handle: function (a) { return siri.handle(a); },
   dauer: function (a) { return sperren.ist(a); }, pause: function () { return setup.state().laeuft; } });
+// Bisher nur am C9 gesehen, darum nur dort
+var haenger = WEBOS4 && new (require('./haenger').Haenger)({ log: log, darf: function (a) { return lgAn && !weck.zu && !setup.state().laeuft && !sperren.ist(a); }, neustart: function () {
+  spawn('sh', [path.join(__dirname, '../hcifilter/hcifilter_on.sh')], { detached: true, stdio: 'ignore' }).on('error', function (e) { log('[haenger]', e.message); }).on('exit', function (c) { log('[haenger] Bluetooth neu gestartet, Code', c); }).unref();
+} });
 var siri = remote.connect(process.env.HCIFILTER_SOCK || '/tmp/hcifilter.sock', function (type, data, addr) { // addr: welche Remote, null = nur der Socket
-  if (type === 'link') { log('[remote]', JSON.stringify(data)); var vorher = weck.addrs.join(); weck.link(data); var lud = addr && stand.verbunden(addr, data.connected); if (lud || weck.addrs.join() !== vorher) melden(); if (addr && !data.connected) { wischen(addr).end(); tipp.weg(addr); } return broadcast('remote-link', siri.state.link); }
+  if (type === 'link') { log('[remote]', JSON.stringify(data)); var vorher = weck.addrs.join(); weck.link(data); if (haenger) haenger.link(data); var lud = addr && stand.verbunden(addr, data.connected); if (lud || weck.addrs.join() !== vorher) melden(); if (addr && !data.connected) { wischen(addr).end(); tipp.weg(addr); } return broadcast('remote-link', siri.state.link); }
   if (type === 'kabel') { stand.kabel(addr, data.an, data.roh, rufname.name(addr)); return melden(); }
   if (type === 'battery') { stand.meld(addr, data.pct, rufname.name(addr)); return melden(); }
   if (type === 'audio') { if (!sperren.ist(addr) && !klingel.audio(addr, data)) satellit.audio(addr, data); return; } // nie ins Log oder an die Seite
@@ -668,7 +713,7 @@ var siri = remote.connect(process.env.HCIFILTER_SOCK || '/tmp/hcifilter.sock', f
   if (type === 'button' && data.down) { benutzt(addr); if (lgAn && data.name !== 'Power') start.taste(); }
   // Nach "Bildschirm aus" holt jede Taste ausser Lautstaerke und Stumm das Bild zurueck
   if (type === 'button' && data.down && bildAus && !/^(Vol|Mute|Power)/.test(data.name)) quickmenu.lunaOnce('luna://com.webos.service.tvpower/power/turnOnScreen', {}, function (m) { if (!m.returnValue) log('[bild] an', m.errorText || ''); });
-  if (type === 'button') { log('[remote]', addr.slice(-5), data.name, data.down ? 'gedrueckt' : 'losgelassen'); tipp.button(addr, data); wischen(addr).button(data); menu.finger.button(addr, data); if (!ringTaste(addr, data) && !probe.schluckt(addr, data) && !weck.taste(data)) merge.button(addr, data); }
+  if (type === 'button') { log('[remote]', addr.slice(-5), data.name, data.down ? 'gedrueckt' : 'losgelassen'); tipp.button(addr, data); wischen(addr).button(data); menu.finger.button(addr, data); if (!ringTaste(addr, data) && !menu.taste(addr, data.name, data.down) && !probe.schluckt(addr, data) && !weck.taste(data)) merge.button(addr, data); }
   if (type === 'touch') {
     var frei = touchOn && !weck.zu && !probe.aktiv(), rad = frei && radTouch(addr, data); // weck.zu: LG ist aus
     tippTouch(addr, data, frei && !rad);
@@ -679,7 +724,7 @@ var siri = remote.connect(process.env.HCIFILTER_SOCK || '/tmp/hcifilter.sock', f
 var bildAus = false;
 lunaSubscribe('power', 'luna://com.webos.service.tvpower/power/getPowerState', { subscribe: true }, function (m) {
   if (!m.state) return;
-  bildAus = m.state === 'Screen Off'; weck.power(m.state, m.processing); var warAn = lgAn; lgAn = !/Standby|Suspend|Power Off/.test(m.state); if (lgAn && !warAn) { menu.an(); tonPruefen(); } if (!lgAn || bildAus) { klingel.ende('LG aus'); mitteilung.aus(); } netzWunsch(); stand.zeigeBald(); start.power(m);
+  bildAus = m.state === 'Screen Off'; weck.power(m.state, m.processing); var warAn = lgAn; lgAn = !/Standby|Suspend|Power Off|Reboot/.test(m.state); if (lgAn && !warAn) { menu.an(); tonPruefen(); } if (!lgAn || bildAus) { klingel.ende('LG aus'); mitteilung.aus(); } netzWunsch(); stand.zeigeBald(); start.power(m);
 });
 
 // Nur ohne eigenen Weckfilter (C5): Mit ihm steuert woble.js den Standby selbst
@@ -808,7 +853,7 @@ var server = http.createServer(function (req, res) {
   if (url === '/api/menue/meldung') { // vom eigenen Menue, nur am TV; ausgewiesen durch das Token aus dem Start
     if (req.method !== 'POST' || !zugang.local(req)) return answer(res, 403, { error: M('nur am TV') });
     var text = ''; req.on('data', function (d) { text += d; if (text.length > 1000) req.destroy(); });
-    return req.on('end', function () { var ok = false; try { var mm = JSON.parse(text); ok = klingel.meldung(mm) || mitteilung.meldung(mm) || sprechbild.meldung(mm) || menu.meldung(mm); } catch (e) {} answer(res, ok ? 200 : 403, {}); });
+    return req.on('end', function () { var ok = false; try { var mm = JSON.parse(text); ok = klingel.meldung(mm) || mitteilung.meldung(mm) || sprechbild.meldung(mm) || menu.meldung(mm); if (ok) setImmediate(fenster4); } catch (e) {} answer(res, ok ? 200 : 403, {}); });
   }
   if (url === '/api/mitteilung/strom') { // Stand fuer die Ansicht der Mitteilung
     if (!zugang.local(req) || !mitteilung.verbinde((/[?&]token=([0-9a-f]+)/.exec(req.url) || [])[1], res)) return answer(res, 403, { error: M('nur am TV') });
@@ -945,5 +990,5 @@ server.on('error', function (e) { log('HTTP', e.message); process.exit(1); });
 server.listen(PORT, '0.0.0.0', function () { log('RemoteProxy', VERSION, 'lauscht auf', PORT); });
 // Menue bereithalten; etwas spaeter, damit die App-Liste fuer die Logos da ist
 setTimeout(function () { menu.vorab(); }, 4000);
-lunaSubscribe('menue', 'luna://com.webos.applicationManager/getAppLifeEvents', { subscribe: true }, function (m) { menu.leben(m); });
+lunaSubscribe('menue', 'luna://com.webos.applicationManager/getAppLifeEvents', { subscribe: true }, function (m) { menu.leben(m); if (ueber4) ueber4.ereignis(m); });
 process.on('uncaughtException', function (e) { log('uncaught', e.stack || e); });

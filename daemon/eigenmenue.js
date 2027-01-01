@@ -118,9 +118,16 @@ Menue.prototype.klick = function () { var o = this.offen; if (o && o.rad && o.da
 Menue.prototype.sagRad = function (o) { if (o.strom) o.strom.write('data: ' + o.i + '\n\n'); };
 // Die Seite haelt eine Verbindung offen, darueber kommt die Auswahl (Server-Sent Events). false = Token gilt nicht
 Menue.prototype.radStrom = function (token, res) {
-  var o = this.offen; if (!o || !o.rad || token !== o.token) return false;
+  var o = this.offen; if (!o || !o.rad && !this.tasten || token !== o.token) return false; // tasten: webOS 4, siehe taste()
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); res.write(':\n\n');
   o.strom = res; res.on('close', function () { if (o.strom === res) o.strom = null; }); if (o.i >= 0) this.sagRad(o); return true;
+};
+// webOS 4: Tasten der Siri Remote ueber den Strom an die Seite, sie hat nicht immer den Fokus. true = verbraucht, Loslassen gehoert dazu
+var CODE = { Up: 38, Down: 40, Left: 37, Right: 39, Select: 13, Back: 461 };
+Menue.prototype.taste = function (addr, name, down) {
+  var o = this.offen, k = addr + name, u = this.unten || (this.unten = {}); if (!down) { var war = u[k]; delete u[k]; return !!war; }
+  if (!this.tasten || !CODE[name] || !o || !o.da || !o.strom) return false;
+  u[k] = true; o.strom.write('data: taste ' + CODE[name] + '\n\n'); return true;
 };
 // Meldung der Seite: { token, was: da | zu | wahl | steht, i }, steht: Auswahl per Taste oder Zeiger geaendert. false = gehoert zu keinem offenen Menue
 Menue.prototype.meldung = function (m) {
@@ -132,4 +139,4 @@ Menue.prototype.meldung = function (m) {
   if (m.was === 'wahl') { var p = Number.isInteger(m.i) && o.punkte[m.i]; if (!p) return false; this.log('[menue] gewaehlt', p.label); this.starte(p); } else this.log('[menue] geschlossen');
   return true;
 };
-module.exports = { Menue: Menue, APP: APP };
+module.exports = { CODE: CODE, Menue: Menue, APP: APP };

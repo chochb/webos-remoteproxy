@@ -13,6 +13,7 @@ assert.strictEqual(L.findDevice('N: Name="LGE RCU"\nH: Handlers=kbd event1 \n\nN
 assert.strictEqual(L.findDevice('N: Name="LGE RCU"\nH: Handlers=kbd event1 \n'), null);
 assert.strictEqual(L.inputEvent(28, 1, 'arm').toString('hex'), '000000000000000001001c0001000000' + '00000000000000000000000000000000');
 assert.strictEqual(L.inputEvent(28, 1, 'arm64').toString('hex'), '0000000000000000' + '000000000000000001001c0001000000' + '000000000000000000000000000000000000000000000000'); // 64-Bit-Node: 24 Byte je Ereignis
+process.env.CEC0 = '/dev/null'; // mit dem Ordner webos4 prueft Helper, ob es CEC gibt
 var h = new L.Holder(function () {}, '/gibtsnicht'); assert.strictEqual(h.set('ENTER', true), false);
 h.fd = 99; assert.strictEqual(h.set('POWER', true), false); assert.strictEqual(h.set('constructor', true), false);
 // Wiederholung wie bei der Magic Remote, endet beim Loslassen

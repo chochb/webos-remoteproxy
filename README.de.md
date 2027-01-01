@@ -74,12 +74,14 @@ RemoteProxy läuft auf gerooteten LG-TVs mit webOS. Die Remotes verbinden sich p
 - Benutzung auf eigene Gefahr, ohne Gewähr.
 
 ## Geräte
-| | LG OLED CX (OLED55CX9LA) | LG OLED C5 (65") |
-|---|---|---|
-| webOS | 5.6.0 | 10.3.1 |
-| Siri Remote 1. Generation, schwarz (mit und ohne weißen Ring) | ✅ | ✅ |
-| Siri Remote 2. Generation, silber, Lightning | ✅ | ✅ |
-| Siri Remote 3. Generation, silber, USB-C | ✅ | ✅ |
+| | LG OLED C9 (OLED65C97LA) | LG OLED CX (OLED55CX9LA) | LG OLED C5 (65") |
+|---|---|---|---|
+| webOS | 4.10.2 | 5.6.0 | 10.3.1 |
+| Siri Remote 1. Generation, schwarz (mit und ohne weißen Ring) | nicht getestet | ✅ | ✅ |
+| Siri Remote 2. Generation, silber, Lightning | ✅ | ✅ | ✅ |
+| Siri Remote 3. Generation, silber, USB-C | nicht getestet | ✅ | ✅ |
+
+Der C9 braucht ein paar [zusätzliche Schritte](#webos-4-experimentell).
 
 Der C5 schaltet sich zwischen 1 und etwa 6 Uhr ganz ab. Mit der Option „Nachts einschaltbar“ bleibt er für die Remote erreichbar und braucht mehr Strom.
 
@@ -115,6 +117,14 @@ Das [Skript](install.sh) lädt das neueste Release, vergleicht die Prüfsumme un
 1. Magic Remote bereithalten und die App „RemoteProxy“ öffnen.
 2. „Prüfen“ wählen. Passt der Fernseher, folgt „Einrichten“. Schlägt etwas fehl, wird der alte Zustand wiederhergestellt.
 3. Danach in der App die Siri Remote koppeln. War sie an einem Apple TV gekoppelt, den Hinweisen genau folgen, sonst holt er sie zurück.
+
+### webOS 4 (experimentell)
+Getestet auf einem OLED C9 (webOS 4.10, MT7668) mit einer Remote der 2. Generation. webOS 4 bringt node 0.12 mit, das ist zu alt. Darum muss vor „Prüfen“ ein eigenes Node 16 auf dem Fernseher liegen:
+```sh
+tools/build_node4.sh
+ssh root@<TV-IP> 'tar -xzf - -C /media/developer' < dist/c9-node.tar.gz
+```
+RemoteProxy kann auf dieser webOS-Version selbst keine HDMI-CEC-Tasten senden. Ohne Netzverbindung zum Apple TV gehen die Tasten an den Fernseher, der die einfachen per SIMPLINK weitergibt. Der App-Umschalter braucht die Netzverbindung. Quick Start+ einschalten, damit die Remote den Fernseher wecken kann. Das Wecken aus dem Tiefschlaf klappt unter webOS 4, auch nach einer ganzen Nacht. Hat sich der Fernseher im Standby selbst neu gestartet, weckt ihn dieses eine Mal nur die LG-Fernbedienung: Er schläft wieder ein, bevor RemoteProxy gestartet ist. Die Video-Klingel ist auf webOS 4 vorerst abgeschaltet.
 
 ### Aktualisieren
 Eine neuere Version auf demselben Weg darüber installieren und die App öffnen, sie bietet dann „Aktualisieren“ an. Bis 1.0.1 hatte die App eine andere Kennung: die neue daneben installieren und dort „Aktualisieren“ wählen. Kopplungen und Einstellungen bleiben, die alte App wird entfernt.

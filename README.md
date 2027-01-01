@@ -74,12 +74,14 @@ RemoteProxy runs on rooted LG TVs with webOS. The remotes connect to the TV over
 - Use at your own risk, without any warranty.
 
 ## Devices
-| | LG OLED CX (OLED55CX9LA) | LG OLED C5 (65") |
-|---|---|---|
-| webOS | 5.6.0 | 10.3.1 |
-| Siri Remote 1st generation, black (with and without the white ring) | ✅ | ✅ |
-| Siri Remote 2nd generation, silver, Lightning | ✅ | ✅ |
-| Siri Remote 3rd generation, silver, USB-C | ✅ | ✅ |
+| | LG OLED C9 (OLED65C97LA) | LG OLED CX (OLED55CX9LA) | LG OLED C5 (65") |
+|---|---|---|---|
+| webOS | 4.10.2 | 5.6.0 | 10.3.1 |
+| Siri Remote 1st generation, black (with and without the white ring) | not tested | ✅ | ✅ |
+| Siri Remote 2nd generation, silver, Lightning | ✅ | ✅ | ✅ |
+| Siri Remote 3rd generation, silver, USB-C | not tested | ✅ | ✅ |
+
+The C9 needs a [few extra steps](#webos-4-experimental).
 
 The C5 switches off completely between 1 and about 6 a.m. The option “Can be turned on at night” keeps it reachable for the remote and uses more power.
 
@@ -115,6 +117,14 @@ The [script](install.sh) downloads the latest release, compares the checksum and
 1. Keep the Magic Remote at hand and open the “RemoteProxy” app.
 2. Choose “Check”. If the TV is suitable, “Set up” follows. If something fails, the previous state is restored.
 3. Then pair the Siri Remote in the app. If it was paired with an Apple TV, follow the instructions exactly, otherwise the Apple TV takes it back.
+
+### webOS 4 (experimental)
+Tested on an OLED C9 (webOS 4.10, MT7668) with a 2nd generation remote. webOS 4 comes with node 0.12, which is too old, so a separate Node 16 has to be on the TV before you choose “Check”:
+```sh
+tools/build_node4.sh
+ssh root@<TV-IP> 'tar -xzf - -C /media/developer' < dist/c9-node.tar.gz
+```
+RemoteProxy cannot send HDMI-CEC keys itself on this webOS version. Without the network connection to the Apple TV, keys go to the TV, which passes the basic ones on through SIMPLINK. The app switcher needs the network connection. Turn on Quick Start+ so the remote can wake the TV. Waking from deep sleep works on webOS 4, also after a full night. If the TV restarted itself while in standby, only the LG remote wakes it that one time: it falls asleep again before RemoteProxy has started. The video doorbell is switched off on webOS 4 for now.
 
 ### Updating
 Install the newer version over the old one in the same way and open the app, it then offers “Update”. Up to 1.0.1 the app had a different ID: install the new one next to it and choose “Update” there. Pairings and settings are kept, and the old app is removed.
@@ -188,6 +198,7 @@ Needs node, python3 and clang. zig is installed through pip into `.venv-zig`.
 ```sh
 tools/build_filter.sh      # filter for ARM, including simulation tests
 tools/build_cec.sh
+tools/build_node4.sh       # only for webOS 4: Node 16 for the TV
 tools/test_alle.sh         # all tests on the computer
 tools/paket.sh             # dist/*.ipk and manifest
 ```
