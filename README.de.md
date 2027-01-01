@@ -58,7 +58,8 @@ RemoteProxy läuft auf gerooteten LG-TVs mit webOS. Die Remotes verbinden sich p
 - Mit [Glasshouse](https://github.com/rorygallagher2024/glasshouse) auf demselben Fernseher: Startseite, Leisten, App-Umschalter, Helligkeit, Tonausgabe und Signal-Info auf Tasten, Antippen und Shortcuts, Home und IPTV auch als Favoriten
 - Shortcuts als Rad mit Symbolen, Aussehen und Position einstellbar
 - Video-Klingel am Fernseher (experimentell): Bild, Sprechen, Tür öffnen (über Home Assistant und eine RTSP-Kamera). Die Kamera muss H.264 Baseline ohne Anmeldung liefern, für Ton PCMA (G.711 A-law). Sprechen braucht die Integration ABB Welcome (`abb_welcome`), Öffnen geht mit jeder `button`-Entität
-- Mitteilungen mit Aktionen aus Home Assistant
+- Gesprochene Antworten von Home Assistant, wenn gewünscht. Bei Antworten ab 5 Sekunden pausiert der Film auf dem Apple TV und läuft danach weiter (abschaltbar, braucht die Steuerung übers Netz)
+- [Mitteilungen mit Aktionen](#mitteilungen-mit-aktionen) aus Home Assistant, in drei Designs und drei Größen
 - HDMI-Anschlüsse mit Symbol, eigenem Bild oder nachgeladenem Hersteller-Icon
 - Live-Protokoll und Fehlerbericht ohne private Daten
 - Bebilderte Einrichtung am TV oder im Browser
@@ -120,6 +121,55 @@ Eine neuere Version auf demselben Weg darüber installieren und die App öffnen,
 
 Ist der Fernseher mit Home Assistant verbunden, erscheint das Update auch dort, als Entität „RemoteProxy“ mit dem Knopf „Installieren“. Ein Druck erneuert alles samt App. Der Fernseher muss dafür eingeschaltet sein. Solange Home Assistant verbunden ist, sieht er zweimal am Tag bei GitHub nach, vergleicht die SHA-256-Prüfsumme des Pakets und installiert nie eine ältere Version. Startet die neue Version nicht, kommt die vorherige zurück, auch nach einem Stromausfall mitten im Update. Die Firmware von LG bleibt davon unberührt.
 
+## Home Assistant
+### Verbinden
+1. In der App am Fernseher „Home Assistant“ öffnen und „Mit Home Assistant verbinden“ wählen. Der Fernseher wartet dann 5 Minuten.
+2. In Home Assistant „Einstellungen“ und dann „Geräte & Dienste“ öffnen. Der Fernseher steht unter „Entdeckt“ als „Siri Remote“. Fehlt er dort, die Integration ESPHome von Hand hinzufügen, mit der Adresse des Fernsehers und Port 6053.
+3. Diktat und Video-Klingel müssen außerdem Aktionen ausführen dürfen: in den Optionen des ESPHome-Eintrags des Fernsehers erlauben.
+
+### Mitteilungen mit Aktionen
+Erst erscheint nur ein Hinweis, die Remote steuert weiter den Film. Die Siri-Taste öffnet die Aktionen, Pfeile und OK wählen eine aus. In der App sind drei Designs, die Dauer und, außer bei „LG-Standard“, die Größe (klein, mittel oder groß) wählbar. „Beispiel am Fernseher zeigen“ geht ohne Automation.
+
+`<gerät>` ist der Name des ESPHome-Geräts mit Unterstrichen. Es müssen immer alle Felder einer Aktion angegeben sein.
+
+| Aktion | Felder |
+|---|---|
+| `esphome.<gerät>_mitteilung` | `titel`, `text`, `aktionen` |
+| `esphome.<gerät>_mitteilung_erweitert` | dazu `symbol`, `kennung`, `sekunden` |
+| `esphome.<gerät>_mitteilung_entfernen` | `kennung` |
+
+- `aktionen`: höchstens vier, je `KENNUNG|Text` oder nur `Text`
+- `kennung`: eine neue Mitteilung mit gleicher Kennung ersetzt die alte
+- `sekunden`: 5 bis 300, `0` nimmt die Dauer aus der App
+- `symbol`: zum Beispiel `glocke`, `garage`, `licht`, `kamera`, `wetter`, `timer`, `info`, `schloss`, `musik`, `film`, `haus` oder `akku`
+
+```yaml
+actions:
+  - action: esphome.<gerät>_mitteilung_erweitert
+    data:
+      titel: Garage ist noch offen
+      text: Seit 20 Minuten
+      aktionen: ["ZU|Garage schließen", "Ignorieren"]
+      symbol: garage
+      kennung: garage
+      sekunden: 0
+```
+
+Die Antwort kommt als Ereignis `esphome.siri_remote_mitteilung` zurück, mit `kennung`, `titel`, `aktion` (Kennung der gewählten Aktion) und `ergebnis` (`aktion`, `geschlossen`, `abgelaufen`, `ersetzt`, `entfernt` oder `nicht_gezeigt`):
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: esphome.siri_remote_mitteilung
+    event_data:
+      kennung: garage
+      aktion: ZU
+actions:
+  - action: cover.close_cover
+    target:
+      entity_id: cover.garage
+```
+
 ## Entfernen
 In der App unter „Einrichtung und System“ „Von diesem Fernseher entfernen“ wählen und die Mitteilung abwarten.
 Danach die App im Homebrew Channel deinstallieren. Startet die Oberfläche nicht mehr, geht dasselbe per SSH:
@@ -131,7 +181,7 @@ Wer nur die App deinstalliert: Der Daemon merkt das nach drei Minuten und entfer
 Nur den Filter abschalten: `/home/root/siriremote/hcifilter/hcifilter_off.sh`
 
 ## Verbindungen nach außen
-Für Logos von Apple-TV-Apps fragt der Daemon Apple (`itunes.apple.com`, `mzstatic.com`) nach den App-Kennungen. Wer in der App „Hersteller-Icons laden“ wählt, dessen Browser holt sie einmalig von `cdn.jsdelivr.net`. Sonst bleibt alles im Heimnetz.
+Für Logos von Apple-TV-Apps fragt der Daemon Apple (`itunes.apple.com`, `mzstatic.com`) nach den App-Kennungen. Wer in der App „Hersteller-Icons laden“ wählt, dessen Browser holt sie einmalig von `cdn.jsdelivr.net`. Solange Home Assistant verbunden ist, sucht der Daemon zweimal am Tag bei GitHub (`github.com`, `githubusercontent.com`) nach einer neuen Version und lädt sie erst, wenn du auf „Installieren“ drückst. Sonst bleibt alles im Heimnetz.
 
 ## Bauen und testen
 Braucht node, python3 und clang. zig wird per pip in `.venv-zig` geladen.
