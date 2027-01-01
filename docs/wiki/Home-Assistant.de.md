@@ -1,6 +1,6 @@
 # Home Assistant
 
-[English](Home-Assistant.md)
+[English](Home-Assistant.md) · Deutsch · [Français](Home-Assistant.fr.md) · [Español](Home-Assistant.es.md) · [Italiano](Home-Assistant.it.md) · [Nederlands](Home-Assistant.nl.md) · [Polski](Home-Assistant.pl.md)
 
 Der Fernseher erscheint in Home Assistant als ESPHome-Gerät, mit Sprache, Mitteilungen, Updates und Video-Klingel.
 

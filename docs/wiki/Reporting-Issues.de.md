@@ -1,6 +1,6 @@
 # Fehler melden
 
-[English](Reporting-Issues.md)
+[English](Reporting-Issues.md) · Deutsch · [Français](Reporting-Issues.fr.md) · [Español](Reporting-Issues.es.md) · [Italiano](Reporting-Issues.it.md) · [Nederlands](Reporting-Issues.nl.md) · [Polski](Reporting-Issues.pl.md)
 
 Bitte den Fehlerbericht anhängen, er beantwortet die meisten Fragen.
 

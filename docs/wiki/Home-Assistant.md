@@ -1,6 +1,6 @@
 # Home Assistant
 
-[Deutsch](Home-Assistant.de.md)
+English · [Deutsch](Home-Assistant.de.md) · [Français](Home-Assistant.fr.md) · [Español](Home-Assistant.es.md) · [Italiano](Home-Assistant.it.md) · [Nederlands](Home-Assistant.nl.md) · [Polski](Home-Assistant.pl.md)
 
 The TV appears in Home Assistant as an ESPHome device, with voice, notifications, updates and the video doorbell.
 

@@ -1,6 +1,6 @@
 # Updating and uninstalling
 
-[Deutsch](Updating-and-Uninstalling.de.md)
+English · [Deutsch](Updating-and-Uninstalling.de.md) · [Français](Updating-and-Uninstalling.fr.md) · [Español](Updating-and-Uninstalling.es.md) · [Italiano](Updating-and-Uninstalling.it.md) · [Nederlands](Updating-and-Uninstalling.nl.md) · [Polski](Updating-and-Uninstalling.pl.md)
 
 Updates keep your pairings and settings. Uninstalling removes them.
 

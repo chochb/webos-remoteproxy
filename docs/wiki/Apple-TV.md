@@ -1,6 +1,6 @@
 # Apple TV
 
-[Deutsch](Apple-TV.de.md)
+English · [Deutsch](Apple-TV.de.md) · [Français](Apple-TV.fr.md) · [Español](Apple-TV.es.md) · [Italiano](Apple-TV.it.md) · [Nederlands](Apple-TV.nl.md) · [Polski](Apple-TV.pl.md)
 
 The Apple TV can be controlled over HDMI or, with more functions, over your network.
 

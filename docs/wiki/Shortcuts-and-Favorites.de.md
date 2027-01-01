@@ -1,6 +1,6 @@
 # Shortcuts und Favoriten
 
-[English](Shortcuts-and-Favorites.md)
+[English](Shortcuts-and-Favorites.md) · Deutsch · [Français](Shortcuts-and-Favorites.fr.md) · [Español](Shortcuts-and-Favorites.es.md) · [Italiano](Shortcuts-and-Favorites.it.md) · [Nederlands](Shortcuts-and-Favorites.nl.md) · [Polski](Shortcuts-and-Favorites.pl.md)
 
 Die Siri-Taste einmal drücken öffnet die Shortcuts, zweimal die Favoriten. Beide erscheinen über dem Bild.
 

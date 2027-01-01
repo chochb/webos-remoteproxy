@@ -1,6 +1,6 @@
 # Tasten und Touchpad
 
-[English](Buttons-and-Touchpad.md)
+[English](Buttons-and-Touchpad.md) · Deutsch · [Français](Buttons-and-Touchpad.fr.md) · [Español](Buttons-and-Touchpad.es.md) · [Italiano](Buttons-and-Touchpad.it.md) · [Nederlands](Buttons-and-Touchpad.nl.md) · [Polski](Buttons-and-Touchpad.pl.md)
 
 Die meisten Tasten können kurz, doppelt und lang je eine andere Aktion haben.
 

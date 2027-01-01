@@ -1,6 +1,6 @@
 # Fehlersuche
 
-[English](Troubleshooting.md)
+[English](Troubleshooting.md) · Deutsch · [Français](Troubleshooting.fr.md) · [Español](Troubleshooting.es.md) · [Italiano](Troubleshooting.it.md) · [Nederlands](Troubleshooting.nl.md) · [Polski](Troubleshooting.pl.md)
 
 Dein Problem unten suchen. Oben in der App steht, ob die Remote verbunden ist, das Protokoll unter „Diagnose“ zeigt, was passiert ist.
 

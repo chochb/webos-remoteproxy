@@ -1,6 +1,6 @@
 # Troubleshooting
 
-[Deutsch](Troubleshooting.de.md)
+English · [Deutsch](Troubleshooting.de.md) · [Français](Troubleshooting.fr.md) · [Español](Troubleshooting.es.md) · [Italiano](Troubleshooting.it.md) · [Nederlands](Troubleshooting.nl.md) · [Polski](Troubleshooting.pl.md)
 
 Find your problem below. The top of the app shows whether the remote is connected, and the log under “Diagnostics” shows what happened.
 

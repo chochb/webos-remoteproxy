@@ -1,6 +1,6 @@
 # Buttons and touchpad
 
-[Deutsch](Buttons-and-Touchpad.de.md)
+English · [Deutsch](Buttons-and-Touchpad.de.md) · [Français](Buttons-and-Touchpad.fr.md) · [Español](Buttons-and-Touchpad.es.md) · [Italiano](Buttons-and-Touchpad.it.md) · [Nederlands](Buttons-and-Touchpad.nl.md) · [Polski](Buttons-and-Touchpad.pl.md)
 
 Most buttons can have a different action for a short, double and long press.
 

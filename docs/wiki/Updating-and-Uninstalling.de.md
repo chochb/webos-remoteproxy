@@ -1,6 +1,6 @@
 # Aktualisieren und entfernen
 
-[English](Updating-and-Uninstalling.md)
+[English](Updating-and-Uninstalling.md) · Deutsch · [Français](Updating-and-Uninstalling.fr.md) · [Español](Updating-and-Uninstalling.es.md) · [Italiano](Updating-and-Uninstalling.it.md) · [Nederlands](Updating-and-Uninstalling.nl.md) · [Polski](Updating-and-Uninstalling.pl.md)
 
 Updates erhalten Kopplungen und Einstellungen. Entfernen löscht sie.
 

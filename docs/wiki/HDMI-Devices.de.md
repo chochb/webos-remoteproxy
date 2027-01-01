@@ -1,6 +1,6 @@
 # HDMI-Geräte
 
-[English](HDMI-Devices.md)
+[English](HDMI-Devices.md) · Deutsch · [Français](HDMI-Devices.fr.md) · [Español](HDMI-Devices.es.md) · [Italiano](HDMI-Devices.it.md) · [Nederlands](HDMI-Devices.nl.md) · [Polski](HDMI-Devices.pl.md)
 
 Konsole, Receiver oder Player mit der Siri Remote steuern, per HDMI-CEC.
 

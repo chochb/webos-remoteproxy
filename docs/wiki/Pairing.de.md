@@ -1,6 +1,6 @@
 # Remotes koppeln
 
-[English](Pairing.md)
+[English](Pairing.md) · Deutsch · [Français](Pairing.fr.md) · [Español](Pairing.es.md) · [Italiano](Pairing.it.md) · [Nederlands](Pairing.nl.md) · [Polski](Pairing.pl.md)
 
 Bis zu drei Siri Remotes lassen sich mit einem Fernseher koppeln. Die App zeigt jeden Schritt mit Bildern.
 

@@ -1,6 +1,6 @@
 # Pairing remotes
 
-[Deutsch](Pairing.de.md)
+English · [Deutsch](Pairing.de.md) · [Français](Pairing.fr.md) · [Español](Pairing.es.md) · [Italiano](Pairing.it.md) · [Nederlands](Pairing.nl.md) · [Polski](Pairing.pl.md)
 
 Up to three Siri Remotes can be paired with one TV. The app shows every step with pictures.
 

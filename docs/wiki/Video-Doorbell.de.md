@@ -1,6 +1,6 @@
 # Video-Klingel (experimentell)
 
-[English](Video-Doorbell.md)
+[English](Video-Doorbell.md) · Deutsch · [Français](Video-Doorbell.fr.md) · [Español](Video-Doorbell.es.md) · [Italiano](Video-Doorbell.it.md) · [Nederlands](Video-Doorbell.nl.md) · [Polski](Video-Doorbell.pl.md)
 
 Klingelt es, erscheint das Kamerabild über dem Film. Mit der Remote kannst du sprechen und die Tür öffnen.
 
