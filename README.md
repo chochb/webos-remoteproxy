@@ -58,7 +58,8 @@ RemoteProxy runs on rooted LG TVs with webOS. The remotes connect to the TV over
 - With [Glasshouse](https://github.com/rorygallagher2024/glasshouse) on the same TV: its home screen, bars, app switcher, brightness, sound output and signal info on buttons, taps and shortcuts, Home and IPTV also as favorites
 - Shortcuts as a wheel with icons, with adjustable look and position
 - Video doorbell on the TV (experimental): picture, talking, opening the door (through Home Assistant and an RTSP camera). The camera needs H.264 Baseline without a login, and PCMA (G.711 A-law) for sound. Talking needs the ABB Welcome integration (`abb_welcome`), opening the door works with any `button` entity
-- Notifications with actions from Home Assistant
+- Spoken answers from Home Assistant, if you like. For answers of 5 seconds or more, the film on the Apple TV pauses and resumes afterwards (can be turned off, needs network control)
+- [Notifications with actions](#notifications-with-actions) from Home Assistant, in three designs and three sizes
 - HDMI inputs with a symbol, your own picture or a downloaded brand icon
 - Live log and error report without private data
 - Illustrated setup on the TV or in the browser
@@ -120,6 +121,55 @@ Install the newer version over the old one in the same way and open the app, it 
 
 If the TV is connected to Home Assistant, the update also shows up there, as the entity “RemoteProxy” with an “Install” button. One press updates everything, app included. The TV has to be on. The TV checks GitHub twice a day while Home Assistant is connected, compares the SHA-256 checksum of the package and never installs an older version. If the new version does not start, the previous one comes back, also after a power cut during the update. This never touches LG's firmware.
 
+## Home Assistant
+### Connecting
+1. In the app on the TV, open “Home Assistant” and choose “Connect to Home Assistant”. The TV then waits for 5 minutes.
+2. In Home Assistant, open “Settings”, then “Devices & services”. The TV is listed under “Discovered” as “Siri Remote”. If it is missing, add the ESPHome integration by hand with the address of the TV and port 6053.
+3. Dictation and the video doorbell also need permission to perform actions: turn it on in the options of the TV's ESPHome entry.
+
+### Notifications with actions
+A small notification appears first, and the remote keeps controlling the movie. The Siri button opens the actions, the arrows and OK choose one. In the app you can pick one of three designs, the duration and, except for “LG standard”, the size (small, medium or large). “Show an example on the TV” works without an automation.
+
+`<device>` is the name of the ESPHome device with underscores. Every field of an action has to be given.
+
+| Action | Fields |
+|---|---|
+| `esphome.<device>_mitteilung` | `titel` (title), `text`, `aktionen` (actions) |
+| `esphome.<device>_mitteilung_erweitert` | also `symbol`, `kennung` (ID), `sekunden` (seconds) |
+| `esphome.<device>_mitteilung_entfernen` | `kennung` |
+
+- `aktionen`: up to four, each as `ID|Text` or just `Text`
+- `kennung`: a new notification with the same ID replaces the old one
+- `sekunden`: 5 to 300, `0` uses the duration set in the app
+- `symbol`: for example `glocke` (bell), `garage`, `licht` (light), `kamera` (camera), `wetter` (weather), `timer`, `info`, `schloss` (lock), `musik`, `film`, `haus` (house) or `akku` (battery)
+
+```yaml
+actions:
+  - action: esphome.<device>_mitteilung_erweitert
+    data:
+      titel: The garage is still open
+      text: For 20 minutes
+      aktionen: ["CLOSE|Close the garage", "Ignore"]
+      symbol: garage
+      kennung: garage
+      sekunden: 0
+```
+
+The answer comes back as the event `esphome.siri_remote_mitteilung`, with `kennung`, `titel`, `aktion` (the ID of the chosen action) and `ergebnis` (result: `aktion`, `geschlossen`, `abgelaufen`, `ersetzt`, `entfernt` or `nicht_gezeigt`, meaning chosen, closed, expired, replaced, removed or not shown):
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: esphome.siri_remote_mitteilung
+    event_data:
+      kennung: garage
+      aktion: CLOSE
+actions:
+  - action: cover.close_cover
+    target:
+      entity_id: cover.garage
+```
+
 ## Uninstalling
 In the app, open “Setup and system”, choose “Remove from this TV” and wait for the notification.
 Then uninstall the app in the Homebrew Channel. If the interface no longer starts, the same works over SSH:
@@ -131,7 +181,7 @@ If you only uninstall the app, the daemon notices this after three minutes and r
 To turn off only the filter: `/home/root/siriremote/hcifilter/hcifilter_off.sh`
 
 ## Outgoing connections
-For the logos of Apple TV apps the daemon asks Apple (`itunes.apple.com`, `mzstatic.com`) for the app identifiers. If you choose to download brand icons in the app, your browser fetches them once from `cdn.jsdelivr.net`. Everything else stays in your home network.
+For the logos of Apple TV apps the daemon asks Apple (`itunes.apple.com`, `mzstatic.com`) for the app identifiers. If you choose to download brand icons in the app, your browser fetches them once from `cdn.jsdelivr.net`. While Home Assistant is connected, the daemon looks for a new version on GitHub (`github.com`, `githubusercontent.com`) twice a day and downloads it only when you press “Install”. Everything else stays in your home network.
 
 ## Building and testing
 Needs node, python3 and clang. zig is installed through pip into `.venv-zig`.
