@@ -1,0 +1,37 @@
+**English**
+
+- [Home](Home.md)
+- [Installation](Installation.md)
+- [Pairing remotes](Pairing.md)
+- [Buttons and touchpad](Buttons-and-Touchpad.md)
+- [Shortcuts and favorites](Shortcuts-and-Favorites.md)
+- [Apple TV](Apple-TV.md)
+- [HDMI devices](HDMI-Devices.md)
+- [Siri, Home Assistant and dictation](Voice.md)
+- [Home Assistant](Home-Assistant.md)
+- [Notifications](Notifications.md)
+- [Video doorbell (experimental)](Video-Doorbell.md)
+- [All settings](Settings.md)
+- [Updating and uninstalling](Updating-and-Uninstalling.md)
+- [Troubleshooting](Troubleshooting.md)
+- [Reporting issues](Reporting-Issues.md)
+
+**Deutsch**
+
+- [Startseite](Home.de.md)
+- [Installation](Installation.de.md)
+- [Remotes koppeln](Pairing.de.md)
+- [Tasten und Touchpad](Buttons-and-Touchpad.de.md)
+- [Shortcuts und Favoriten](Shortcuts-and-Favorites.de.md)
+- [Apple TV](Apple-TV.de.md)
+- [HDMI-Geräte](HDMI-Devices.de.md)
+- [Siri, Home Assistant und Diktat](Voice.de.md)
+- [Home Assistant](Home-Assistant.de.md)
+- [Mitteilungen](Notifications.de.md)
+- [Video-Klingel (experimentell)](Video-Doorbell.de.md)
+- [Alle Einstellungen](Settings.de.md)
+- [Aktualisieren und entfernen](Updating-and-Uninstalling.de.md)
+- [Fehlersuche](Troubleshooting.de.md)
+- [Fehler melden](Reporting-Issues.de.md)
+
+[Releases](https://github.com/chochb/webos-remoteproxy/releases)
