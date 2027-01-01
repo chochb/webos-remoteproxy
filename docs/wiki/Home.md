@@ -1,6 +1,6 @@
 # RemoteProxy Wiki
 
-[Deutsch](Home.de.md)
+English · [Deutsch](Home.de.md) · [Français](Home.fr.md) · [Español](Home.es.md) · [Italiano](Home.it.md) · [Nederlands](Home.nl.md) · [Polski](Home.pl.md)
 
 Use your Apple Siri Remotes directly on your rooted LG TV, without extra hardware. This wiki describes version 1.5.0.
 

@@ -1,6 +1,6 @@
 # All settings
 
-[Deutsch](Settings.de.md)
+English · [Deutsch](Settings.de.md) · [Français](Settings.fr.md) · [Español](Settings.es.md) · [Italiano](Settings.it.md) · [Nederlands](Settings.nl.md) · [Polski](Settings.pl.md)
 
 Every setting with its default. Open them in the app on the TV or in a browser at `http://<TV-IP>:8765`.
 

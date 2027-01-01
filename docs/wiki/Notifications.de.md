@@ -1,6 +1,6 @@
 # Mitteilungen
 
-[English](Notifications.md)
+[English](Notifications.md) · Deutsch · [Français](Notifications.fr.md) · [Español](Notifications.es.md) · [Italiano](Notifications.it.md) · [Nederlands](Notifications.nl.md) · [Polski](Notifications.pl.md)
 
 Home Assistant zeigt eine Mitteilung über dem Bild, mit bis zu vier Aktionen zur Auswahl.
 

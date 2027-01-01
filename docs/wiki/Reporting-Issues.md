@@ -1,6 +1,6 @@
 # Reporting issues
 
-[Deutsch](Reporting-Issues.de.md)
+English · [Deutsch](Reporting-Issues.de.md) · [Français](Reporting-Issues.fr.md) · [Español](Reporting-Issues.es.md) · [Italiano](Reporting-Issues.it.md) · [Nederlands](Reporting-Issues.nl.md) · [Polski](Reporting-Issues.pl.md)
 
 Please attach the error report, it answers most questions.
 

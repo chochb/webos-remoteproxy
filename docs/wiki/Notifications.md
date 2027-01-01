@@ -1,6 +1,6 @@
 # Notifications
 
-[Deutsch](Notifications.de.md)
+English · [Deutsch](Notifications.de.md) · [Français](Notifications.fr.md) · [Español](Notifications.es.md) · [Italiano](Notifications.it.md) · [Nederlands](Notifications.nl.md) · [Polski](Notifications.pl.md)
 
 Home Assistant shows a message on top of the picture, with up to four actions to choose from.
 

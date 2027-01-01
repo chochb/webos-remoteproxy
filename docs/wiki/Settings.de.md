@@ -1,6 +1,6 @@
 # Alle Einstellungen
 
-[English](Settings.md)
+[English](Settings.md) · Deutsch · [Français](Settings.fr.md) · [Español](Settings.es.md) · [Italiano](Settings.it.md) · [Nederlands](Settings.nl.md) · [Polski](Settings.pl.md)
 
 Jede Einstellung mit ihrer Vorgabe. Zu finden in der App am Fernseher oder im Browser unter `http://<TV-IP>:8765`.
 

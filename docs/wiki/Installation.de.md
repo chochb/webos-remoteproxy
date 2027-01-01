@@ -1,6 +1,6 @@
 # Installation
 
-[English](Installation.md)
+[English](Installation.md) · Deutsch · [Français](Installation.fr.md) · [Español](Installation.es.md) · [Italiano](Installation.it.md) · [Nederlands](Installation.nl.md) · [Polski](Installation.pl.md)
 
 Die App auf einem von drei Wegen installieren, danach geht es am Fernseher weiter.
 

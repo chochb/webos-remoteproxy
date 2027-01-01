@@ -1,6 +1,6 @@
 # Shortcuts and favorites
 
-[Deutsch](Shortcuts-and-Favorites.de.md)
+English · [Deutsch](Shortcuts-and-Favorites.de.md) · [Français](Shortcuts-and-Favorites.fr.md) · [Español](Shortcuts-and-Favorites.es.md) · [Italiano](Shortcuts-and-Favorites.it.md) · [Nederlands](Shortcuts-and-Favorites.nl.md) · [Polski](Shortcuts-and-Favorites.pl.md)
 
 Press the Siri button once for the shortcuts, twice for the favorites. Both appear on top of the picture.
 

@@ -1,6 +1,6 @@
 # Siri, Home Assistant and dictation
 
-[Deutsch](Voice.de.md)
+English · [Deutsch](Voice.de.md) · [Français](Voice.fr.md) · [Español](Voice.es.md) · [Italiano](Voice.it.md) · [Nederlands](Voice.nl.md) · [Polski](Voice.pl.md)
 
 Hold the Siri button, speak and let go. You choose who listens.
 

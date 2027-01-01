@@ -1,6 +1,6 @@
 # Siri, Home Assistant und Diktat
 
-[English](Voice.md)
+[English](Voice.md) · Deutsch · [Français](Voice.fr.md) · [Español](Voice.es.md) · [Italiano](Voice.it.md) · [Nederlands](Voice.nl.md) · [Polski](Voice.pl.md)
 
 Siri-Taste halten, sprechen und loslassen. Du wählst, wer zuhört.
 

@@ -1,6 +1,6 @@
 # RemoteProxy Wiki
 
-[English](Home.md)
+[English](Home.md) · Deutsch · [Français](Home.fr.md) · [Español](Home.es.md) · [Italiano](Home.it.md) · [Nederlands](Home.nl.md) · [Polski](Home.pl.md)
 
 Apple Siri Remotes direkt am gerooteten LG-Fernseher nutzen, ohne Zusatzgerät. Dieses Wiki beschreibt Version 1.5.0.
 

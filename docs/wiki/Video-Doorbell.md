@@ -1,6 +1,6 @@
 # Video doorbell (experimental)
 
-[Deutsch](Video-Doorbell.de.md)
+English · [Deutsch](Video-Doorbell.de.md) · [Français](Video-Doorbell.fr.md) · [Español](Video-Doorbell.es.md) · [Italiano](Video-Doorbell.it.md) · [Nederlands](Video-Doorbell.nl.md) · [Polski](Video-Doorbell.pl.md)
 
 When someone rings, the camera picture appears on top of the movie. You can talk and open the door with the remote.
 
