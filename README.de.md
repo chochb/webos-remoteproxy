@@ -5,7 +5,7 @@
 
 **Deine Apple Siri Remotes direkt am LG-Fernseher. Ohne zusätzliche Hardware.**
 
-[English](README.md) · [Download](https://github.com/chochb/webos-remoteproxy/releases/latest) · [Einrichten](#einrichten) · [Warnung](#warnung)
+[English](README.md) · [Wiki](docs/wiki/Home.de.md) · [Download](https://github.com/chochb/webos-remoteproxy/releases/latest) · [Einrichten](#einrichten) · [Warnung](#warnung)
 
 ![Mehrere Siri Remotes sind per Bluetooth mit dem LG-Fernseher verbunden und steuern den TV, einen Apple TV und HDMI-CEC-Geräte. Siri-Taste halten, um mit Siri und/oder Home Assistant Voice zu sprechen.](docs/images/de/overview.webp)
 
