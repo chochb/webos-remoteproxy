@@ -694,7 +694,7 @@ try { if (Date.now() - localStorage.getItem('einrichtung') < 300000) location.re
       row(r, 'atv-loesen', T('Verbindung l\u00f6sen'), '', function () { frage(T('Verbindung zu {0} l\u00f6sen?', D.atvGekoppelt), T('L\u00f6sen'), atvLoesen); });
       r = rows(m, T('Steuerung'));
       schalter(r, 'atv-netz', T('Direkt \u00fcbers Netz steuern'), s.atvNetz, function () { var n = copy(); n.atvNetz = !s.atvNetz; save(n); }); klein(r, T('Schneller als \u00fcber HDMI. Aus: Apps, fl\u00fcssiges Wischen und HomePods-Lautst\u00e4rke gehen nicht.'));
-      if (s.atvNetz) row(r, 'atv-ton', T('Lautst\u00e4rke und Stumm steuern'), s.atvTon ? T('Apple TV (HomePods)') : T('Fernseher'), function () { var n = copy(); n.atvTon = !s.atvTon; save(n); }); if (s.atvNetz) klein(r, T('Apple TV w\u00e4hlen, wenn der Ton \u00fcber HomePods l\u00e4uft.'));
+      if (s.atvNetz) row(r, 'atv-ton', T('Lautst\u00e4rke und Stumm steuern'), s.atvTon ? T('Apple TV') : T('Fernseher'), function () { var n = copy(); n.atvTon = !s.atvTon; save(n); }); if (s.atvNetz) klein(r, T('Apple TV w\u00e4hlen bei HomePods oder Kopfh\u00f6rern am Apple TV. Eine Soundbar an HDMI ARC/eARC regelt er per CEC meist mit.'));
       if (s.atvNetz && s.atvTon) row(r, 'atv-ton-immer', T('Lautst\u00e4rke gilt'), s.atvTonImmer ? T('Immer, auch in Men\u00fcs und Apps') : T('Nur mit Apple TV im Bild'), function () { var n = copy(); n.atvTonImmer = !s.atvTonImmer; save(n); });
       row(r, 'atv-apps', T('Apps f\u00fcr Tasten und Favoriten'), D.atvApps ? T('{0} gelesen', D.atvApps) : T('Noch keine, schalte einmal auf den Apple TV'));
     }
